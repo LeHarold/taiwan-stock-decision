@@ -1613,7 +1613,8 @@ $("clearBtn").addEventListener("click",function(){
    啟動先打 /api/health，成功才啟用盤中輪詢、紀錄同步與 Web Push；
    快照/板塊歷史在有設定時優先讀後端、失敗退回 GitHub 排程檔。
    無設定或連不上：維持原本靜態模式，頁首與說明頁明示狀態。 */
-var BACKEND={base:"",token:"",online:false,health:null,intraday:{},levels:{},timer:null,pushNote:"",pendingApi:""};
+var DEFAULT_BACKEND=(location.hostname==="leharold.github.io")?"https://taiwan-stock-decision-api.trihpii11.workers.dev":"";
+var BACKEND={base:"",token:"",online:false,health:null,intraday:{},levels:{},timer:null,pushNote:"",pendingApi:"",isDefault:false};
 function backendNormalize(u){
   u=String(u||"").trim().replace(/\/+$/,"");
   return /^https?:\/\/[^\s]+$/i.test(u)?u:"";
@@ -1624,6 +1625,9 @@ function backendNormalize(u){
   var fromQ=backendNormalize(q);
   try{
     BACKEND.base=backendNormalize(localStorage.getItem("apiBase"));
+    if(!BACKEND.base&&DEFAULT_BACKEND&&localStorage.getItem("backendOptOut")!=="1"){
+      BACKEND.base=DEFAULT_BACKEND;BACKEND.isDefault=true;
+    }
     BACKEND.token=String(localStorage.getItem("apiToken")||"");
   }catch(e){}
   /* 安全：?api= 參數不自動儲存/連線（避免惡意連結把你的 token、持股代號與
@@ -1682,7 +1686,7 @@ function probeBackend(){
     renderBackendUI("已連線 "+BACKEND.base+" · 後端快照日 "+(h.snapshot_date?dateLabel(h.snapshot_date):"—")
       +(h.next_scheduled_run?" · 下次排程 "+String(h.next_scheduled_run).replace("T"," ").slice(0,16):"")
       +" · Web Push "+(push&&push.send_enabled?"已啟用（訂閱數 "+(push.subscriptions||0)+"）":"未啟用（VAPID 未設定，通知維持本機模式）")
-      +"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端，決策紀錄同步後端。");
+      +(BACKEND.token?"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端，決策紀錄同步後端。":"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端；決策紀錄需填 API token 才會同步，未填只存本機。"));
     startIntradayPolling();
     syncRecordsFromBackend();
     if(SECTOR_HIST.loaded)loadSectorHistory(true);
@@ -1733,7 +1737,7 @@ function recordFromBackend(r){
     date:r.created_at?String(r.created_at).slice(0,10):""};
 }
 function pushRecordToBackend(rec){
-  if(!BACKEND.online||!rec||rec.backendId)return Promise.resolve();
+  if(!BACKEND.online||!BACKEND.token||!rec||rec.backendId)return Promise.resolve();
   return apiFetch("/api/records",{method:"POST",body:{
     symbol:rec.code,name:rec.name,action:rec.action,price:rec.price,
     reason:rec.reason,temperature:rec.temp}},10000).then(function(d){
@@ -1741,11 +1745,11 @@ function pushRecordToBackend(rec){
     }).catch(function(){});
 }
 function deleteRecordFromBackend(rec){
-  if(!BACKEND.online||!rec||!rec.backendId)return;
+  if(!BACKEND.online||!BACKEND.token||!rec||!rec.backendId)return;
   apiFetch("/api/records/"+rec.backendId,{method:"DELETE"},10000).catch(function(){});
 }
 function syncRecordsFromBackend(){
-  if(!BACKEND.online)return;
+  if(!BACKEND.online||!BACKEND.token)return; /* 無 token 不讀寫紀錄：紀錄是私人的，預設後端只供盤中價/快照 */
   apiFetch("/api/records",null,10000).then(function(d){
     var remote=(d.records||[]).map(recordFromBackend);
     var remoteIds={};remote.forEach(function(r){remoteIds[r.backendId]=1});
@@ -1806,8 +1810,9 @@ $("backendForm").addEventListener("submit",function(e){
   BACKEND.base=backendNormalize(rawBase);
   BACKEND.token=String(fv(f,'apiToken')||"").trim();
   try{
-    if(BACKEND.base)localStorage.setItem("apiBase",BACKEND.base);
-    else localStorage.removeItem("apiBase");
+    if(BACKEND.base){localStorage.setItem("apiBase",BACKEND.base);localStorage.removeItem("backendOptOut")}
+    else{localStorage.removeItem("apiBase");localStorage.setItem("backendOptOut","1")}
+    BACKEND.isDefault=false;
     if(BACKEND.token)localStorage.setItem("apiToken",BACKEND.token);
     else localStorage.removeItem("apiToken");
   }catch(err){}
@@ -1821,7 +1826,8 @@ $("backendForm").addEventListener("submit",function(e){
 $("backendClear").addEventListener("click",function(){
   BACKEND.base="";BACKEND.token="";BACKEND.online=false;BACKEND.intraday={};BACKEND.pendingApi="";
   if(BACKEND.timer){clearInterval(BACKEND.timer);BACKEND.timer=null}
-  try{localStorage.removeItem("apiBase");localStorage.removeItem("apiToken")}catch(e){}
+  BACKEND.isDefault=false;
+  try{localStorage.removeItem("apiBase");localStorage.removeItem("apiToken");localStorage.setItem("backendOptOut","1")}catch(e){}
   renderBackendUI();
   if(M.date){renderHoldings();renderWatch()}
 });

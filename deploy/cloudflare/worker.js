@@ -8,7 +8,7 @@ const CORS_ORIGINS = ["https://leharold.github.io"];
 
 function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
-  const h = { "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  const h = { "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
               "Access-Control-Allow-Headers": "Content-Type,Authorization" };
   if (CORS_ORIGINS.includes(origin)) h["Access-Control-Allow-Origin"] = origin;
   return h;
@@ -16,6 +16,12 @@ function corsHeaders(req) {
 function json(req, obj, status = 200) {
   return new Response(JSON.stringify(obj), { status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(req) } });
+}
+function recordsAuth(req, env) {
+  if (!env.API_TOKEN) return json(req, { error: "records auth not configured" }, 503);
+  if (req.headers.get("Authorization") !== `Bearer ${env.API_TOKEN}`)
+    return json(req, { error: "unauthorized" }, 401);
+  return null;
 }
 async function fetchData(env, name) {
   if (env.RECORDS) {
@@ -76,14 +82,14 @@ export default {
         return json(req, await intraday(symbols));
       }
       if (u.pathname === "/api/records" && req.method === "GET") {
+        const denied = recordsAuth(req, env); if (denied) return denied;
         if (!env.RECORDS) return json(req, { error: "KV binding RECORDS not configured" }, 501);
         const raw = await env.RECORDS.get("records");
         return json(req, { records: raw ? JSON.parse(raw) : [] });
       }
       if (u.pathname === "/api/records" && req.method === "POST") {
+        const denied = recordsAuth(req, env); if (denied) return denied;
         if (!env.RECORDS) return json(req, { error: "KV binding RECORDS not configured" }, 501);
-        if (env.API_TOKEN && req.headers.get("Authorization") !== `Bearer ${env.API_TOKEN}`)
-          return json(req, { error: "unauthorized" }, 401);
         const body = await req.json();
         const raw = await env.RECORDS.get("records");
         const records = raw ? JSON.parse(raw) : [];
@@ -94,6 +100,16 @@ export default {
         records.unshift(rec);
         await env.RECORDS.put("records", JSON.stringify(records.slice(0, 500)));
         return json(req, { id: rec.id }, 201);
+      }
+      const delMatch = u.pathname.match(/^\/api\/records\/(\d+)$/);
+      if (delMatch && req.method === "DELETE") {
+        const denied = recordsAuth(req, env); if (denied) return denied;
+        if (!env.RECORDS) return json(req, { error: "KV binding RECORDS not configured" }, 501);
+        const raw = await env.RECORDS.get("records");
+        const records = raw ? JSON.parse(raw) : [];
+        const kept = records.filter(r => String(r.id) !== delMatch[1]);
+        await env.RECORDS.put("records", JSON.stringify(kept));
+        return json(req, { ok: true, deleted: records.length - kept.length });
       }
       if (u.pathname === "/api/push/vapid-public-key")
         return json(req, { publicKey: null, enabled: false });
