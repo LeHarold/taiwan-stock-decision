@@ -240,7 +240,7 @@ circle.bub{cursor:pointer;stroke:#0a0d13;stroke-width:1.5}
   <section style="margin-top:6px">
     <div class="sec-head"><h2>資料與公式</h2></div>
     <div class="card" style="line-height:1.75">
-      <p style="margin-top:0"><b>資料來源（公開資料，瀏覽器直抓）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。證交所端點支援跨域直抓；期交所與櫃買中心未開放跨域時會改走公開 CORS 代理，抓不到就顯示缺口，不造假。</p>
+      <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人與融資優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（日期相同才採用），缺漏時瀏覽器直抓證交所補齊；期交所與櫃買中心未開放跨域時改走公開 CORS 代理，抓不到就顯示缺口，不造假。</p>
       <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。本頁是盤後決策工具，不是即時行情；盤中打開看到的是上一交易日定版。</p>
       <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4，加總後夾在 0–100。</p>
       <p><b>買入區 / 停損 / 目標</b>：買入區＝近 20 日低點群與 MA20 下方的支撐帶；停損＝支撐下緣 ×0.97；目標＝近 60 日高點群壓力帶；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
@@ -259,7 +259,7 @@ circle.bub{cursor:pointer;stroke:#0a0d13;stroke-width:1.5}
         <tr><td>Supabase Cron（pg_cron）</td><td>資料庫內排程，可呼叫 Edge Function 抓資料存表</td><td>免費專案 7 天無活動會暫停，排程跟著停</td><td>需要帳號系統 / 跨裝置同步持股時才值得；純排程過重</td></tr>
       </table>
       </div>
-      <p class="small muted" style="line-height:1.7">建議架構：維持 GitHub Pages 靜態前端＋localStorage；加一支 GitHub Actions 排程（平日 15:10、16:40、17:05、21:10 台北時間，換算 UTC）抓證交所 / 期交所資料寫成 <span class="mono">data/snapshot.json</span>，前端優先讀快照、抓不到再直抓官方端點。這樣期交所與櫃買的跨域問題也一併解決，且完全免費。參考：<a href="https://traderlarry.com/notes/github-actions-pages-dashboards/" target="_blank" rel="noopener">GitHub Pages 排程儀表板做法</a>、<a href="https://stacksfree.com/blog/free-cron-jobs-scheduled-tasks-2026/" target="_blank" rel="noopener">2026 免費 Cron 比較</a>、<a href="https://devops-daily.com/posts/best-free-plans-full-app-2027" target="_blank" rel="noopener">免費方案總覽</a>。</p>
+      <p class="small muted" style="line-height:1.7">本版已採用的架構：GitHub Pages 靜態前端＋localStorage；GitHub Actions 排程（平日 15:10、16:40、17:05、21:10 台北時間）抓證交所三大法人與融資資料寫成 <span class="mono">data/snapshot.json</span>，前端優先讀同日期快照、缺漏再直抓官方端點，完全免費。期交所與櫃買仍走公開 CORS 代理備援。參考：<a href="https://traderlarry.com/notes/github-actions-pages-dashboards/" target="_blank" rel="noopener">GitHub Pages 排程儀表板做法</a>、<a href="https://stacksfree.com/blog/free-cron-jobs-scheduled-tasks-2026/" target="_blank" rel="noopener">2026 免費 Cron 比較</a>、<a href="https://devops-daily.com/posts/best-free-plans-full-app-2027" target="_blank" rel="noopener">免費方案總覽</a>。</p>
     </div>
   </section>
   <footer>教育與研究用途，非投資建議。市場有風險，決策前請自行查證原始資料並評估承受能力；本頁計算可能因資料延遲、缺口或公式簡化而與實際行情不同。</footer>
@@ -327,6 +327,38 @@ function fetchViaProxy(url){
   return next();
 }
 function twse(path){return fetchJSON("https://www.twse.com.tw"+path,25000)}
+function applyForeign(d){
+  var found=false;
+  (d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資及陸資")>-1&&String(r[0]).indexOf("不含")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
+  if(!found)(d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
+  return found;
+}
+function applyMargin(d){
+  var found=false;
+  (d.tables||[]).forEach(function(t){(t.data||[]).forEach(function(r){
+    if(String(r[0]).indexOf("融資金額")>-1){M.marginBal=num(r[5])*1000;M.marginChg=(num(r[5])-num(r[4]))*1000;found=isFinite(M.marginBal)}
+  })});
+  return found;
+}
+/* GitHub Actions 平日盤後產生的快照（data/snapshot.json）：日期與定版日相同才採用，缺哪塊就直抓補哪塊 */
+function loadChip(ds){
+  var got={foreign:false,margin:false};
+  return fetchJSON("data/snapshot.json?ts="+Date.now(),8000).then(function(s){
+    if(s&&s.date===ds){
+      if(s.bfi82u)got.foreign=applyForeign(s.bfi82u);
+      if(s.mi_margn)got.margin=applyMargin(s.mi_margn);
+    }
+  }).catch(function(){}).then(function(){
+    var jobs=[];
+    if(!got.foreign)jobs.push(twse("/rwd/zh/fund/BFI82U?date="+ds+"&type=day&response=json").then(function(d){
+      if(!applyForeign(d))M.errors.push("三大法人金額尚未公布");
+    }).catch(function(){M.errors.push("三大法人金額抓取失敗（可能尚未公布）")}));
+    if(!got.margin)jobs.push(twse("/rwd/zh/marginTrading/MI_MARGN?date="+ds+"&selectType=ALL&response=json").then(function(d){
+      if(!applyMargin(d))M.errors.push("融資資料尚未公布（晚間才公布）");
+    }).catch(function(){M.errors.push("融資資料抓取失敗（晚間才公布）")}));
+    return Promise.all(jobs);
+  });
+}
 function ymd(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
 function taipeiNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"}))}
 function dateLabel(ymdStr){
@@ -382,7 +414,7 @@ function parseMIIndex(data,dateStr){
 
 function loadMarket(){
   $("refreshBtn").innerHTML='<span class="spin"></span> 更新中';
-  M.errors=[];
+  M.errors=[];M.foreignNet=NaN;M.marginChg=NaN;M.marginBal=NaN;
   var today=taipeiNow();
   var attempts=[];
   for(var i=0;i<8;i++){var d=new Date(today);d.setDate(d.getDate()-i);attempts.push(ymd(d))}
@@ -400,16 +432,7 @@ function loadMarket(){
       twse("/rwd/zh/afterTrading/BWIBBU_d?date="+ds+"&selectType=ALL&response=json").then(function(d){
         M.valuation={};(d.data||[]).forEach(function(r){M.valuation[String(r[0]).trim()]={yield:num(r[3]),pe:num(r[5]),pb:num(r[6])}});
       }).catch(function(){M.errors.push("估值資料抓取失敗")}),
-      twse("/rwd/zh/fund/BFI82U?date="+ds+"&type=day&response=json").then(function(d){
-        (d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資及陸資")>-1&&String(r[0]).indexOf("不含")>-1)M.foreignNet=num(r[3])});
-        if(!isFinite(M.foreignNet))(d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資")>-1)M.foreignNet=num(r[3])});
-      }).catch(function(){M.errors.push("三大法人金額抓取失敗（可能尚未公布）")}),
-      twse("/rwd/zh/marginTrading/MI_MARGN?date="+ds+"&selectType=ALL&response=json").then(function(d){
-        var tables=d.tables||[];
-        tables.forEach(function(t){(t.data||[]).forEach(function(r){
-          if(String(r[0]).indexOf("融資金額")>-1){M.marginBal=num(r[5])*1000;M.marginChg=(num(r[5])-num(r[4]))*1000}
-        })});
-      }).catch(function(){M.errors.push("融資資料抓取失敗（晚間才公布）")})
+      loadChip(ds)
     ];
     return Promise.all(jobs);
   }).then(function(){
