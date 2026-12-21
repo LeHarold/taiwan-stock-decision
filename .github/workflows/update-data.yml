@@ -1,0 +1,38 @@
+name: Update market data snapshot
+
+on:
+  schedule:
+    # Asia/Taipei 15:10 / 16:40 / 17:05 / 21:10, weekdays.
+    # Institutional data publishes after ~16:30, margin in the evening,
+    # so later runs fill in pieces earlier runs could not get yet.
+    - cron: "10 15 * * 1-5"
+      timezone: "Asia/Taipei"
+    - cron: "40 16 * * 1-5"
+      timezone: "Asia/Taipei"
+    - cron: "5 17 * * 1-5"
+      timezone: "Asia/Taipei"
+    - cron: "10 21 * * 1-5"
+      timezone: "Asia/Taipei"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch TWSE chip data into data/snapshot.json
+        run: python3 scripts/update_snapshot.py
+      - name: Commit snapshot if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/snapshot.json
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "chore: update market data snapshot"
+            git push
+          fi
