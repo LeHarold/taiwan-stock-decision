@@ -1,0 +1,22 @@
+/* replica enhancements */
+html[data-theme=light] body{background:#f6f7f9!important;color:#17202b!important}
+html[data-theme=light] .card,html[data-theme=light] section{background:#fff!important;color:#17202b!important}
+#enh-bar{position:fixed;right:10px;bottom:74px;z-index:9999;display:flex;gap:6px;align-items:center;background:rgba(20,26,36,.92);color:#fff;padding:6px 8px;border-radius:999px;font-size:12px;transition:transform .25s}
+#enh-bar button{background:#2563eb;color:#fff;border:0;border-radius:999px;padding:6px 10px}
+body.bars-hidden header,body.bars-hidden nav{transform:translateY(-110%);transition:transform .25s}
+body.bars-hidden #enh-bar{transform:translateY(160%)}
+.gloss{border-bottom:2px dotted #f59e0b;cursor:pointer}
+mark.hl-bull{background:rgba(239,68,68,.35);color:inherit;padding:0 2px;border-radius:3px}
+mark.hl-bear{background:rgba(34,197,94,.35);color:inherit;padding:0 2px;border-radius:3px}
+mark.hl-warn{background:rgba(245,158,11,.4);color:inherit;padding:0 2px;border-radius:3px}
+#enh-map-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center}
+.map-card{background:#111827;color:#fff;width:min(94vw,560px);border-radius:16px;padding:14px;position:relative}
+.map-card svg{width:100%;height:auto;background:#0b1220;border-radius:12px}
+.map-card .tw{fill:#1e3a5f;stroke:#60a5fa}
+.map-card .dot circle{fill:rgba(245,158,11,.75);stroke:#fff;cursor:pointer}
+.map-card .dot text{fill:#fff;font-size:11px;text-anchor:middle;pointer-events:none}
+.map-card text{fill:#e5e7eb;font-size:11px}
+.arr-sup{stroke:#38bdf8;stroke-width:2;stroke-dasharray:5 4}.arr-cus{stroke:#fb923c;stroke-width:2;stroke-dasharray:5 4}
+#map-close{position:absolute;right:10px;top:10px}
+.price-bar{height:8px;border-radius:99px;background:linear-gradient(90deg,#22c55e,#f59e0b,#ef4444);position:relative;margin:6px 0}
+.price-bar i{position:absolute;top:-3px;width:3px;height:14px;background:#fff}
