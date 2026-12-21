@@ -21,18 +21,27 @@ permissions:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
+    # T86 history fetches can be slow; cap the job instead of hanging.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Fetch TWSE chip data into data/snapshot.json
         run: python3 scripts/update_snapshot.py
-      - name: Commit snapshot if changed
+      - name: Backfill/append sector history into data/sector-history.json
+        # First run backfills the most recent 20 trading days (MI_INDEX +
+        # T86 aggregated per sector, same formula as the frontend); later
+        # runs only fetch missing days and retry recorded gaps. Days that
+        # still fail are marked as gaps in the file, not faked.
+        run: python3 scripts/sector_history.py
+      - name: Commit data files if changed
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/snapshot.json
+          git add data/snapshot.json data/sector-history.json
           if git diff --cached --quiet; then
             echo "No data changes."
           else
-            git commit -m "chore: update market data snapshot"
+            git commit -m "chore: update market data snapshot and sector history"
             git push
           fi
