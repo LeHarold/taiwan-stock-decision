@@ -466,3 +466,33 @@ text.b-label{font-size:15px;font-weight:700}
 text.b-sub{font-size:12.5px;font-weight:600}
 text.q-label{font-size:13px;font-weight:700;opacity:.75}
 circle.bub{cursor:pointer}
+
+/* 2026-12-22i 48-issue fixes */
+.site-title{font-size:1rem;font-weight:900;margin:0;white-space:nowrap}
+@media(max-width:560px){.site-title{font-size:.92rem}#marketState{display:none}}
+nav.bottom button span{display:grid;place-items:center;width:22px;height:22px;margin:0 auto;font-size:17px;line-height:1}
+.poslabels-abs{position:relative;height:34px;display:block}
+.poslabels-abs span{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:.68rem}
+.pbar-ticks{position:relative;display:block;height:6px}
+.pbar-ticks i{position:absolute;top:0;width:1px;height:6px;background:currentColor;opacity:.55}
+.pbar-labels{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:.68rem}
+.pbar-legend{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:.66rem;opacity:.85}
+.pbar-legend i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.pbar{min-height:0}.pbar-slot{min-height:0}
+.flowval{white-space:nowrap;text-align:right}
+.vc-thresholds{grid-template-columns:repeat(3,1fr)!important}
+.vc-thresholds .vc-pb{grid-column:auto!important}
+.vc-thresholds label{white-space:nowrap;font-size:.78rem}
+.row,.card,select,button{scroll-margin-bottom:84px;scroll-margin-top:120px}
+.multi .panel{max-height:min(288px,calc(100dvh - 160px))}
+#screenRows .row>span:first-child{flex:1;min-width:0}
+#screenRows .row>span:last-child{flex:none;width:104px;text-align:right;white-space:nowrap}
+#sectorRows .row>span:last-child{flex:none;white-space:nowrap}
+form.inline button{min-height:40px}
+#watchForm,#settingsForm{grid-template-columns:1fr 1fr auto}
+@media(max-width:640px){#watchForm,#settingsForm{grid-template-columns:1fr 1fr}#watchForm button,#settingsForm button{grid-column:span 2}}
+#bubbleCard svg{max-width:760px;margin:0 auto}
+.map-legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.72rem;margin-top:4px}
+.map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px}
+.leaflet-map{border-radius:14px;overflow:hidden}
+.q .row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

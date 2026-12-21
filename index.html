@@ -117,12 +117,12 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222h"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222i"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
     <span class="pill" id="marketState">已收盤</span>
-    <h1 class="sr-only">台股每日決策</h1>
+    <h1 class="site-title">台股每日決策</h1>
     <span class="pill" id="backendPill" hidden>後端：未設定</span>
     <span style="flex:1"></span>
     <span id="enh-bar"></span>
@@ -247,6 +247,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <button type="button" data-screen="anomaly">個股異常</button>
     </div>
     <div class="card"><div class="rows" id="screenRows"><div class="muted">載入中…</div></div></div>
+    <div class="card" style="margin-top:12px"><h3>策略回測</h3><p class="small muted" style="line-height:1.7">公開版尚無完整逐筆歷史回測（樣本/勝率缺口，不造假）；個股詳情的方向模型回測會顯示命中數/樣本數與天真基準。總覽行動清單的回測敘述以此為準。</p></div>
   </section>
 </div>
 
@@ -302,7 +303,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <h3>新增持股</h3>
       <form class="inline" id="holdingForm">
         <label>代號<input name="code" inputmode="numeric" placeholder="例：2330" required></label>
-        <label>股數<input name="shares" inputmode="numeric" type="number" min="1" placeholder="1000" required></label>
+        <label>股數<input name="shares" inputmode="numeric" type="number" min="1" placeholder="例：1000 股" required></label>
         <label>成本價<input name="cost" inputmode="decimal" type="number" step="0.01" min="0" placeholder="選填"></label>
         <label>備註<input name="note" placeholder="選填"></label>
         <button class="btn primary" type="submit" style="align-self:end">加入</button>
@@ -314,7 +315,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <form class="inline" id="watchForm">
         <label>代號<input name="code" inputmode="numeric" placeholder="例：2308" required></label>
         <label>備註<input name="note" placeholder="選填"></label>
-        <span></span><span></span>
         <button class="btn primary" type="submit" style="align-self:end">加入</button>
       </form>
       <div class="rows" id="watchList" style="margin-top:8px"></div>
@@ -324,7 +324,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <form class="inline" id="settingsForm">
         <label>總資金（元）<input name="capital" type="number" min="0" step="10000"></label>
         <label>單筆風險上限 %（1R）<input name="riskPct" type="number" min="0.1" max="10" step="0.1"></label>
-        <span></span><span></span>
         <button class="btn" type="submit" style="align-self:end">儲存設定</button>
       </form>
       <p class="small muted">個股頁會依「買入區上緣 − 停損」距離試算建議股數（整股 1 張為單位呈現），僅供紀律參考。</p>
@@ -392,7 +391,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤存 localStorage（連上自架後端時同步到後端資料庫）並自動對照最新收盤。</p>
       <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。本頁是盤後決策工具，不是即時行情；盤中打開看到的是上一交易日定版。</p>
       <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4、外資台指期淨部位（每 1 萬口 ±1，上限 ±5），加總後夾在 0–100。任一分項缺資料時，溫度組成會明說「缺失、未計入」，與籌碼卡共用同一份狀態，不會靜默消失；外資現貨、融資與期貨同資料日曾成功抓取過時，重新整理暫時抓不到會沿用本機同日快取並標示，避免抓取成敗讓分數跳動；不同日期不沿用。</p>
-      <p><b>買入區 / 停損 / 目標</b>：買入區＝近 20 日低點群與 MA20 下方的支撐帶；停損＝支撐下緣 ×0.97；目標＝近 60 日高點群壓力帶；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
+      <p><b>買入區 / 停損 / 目標</b>：買入區下緣＝近 20 日低點第 25 百分位，上緣＝min(max(下緣×1.03, MA20×0.99), 現價×1.02)（封頂使距上緣最低約 -2.0%）；停損＝下緣 ×0.97；目標＝近 60 日高點第 15 百分位，不高於現價時現價×1.08（距現價可達 +90% 以上屬壓力位公式）；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
       <p style="margin-bottom:0"><b>隱私</b>：未設定後端（或連不上）時，持股、觀察股、決策紀錄與設定只寫入你瀏覽器的 localStorage，不上傳任何伺服器，分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。<b>連上你自己架的後端後</b>：決策紀錄會同步到該後端的資料庫、持股／觀察股代號會送去查盤中行情、開啟通知時 Web Push 訂閱會存在該後端——資料只去你填的那台後端，不去其他地方；清除後端設定即回到純本機模式。</p>
     </div>
   </section>
@@ -1082,24 +1081,26 @@ function insightCard(title,items,empty){
     +"</div></div>";
 }
 function renderInsights(){
-  var cont=topBy(function(s){var st=streak(s.code);return st>=3?chipAmt(s.code,0):0},5)
-    .map(function(x){return{s:x.s,v:x.v,sub:"外資+投信連買 "+streak(x.s.code)+" 日",show:yi(x.v)}});
+  var cont=topBy(function(s){var st=streak(s.code);return st>=3?chipAmt(s.code,0):0},3)
+    .map(function(x){return{s:x.s,v:x.v,sub:"外資+投信連買 "+streak(x.s.code)+" 日（今日估算）",show:yi(x.v)}})
+    .concat(topBy(function(s){var st=streak(s.code);return st<=-3?-chipAmt(s.code,0):0},3)
+    .map(function(x){return{s:x.s,v:chipAmt(x.s.code,0),sub:"外資+投信連賣 "+(-streak(x.s.code))+" 日（今日估算）",show:yi(chipAmt(x.s.code,0))}}));
   var anomaly=topBy(function(s){
     var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<4)return 0;
     var today=Math.abs(chipAmt(s.code,0));
     var prev=[];for(var i=1;i<CHIP.days.length;i++)prev.push(Math.abs(chipAmt(s.code,i)));
     var avg=prev.reduce(function(a,b){return a+b},0)/prev.length;
-    return avg>0&&today>3e7?today/avg:0;
-  },5).map(function(x){return{s:x.s,v:chipAmt(x.s.code,0),sub:"今日法人金額為近 "+(CHIP.days.length-1)+" 日均量 "+fmt(x.v,1)+" 倍",show:yi(chipAmt(x.s.code,0))}});
+    return avg>=1e7&&today>3e7?Math.min(today/avg,99):0;
+  },5).map(function(x){return{s:x.s,v:chipAmt(x.s.code,0),sub:"今日法人金額為近 "+(CHIP.days.length-1)+" 日均量 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（分母近零時封頂）",show:yi(chipAmt(x.s.code,0))}});
   var flip=topBy(function(s){
     var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<2)return 0;
     var a=(c.foreign[0]||0)+(c.trust[0]||0),b=(c.foreign[1]||0)+(c.trust[1]||0);
-    return a>0&&b<0?chipAmt(s.code,0):0;
-  },5).map(function(x){return{s:x.s,v:x.v,sub:"昨日賣超、今日轉買超（換邊）",show:yi(x.v)}});
+    return (a>0&&b<0)||(a<0&&b>0)?Math.abs(chipAmt(s.code,0)):0;
+  },5).map(function(x){return{s:x.s,v:x.v,sub:(chipAmt(x.s.code,0)>0?"昨日賣超、今日轉買超":"昨日買超、今日轉賣超")+"（換邊）",show:yi(chipAmt(x.s.code,0))}});
   $("insights").innerHTML=
-    insightCard("連買連賣",cont,"近 6 日無連買 3 日以上且金額居前者。")
+    insightCard("連買連賣（回看上限 "+CHIP.days.length+" 日）",cont,"近 "+CHIP.days.length+" 日無連買/連賣 3 日以上者。")
     +insightCard("跟平常比（異常倍數）",anomaly,"今日無明顯異常放大的法人金額。")
-    +insightCard("買賣換邊",flip,"今日無由賣轉買的明顯個股。");
+    +insightCard("買賣換邊（昨日→今日）",flip,"今日無明顯換邊個股。");
 }
 var currentScreen="buyDip",screenPeriod=1;
 function chipAmtPeriod(code,n){var t=0;for(var i=0;i<Math.min(n,CHIP.days.length);i++)t+=chipAmt(code,i);return t}
@@ -1120,13 +1121,13 @@ function renderScreen(kind){
     for(var i=P;i<CHIP.days.length;i++)prev.push(Math.abs(chipAmt(s.code,i)));
     if(!prev.length)return 0;
     var avg=prev.reduce(function(a,b){return a+b},0)/prev.length*P;
-    return avg>0?cur/avg:0;
+    return avg>=1e7&&cur>3e7?Math.min(cur/avg,99):0;
   },12);
   $("screenRows").innerHTML=items.length?items.map(function(x){
     var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code);
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+fmt(x.v,1)+" 倍":"")+'</div></span>'
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
@@ -1266,13 +1267,13 @@ function renderSectors(day){
     secs=sectorAgg();dateStr=M.date;
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
-  var top=secs.slice(0,18);
+  var top=secs.slice(0,20);
   var W=560,H=520,pad=40;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動 */
   var pool=top;
   if(replay&&SECTOR_HIST.days.length){
     pool=[];
-    SECTOR_HIST.days.forEach(function(d){pool=pool.concat(d.sectors.slice(0,18))});
+    SECTOR_HIST.days.forEach(function(d){pool=pool.concat(d.sectors.slice(0,20))});
     pool=pool.concat(top);
   }
   var maxX=Math.max.apply(null,pool.map(function(g){return Math.abs(g.amt)}).concat([1]));
@@ -1283,7 +1284,7 @@ function renderSectors(day){
   function X(v){return W/2+Math.sign(v)*Math.sqrt(Math.abs(v)/maxX)*(W/2-pad)}
   function Y(v){return H/2-Math.sign(v)*Math.sqrt(Math.abs(v)/maxY)*(H/2-pad)}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 18 大板塊 · 軸為平方根刻度（攤開中心泡泡）· 圖上只標主要族群，完整排序看下方清單"
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度（攤開中心泡泡）· 圖上只標主要族群，完整排序看下方清單"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1306,12 +1307,21 @@ function renderSectors(day){
   }else{
     var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖">'
       +'<rect x="'+(W/2)+'" y="0" width="'+(W/2)+'" height="'+(H/2)+'" fill="#f6465d" opacity="0.05"/>'
+      +'<rect x="0" y="0" width="'+(W/2)+'" height="'+(H/2)+'" fill="#4c8dff" opacity="0.05"/>'
+      +'<rect x="'+(W/2)+'" y="'+(H/2)+'" width="'+(W/2)+'" height="'+(H/2)+'" fill="#f0b90b" opacity="0.05"/>'
       +'<rect x="0" y="'+(H/2)+'" width="'+(W/2)+'" height="'+(H/2)+'" fill="#2ebd85" opacity="0.05"/>'
       +'<line x1="'+(W/2)+'" y1="0" x2="'+(W/2)+'" y2="'+H+'" stroke="#2a3247"/>'
       +'<line x1="0" y1="'+(H/2)+'" x2="'+W+'" y2="'+(H/2)+'" stroke="#2a3247"/>'
       +'<text class="q-label" x="'+(W-70)+'" y="26">漲潮</text><text class="q-label" x="'+(W-70)+'" y="'+(H-14)+'">輪動</text>'
       +'<text class="q-label" x="16" y="26">觀望</text><text class="q-label" x="16" y="'+(H-14)+'">退潮</text>'
-      +'<text class="q-label" x="'+(W/2+8)+'" y="'+(H-8)+'">法人買超 →</text>';
+      +'<text class="q-label" x="'+(W/2+8)+'" y="'+(H-8)+'">法人買超 →</text>'
+      +[10,50,100,300].map(function(v){var amt=v*1e8;if(amt>maxX)return"";
+        return '<text class="q-label" x="'+X(amt)+'" y="'+(H/2+16)+'" text-anchor="middle">+'+v+'億</text>'
+        +'<text class="q-label" x="'+X(-amt)+'" y="'+(H/2+16)+'" text-anchor="middle">-'+v+'億</text>'}).join("")
+      +[1,3,5].map(function(v){if(v>maxY)return"";
+        return '<text class="q-label" x="'+(W/2+6)+'" y="'+Y(v)+'" >+'+v+'%</text>'
+        +'<text class="q-label" x="'+(W/2+6)+'" y="'+Y(-v)+'" >-'+v+'%</text>'}).join("")
+      +'<text class="q-label" x="16" y="'+(H-30)+'">← 法人賣超</text>';
     top.forEach(function(g){
       var r=10+Math.sqrt(g.amount/maxA)*30;
       svg+='<circle class="bub" data-sector="'+esc(g.name)+'" cx="'+X(g.amt).toFixed(1)+'" cy="'+Y(g.pct).toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+colors(g)+'" fill-opacity="0.72"><title>'+esc(g.name)+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"%</title></circle>"
@@ -1321,7 +1331,7 @@ function renderSectors(day){
     card.innerHTML=svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
   }
   $("sectorRows").innerHTML=secs.slice(0,20).map(function(g){
-    return '<button type="button" class="row" data-sector="'+esc(g.name)+'"><span><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超 · 成交 "+yi(g.amount).replace("+","")+(g.top?" · 主要貢獻 "+esc(g.top.code)+" "+esc(g.top.name)+" "+yi(g.topAmt):"")+'</div></span>'
+    return '<button type="button" class="row" data-sector="'+esc(g.name)+'"><span><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超 · 成交 "+yi(g.amount).replace("+","")+(g.top?" · 最大貢獻（絕對值） "+esc(g.top.code)+" "+esc(g.top.name)+" "+yi(g.topAmt):"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(g.amt)+'">'+yi(g.amt)+'</b><div class="mono small '+cls(g.pct)+'">'+signFmt(g.pct,2)+"%</div></span></button>";
   }).join("");
   renderReplayBar();
@@ -1923,7 +1933,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222h",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222i",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2174,5 +2184,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222h"></script></body>
+<script src="enhance.js?v=20261222i"></script></body>
 </html>

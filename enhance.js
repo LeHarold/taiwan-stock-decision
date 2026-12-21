@@ -7,7 +7,7 @@
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
 const F=(n,d=0)=>isFinite(n)?Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
-const SF=(n,d=2)=>isFinite(n)?(n>0?"+":"")+F(n,d):"—";
+const SF=(n,d=2)=>{if(!isFinite(n))return"—";const v=Math.abs(n)<0.5*Math.pow(10,-d)?0:n;return(v>0?"+":"")+F(v,d);};
 const YI=n=>isFinite(n)?(n>0?"+":"")+F(n/1e8,Math.abs(n/1e8)>=100?0:1)+" 億":"—";
 const CL=n=>n>0?"up":n<0?"down":"muted";
 const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
@@ -222,13 +222,16 @@ function priceBar(price,lv,compact=true){
     <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
     <span class="pbar-track block">${seg(lo,lv.buyLo,"rgba(58,169,126,.50)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.60)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.55)")}${seg(lv.chase,hi,"rgba(224,90,107,.20)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
-    ${compact?"":`<span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>停利2/目標 ${F(lv.tp2,2)}</span></span>`}
+    <span class="pbar-ticks">${[["停損",lv.stop],["買入下緣",lv.buyLo],["買入上緣",lv.buyHi],["追價上限",lv.chase],["停利1",lv.tp1],["目標",lv.tp2]].map(([n,v])=>`<i style="left:${pos(v)}%" title="${n} ${F(v,2)}"></i>`).join("")}</span>
+    <span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>追價 ${F(lv.chase,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>目標 ${F(lv.tp2,2)}</span></span>
+    <span class="pbar-legend"><i style="background:rgba(58,169,126,.50)"></i>停損前<i style="background:rgba(224,90,107,.60)"></i>買入區<i style="background:rgba(232,179,60,.55)"></i>追價區<i style="background:rgba(224,90,107,.20)"></i>追價後</span>
     <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}% · 距目標 ${SF(distTarget,1)}%</span></span></span>`;
 }
 function adviceFor(price,lv){
   if(!lv||!isFinite(price))return"資料不足";
   if(price<=lv.stop)return"跌破停損 · 依紀律出場/減碼";
   if(price>=lv.tp2)return"達目標區 · 考慮停利";
+  if(price<lv.buyLo)return"低於買入區 · 接近停損，謹慎分批";
   if(price<=lv.buyHi)return"在買入區 · 可依計畫分批";
   if(price>lv.chase)return"高於追價上限 · 不追價，續抱觀察";
   return"區間中段 · 續抱觀察";
@@ -364,7 +367,7 @@ function themeGrades(){
   return last.sectors.map(s=>{const p=pm[s.name];const flow5=s.amt-(p?p.amt:0);
     let g="D";if(s.amt>0&&s.pct>=2&&s.buy/s.total>=0.6)g="A";
     else if(s.amt>0&&s.pct>=0)g="B";else if(s.amt>0&&s.pct<0)g="C";
-    return{...s,grade:g,flowDelta:flow5};}).sort((a,b)=>b.amt-a.amt);
+    return{...s,grade:g,flowDelta:flow5};}).sort((a,b)=>"ABCD".indexOf(a.grade)-"ABCD".indexOf(b.grade)||b.amt-a.amt);
 }
 function signalCards(){
   if(!window.CHIP||!CHIP.loaded)return `<div class="card muted">法人明細載入後顯示三段式訊號卡（切到「策略」或等自動載入）。</div>`;
@@ -375,14 +378,14 @@ function signalCards(){
   }).filter(x=>x.st>=2&&x.amt>3e7).sort((a,b)=>b.score-a.score).slice(0,5);
   if(!items.length)return `<div class="card muted">今日無符合「法人連買＋金額門檻」的訊號，不硬湊。</div>`;
   return items.map(x=>`<button type="button" class="sig" data-stock="${x.s.code}">
-    <h3>${x.s.code} ${esc2(x.s.name)} <span class="tag buy">蓄勢待發</span> <span class="score">${x.score}/100</span></h3>
+    <h3>${x.s.code} ${esc2(x.s.name)} <span class="tag buy">法人連買</span> <span class="score">${x.score}/100</span></h3>
     <div class="mono ${CL(x.s.pct)}">${F(x.s.close,2)}（${SF(x.s.pct)}%）</div>${dayBar(x.s)}
     <b>為什麼是這個狀態</b><ul>
       <li>法人${hl("連買 "+x.st+" 日","bull")}，今日估算 <b>${YI(x.amt)}</b></li>
       <li>今日漲跌 ${SF(x.s.pct)}%，成交金額 ${F(x.s.amount/1e8,1)} 億</li>
       ${x.v?`<li>本益比 ${F(x.v.pe,1)}、殖利率 ${F(x.v.yield,1)}%</li>`:""}</ul>
     <b>什麼情況會改變</b><div class="small">跌破日低 ${F(x.s.low,2)} 或法人轉賣超 → 狀態轉弱；突破日高 ${F(x.s.high,2)} 且量增 → 轉強。狀態整理，非買賣建議。</div>
-    <b>想看數據</b><div class="small muted">趨勢（漲跌幅）/籌碼（連買）/估值（PE・殖利率）四維代理評分，點卡開 K 線與買入區。</div>
+    <b>想看數據</b><div class="small muted">三維代理評分（趨勢漲跌幅／籌碼連買／估值 PE・殖利率）；高於追價上限或目標時不追價。點卡開 K 線。</div>
   </button>`).join("");
 }
 function renderParity(){
@@ -411,25 +414,32 @@ function renderParity(){
     <div class="idxbar" role="img" aria-label="指數位置：今日 ${F(idx.value,0)}，${zone}，距高點 ${SF(distHi,1)}%，距低點 ${SF(distLo,1)}%">
       ${iz(iLo,iHi*0.8,"rgba(58,169,126,.50)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.45)")}
       ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.35)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.65)")}
-      <span class="idxmark" style="left:min(max(${iPos(idx.value).toFixed(1)}%,34px),calc(100% - 34px))"><b>今日 ${F(idx.value,0)}</b></span></div>
-    <div class="poslabels"><span>空頭（距高點&gt;20%）/低點 ${F(iLo,0)}</span><span>修正 -20~-10%</span><span>回檔 -10~-3%</span><span>高點附近 ${F(iHi,0)}</span></div>
+      <span class="idxmark" style="left:${iPos(idx.value).toFixed(1)}%"><b style="transform:translateX(-50%)">今日 ${F(idx.value,0)}</b></span></div>
+    <div class="poslabels poslabels-abs"><span style="left:${iPos((iLo+iHi*0.8)/2)}%">空頭/低點 ${F(iLo,0)}</span><span style="left:${iPos(iHi*0.85)}%">修正 -20~-10%</span><span style="left:${iPos(iHi*0.935)}%">回檔 -10~-3%</span><span style="left:${iPos(iHi*0.985)}%">高點附近 ${F(iHi,0)}</span></div>
+    <p class="small muted">區間以 120 日高點 ${F(iHi,0)} 為基準（空頭 &lt;80%、修正 80–90%、回檔 90–97%、高點附近 &gt;97%）；距低點以 120 日低點 ${F(iLo,0)} 計，52 週低 ${F(i52Lo,0)} 為另一口徑。</p>
     <p class="small muted">月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}（Yahoo ^TWII 日線（收盤價基準））</p>`
     :`<div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span></div>
       <p class="small muted">指數位置區間資料缺口（Yahoo ^TWII 抓取失敗），下次排程補齊。</p>`;
   const days=sectorDays(),lastDay=days[days.length-1];
-  const topSectors=lastDay?lastDay.sectors.slice(0,5):[];
+  const liveSectors=(CHIP.loaded&&CHIP.sectors&&CHIP.days[0]&&CHIP.days[0].date===M.date)?CHIP.sectors:null;
+  const sectorSrc=liveSectors||(lastDay?lastDay.sectors:[]);
+  const topSectors=sectorSrc.slice().sort((a,b)=>b.amt-a.amt).slice(0,5);
   const themes=themeGrades(),hasA=themes.some(t=>t.grade==="A");
-  const reviewDay=days[Math.max(0,days.length-11)],reviewTop=reviewDay?reviewDay.sectors.slice(0,3):[];
+  const reviewDay=days[Math.max(0,days.length-11)],reviewTop=reviewDay?reviewDay.sectors.slice().sort((a,b)=>b.amt-a.amt).slice(0,3):[];
   const streakBuy=CHIP.loaded?M.list.map(s=>({s,st:streak(s.code),amt:chipAmt(s.code,0)}))
     .filter(x=>x.st>=2).sort((a,b)=>b.st-a.st||b.amt-a.amt).slice(0,5):[];
   const streakSell=CHIP.loaded?M.list.map(s=>({s,st:streak(s.code),amt:chipAmt(s.code,0)}))
     .filter(x=>x.st<=-2).sort((a,b)=>a.st-b.st||a.amt-b.amt).slice(0,5):[];
+  const flipList=CHIP.loaded?M.list.map(s=>{const c=CHIP.byCode[s.code];if(!c||CHIP.days.length<2)return null;
+    const a=(c.foreign[0]||0)+(c.trust[0]||0),b=(c.foreign[1]||0)+(c.trust[1]||0);
+    return (a>0&&b<0)||(a<0&&b>0)?{s,amt:chipAmt(s.code,0),toBuy:a>0}:null;}).filter(Boolean)
+    .sort((a,b)=>Math.abs(b.amt)-Math.abs(a.amt)).slice(0,3):[];
   const bigTop=(tdcc||[]).filter(x=>M.stocks[x.code]).sort((a,b)=>b.pct-a.pct).slice(0,5);
   const bigBase=JSON.parse(localStorage.getItem("tw-tdcc-baseline")||"null");
   if(bigTop.length&&(!bigBase||bigBase.date!==bigTop[0].date))
     localStorage.setItem("tw-tdcc-baseline",JSON.stringify({date:bigTop[0].date,rows:Object.fromEntries((tdcc||[]).map(x=>[x.code,x.pct]))}));
   const quad={uu:[],ud:[],du:[],dd:[]};
-  (marginRows||[]).forEach(r=>{const s=M.stocks[r.code];if(!s||!(r.prev>0))return;
+  (marginRows||[]).forEach(r=>{const s=M.stocks[r.code];if(!s||!(r.prev>0)||/^00/.test(r.code)||r.code.length!==4)return;
     const chg=(r.now-r.prev)/r.prev*100;if(Math.abs(chg)<0.5)return;
     const k=(s.pct>=0?"u":"d")+(chg>=0?"u":"d");quad[k].push({s,chg});});
   Object.values(quad).forEach(a=>a.sort((x,y)=>Math.abs(y.chg)-Math.abs(x.chg)));
@@ -441,20 +451,20 @@ function renderParity(){
   const watchAlerts=state.watch.filter(w=>CHIP.loaded&&Math.abs(streak(w.code))>=2).length;
   parity.innerHTML=`
   <section style="margin-top:6px"><div class="card conclusion-card">
-    <div class="kicker">收盤後 30 秒 · 今日結構結論 · ${dateLabel(M.date)} 收盤定版${temp.missing&&temp.missing.length?"（暫定）":""}</div>
+    <div class="kicker">收盤後 30 秒 · 今日結構結論 · ${dateLabel(M.date)} 收盤資料${temp.missing&&temp.missing.length?" · 溫度暫定（缺 "+temp.missing.length+" 項）":""}</div>
     <p class="small muted">約 5 分鐘看完</p>
-    <h2 class="conclusion">${temp.missing&&temp.missing.length?"暫定":""}${hl(verdict,vk)}（溫度 ${hl(temp.score+"/100",vk)}，${esc2(temp.label)}）：指數 <b class="${CL(idx.pct)}">${F(idx.value,0)}（${SF(idx.pct)}%）</b>，上漲 ${M.breadth?M.breadth.up+" 家":"—"}、下跌 ${M.breadth?M.breadth.down+" 家":"—"}；法人資金集中在<b>${esc2(topNames)}</b>；觀察名單有 ${hl(watchAlerts+" 則提醒","warn")}（法人連買/連賣）。</h2>
-    <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+esc2(String(TAIFEX.futDate))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
+    <h2 class="conclusion">${temp.missing&&temp.missing.length?"暫定":""}${hl(verdict,vk)}（溫度 ${hl(temp.score+"/100",vk)}，${esc2(temp.label)}）：指數 <b class="${CL(idx.pct)}">${F(idx.value,0)}（${SF(idx.pct)}%）</b>，上漲 ${M.breadth?M.breadth.up+" 家":"—"}、下跌 ${M.breadth?M.breadth.down+" 家":"—"}；法人資金集中在<b>${esc2(topNames)}</b>；觀察名單有 ${hl(CHIP.loaded?watchAlerts+" 則提醒":"提醒計算中","warn")}（法人連買/連賣達 2 日）。</h2>
+    <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+dateLabel(String(TAIFEX.futDate).replace(/-/g,""))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
     ${idxBar}
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
       <div class="kpi"><div class="small muted">加權指數</div><div class="v mono ${CL(idx.pct)}">${F(idx.value,0)}</div><div class="small mono ${CL(idx.pct)}">${SF(idx.pct)}%</div></div>
-      <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">${F(M.turnover/1e8,0)} 億</div><div class="small">上漲 ${F(breadthPct,0)}%</div></div>
+      <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">${F(M.turnover/1e8,0)} 億</div><div class="small">上漲 ${F(breadthPct,0)}%（${M.breadth?M.breadth.up+"/"+(M.breadth.up+M.breadth.down):"—"}）</div></div>
       <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small">融資 ${isFinite(M.marginChg)?YI(M.marginChg):"未公布"}</div></div>
     </div>
     <div class="grid g2" style="margin-top:12px">
-      <div class="notice"><b>明天轉弱情境</b>：指數續跌且上漲家數比跌破 40%、外資轉賣超 → 降溫防守。</div>
-      <div class="notice"><b>明天轉穩情境</b>：指數站穩今日收盤上方、法人續買 → 結構延續。</div>
+      <div class="notice"><b>明天轉弱情境</b>：指數跌破月線 ${isFinite(iMa20)?F(iMa20,0):"—"}（現距 ${isFinite(iMa20)?SF((idx.value-iMa20)/iMa20*100,1)+"%":"—"}）、上漲家數比跌破 40%（現 ${F(breadthPct,0)}%）或外資轉賣超 → 降溫防守。</div>
+      <div class="notice"><b>明天轉穩情境</b>：指數守住月線 ${isFinite(iMa20)?F(iMa20,0):"—"} 且法人續買（今日外資 ${YI(M.foreignNet)}）→ 結構延續；高於追價上限仍不追。</div>
     </div>
     <div class="fresh">
       <span class="pill">行情 ${dateLabel(M.date)}</span><span class="pill">法人 ${CHIP.loaded?dateLabel(CHIP.days[0].date):"載入中"}</span>
@@ -466,7 +476,7 @@ function renderParity(){
   <nav class="actnav" aria-label="三幕導覽"><a href="#act1">1 市場</a><a href="#act2">2 族群</a><a href="#act3">3 個股</a></nav>
   <div class="act" id="act1"><div class="act-head"><span class="no">1</span><h2>今天的盤面環境</h2></div>
     <div class="card"><div class="sec-head"><h3 style="margin:0">本週錢去哪了</h3>
-      <span class="muted small">跨資產近 5 個交易日漲跌 · ETF 代理法</span></div>
+      <span class="muted small">跨資產近 5 個交易日漲跌（近月＝近 20 個交易日）· ETF 代理法</span></div>
     ${(crossAsset&&crossAsset.length)?crossAsset.slice().sort((a,b)=>b.pct-a.pct).map(x=>`
       <div class="flowrow"><div class="flowname">${esc2(x.name)}<div class="small muted">${esc2(x.proxy||"")}</div></div>
       <span class="track"><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"rgba(224,90,107,.75)":"rgba(58,169,126,.75)"}"></span></span>
@@ -480,7 +490,7 @@ function renderParity(){
         <span style="font-weight:900;font-size:1.15rem">${esc2(temp.label)}</span><span class="muted small">${dateLabel(M.date)}</span></div>
         <div class="gauge"><i style="left:${temp.score}%"></i></div>
         <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
-        <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。溫度是紀律參考，不是預測。</p></div>
+        <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。計入 ${temp.counted||"—"}/5${temp.missing&&temp.missing.length?"，缺："+esc2(temp.missing.join("、"))+"（權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5）":""}。溫度是紀律參考，不是預測。</p></div>
       <div class="card"><div class="kicker">加權指數 · 收盤定版</div>
         <div class="big mono">${F(idx.value,2)}</div>
         <div class="mono ${CL(idx.pct)}" style="font-weight:700">${SF(idx.chg||idx.value*idx.pct/(100+idx.pct),2)}（${SF(idx.pct)}%）</div>
@@ -494,31 +504,31 @@ function renderParity(){
       <p style="line-height:1.75">外資現貨 ${hl(YI(M.foreignNet),M.foreignNet>=0?"bull":"bear")}、台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?"<b>"+F(TAIFEX.futNet)+" 口</b>":"缺口"}、P/C ${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}、融資 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。現貨與期貨同向才算確認，背離時降力道。</p>
       <div class="kpi4">
       <div class="kpi"><div class="small muted">外資現貨買賣超</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small muted">證交所 BFI82U · ${dateLabel(M.date)}</div></div>
-      <div class="kpi"><div class="small muted">外資台指期淨部位</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}</div><div class="small muted">期交所 · ${window.TAIFEX&&TAIFEX.futDate?esc2(String(TAIFEX.futDate)):""}</div></div>
-      <div class="kpi"><div class="small muted">選擇權 P/C 未平倉比</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}</div><div class="small muted">期交所公開資料</div></div>
-      <div class="kpi"><div class="small muted">融資餘額變化</div><div class="v mono ${CL(M.marginChg)}">${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}</div><div class="small muted">證交所信用交易統計</div></div>
+      <div class="kpi"><div class="small muted">外資台指期淨部位</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}</div><div class="small muted">期交所 · ${window.TAIFEX&&TAIFEX.futDate?dateLabel(String(TAIFEX.futDate).replace(/-/g,"")):""}</div></div>
+      <div class="kpi"><div class="small muted">選擇權 P/C 未平倉比</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}</div><div class="small muted">期交所 · ${window.TAIFEX&&TAIFEX.pcDate?dateLabel(String(TAIFEX.pcDate).replace(/-/g,"")):"資料日缺口"}</div></div>
+      <div class="kpi"><div class="small muted">融資餘額變化</div><div class="v mono ${CL(M.marginChg)}">${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}</div><div class="small muted">證交所信用交易 · ${dateLabel(M.date)}</div></div>
       </div>
       <h3 style="margin-top:14px">三個洞察</h3>
       <div class="grid g2">
-        <div class="notice"><b>連買連賣</b><div class="rows">${streakBuy.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連買 ${x.st} 日</b></button>`).join("")||'<span class="muted small">法人明細載入後顯示</span>'}</div></div>
+        <div class="notice"><b>連買連賣（今日估算金額）</b><div class="rows">${streakBuy.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連買 ${x.st} 日 · ${YI(x.amt)}</b></button>`).join("")}${streakSell.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連賣 ${-x.st} 日 · ${YI(x.amt)}</b></button>`).join("")}<p class="small muted">連續天數以近 ${CHIP.loaded?CHIP.days.length:6} 個交易日回看為上限（顯示上限＝至少該天數）。</p></div></div>
         <div class="notice"><b>跟平常比</b><p class="small" style="line-height:1.7">外資 ${YI(M.foreignNet)}、成交 ${F(M.turnover/1e8,0)} 億、上漲家數比 ${F(breadthPct,0)}%；與溫度 ${temp.score}/100 對照，量價籌碼同向才加力道。</p></div>
-        <div class="notice"><b>買賣換邊</b><div class="rows">${streakSell.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連賣 ${-x.st} 日</b></button>`).join("")||'<span class="muted small">無連賣 2 日以上或明細載入中</span>'}</div></div>
+        <div class="notice"><b>買賣換邊（昨日→今日轉向）</b><div class="rows">${flipList.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>${x.toBuy?"賣轉買":"買轉賣"} · ${YI(x.amt)}</b></button>`).join("")||'<span class="muted small">今日無明顯換邊或明細載入中</span>'}</div></div>
         <div class="notice"><b>融資動向</b><p class="small" style="line-height:1.7">融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}；四象限見第二幕，漲＋融資增要防槓桿回檔。</p></div>
       </div>
     </div>
     <div class="card" style="margin-top:12px"><h3>國際盤</h3>
       <p class="small muted">隔夜訊號參考，不進市場溫度（避免未驗證權重污染分數）</p>
       <div class="rows">${(window.SNAP&&SNAP.intl&&SNAP.intl.items||[]).slice(0,7).map(x=>`<div class="row"><span>${esc2(x.name)}<div class="sub">${esc2(x.symbol)} · ${esc2(x.time||"")}</div></span><span style="text-align:right"><b class="mono">${F(x.price,2)}</b><div class="mono small ${CL(x.pct)}">${SF(x.pct)}%</div></span></div>`).join("")||'<div class="muted">國際盤快照缺口，不造假。</div>'}</div>
-      <p class="small muted">來源：排程快照（Yahoo Finance 公開圖表資料彙整）；抓不到顯示缺口、不造假。</p>
+      <p class="small muted">來源：排程快照（Yahoo Finance 公開圖表資料彙整${window.SNAP&&SNAP.intl&&SNAP.intl.fetched_at?"，抓取 "+esc2(SNAP.intl.fetched_at):""}）；各列日期為該市場最後交易日，期貨為抓取時點報價、非即時串流；漲跌以該市場前一交易日收盤為基準。</p>
     </div>
   <p class="bridge">大盤看完了，接著看錢流去哪 ↓</p>
   <div class="act" id="act2"><div class="act-head"><span class="no">2</span><h2>錢正在往哪裡跑？</h2></div>
-    <div class="card"><h3>族群資金流向（${lastDay?dateLabel(lastDay.date):"—"}）· 買超前三 / 賣超前三</h3><div class="rows">
-      ${[...topSectors.slice(0,3),...[...(lastDay?lastDay.sectors:[])].sort((a,b)=>a.amt-b.amt).slice(0,3)].map(s=>`<button type="button" class="row" data-sector="${esc2(s.name)}"><span><span class="name">${esc2(s.name)}</span>
-        <div class="sub">${s.buy}/${s.total} 檔法人買超</div></span>
+    <div class="card"><h3>族群資金流向（${liveSectors?dateLabel(M.date)+" · 與潮汐圖同口徑":lastDay?dateLabel(lastDay.date)+" · 歷史彙總":"—"}）· 買超前三 / 賣超前三</h3><div class="rows">
+      ${[...topSectors.slice(0,3),...sectorSrc.slice().sort((a,b)=>a.amt-b.amt).slice(0,3)].map(s=>`<button type="button" class="row" data-sector="${esc2(s.name)}"><span><span class="name">${esc2(s.name)}</span>
+        <div class="sub">買超家數 ${s.buy}/${s.total} 檔</div></span>
         <span style="text-align:right"><b class="mono ${CL(s.amt)}">${YI(s.amt)}</b><div class="mono small ${CL(s.pct)}">${SF(s.pct)}%</div></span></button>`).join("")||'<div class="muted">族群歷史載入中…</div>'}
     </div></div>
-    <div class="card" style="margin-top:12px"><h3>融資四象限（股價 × 融資餘額變化）</h3>
+    <div class="card" style="margin-top:12px"><h3>融資四象限（股價 × 融資餘額變化）</h3><p class="small muted">母體：有融資餘額且融資變化 ≥0.5% 的上市個股（排除 ETF/反1），共 ${quad.uu.length+quad.ud.length+quad.du.length+quad.dd.length} 檔；與漲跌家數母體不同。</p>
       ${marginRows&&marginRows.length?`<div class="quad">
         ${qCard("漲＋融資增",quad.uu,"追價意願強、槓桿進場","不代表會繼續漲，槓桿高回檔也快")}
         ${qCard("漲＋融資減",quad.ud,"上漲由現股主導，籌碼較乾淨","不代表沒有賣壓")}
@@ -540,16 +550,16 @@ function renderParity(){
       </div></div>
     </div>
     <div class="grid g2" style="margin-top:12px">
-      <div class="card"><h3>兩週前熱門族群回顧（${reviewDay?dateLabel(reviewDay.date):"—"}）</h3><div class="rows">
+      <div class="card"><h3>兩週前法人買超前三族群回顧（${reviewDay?dateLabel(reviewDay.date):"—"}）</h3><div class="rows">
         ${reviewTop.map(s=>{const now=lastDay&&lastDay.sectors.find(x=>x.name===s.name);
-          return `<div class="row"><span>${esc2(s.name)}<div class="sub">當時法人 ${YI(s.amt)}</div></span>
-          <b class="mono ${now?CL(now.pct):""}">${now?"今日 "+SF(now.pct)+"%":"—"}</b></div>`;}).join("")||'<div class="muted">歷史不足。</div>'}
+          return `<div class="row"><span>${esc2(s.name)}<div class="sub">當時法人 ${YI(s.amt)}${s.amt<0?"（當時為賣超，非熱門）":""} · 兩週累計約 ${SF(days.slice(Math.max(0,days.length-11)).reduce((acc,d)=>{const x=d.sectors.find(y=>y.name===s.name);return acc+(x?x.pct:0);},0),1)}%</div></span>
+          <b class="mono">${now?"今日 "+SF(now.pct)+"%":"—"}</b></div>`;}).join("")||'<div class="muted">歷史不足。</div>'}
       </div><p class="small muted">自我回顧：熱門族群兩週後是否延續，避免只看當下。</p></div>
-      <div class="card"><h3>主題熱度 A–D</h3>
+      <div class="card"><h3>主題熱度 A–D</h3><p class="small muted">分級：A＝買超＋漲≥2%＋買超家數≥60%；B＝買超且上漲；C＝買超但下跌；D＝賣超。依等級再依金額排序，B 金額可能大於 A。</p>
         ${hasA?"":`<p>${hl("今日無 A 級主題","warn")}，不硬湊。</p>`}
         <div class="rows">${themes.slice(0,8).map(t=>`<button type="button" class="row" data-sector="${esc2(t.name)}">
           <span><span class="grade ${t.grade}">${t.grade}</span> ${esc2(t.name)}
-          <div class="sub">${t.grade==="A"?"強勢主題":t.grade==="B"?"正在發酵":t.grade==="C"?"法人買、股價未動":"無明顯方向"}</div></span>
+          <div class="sub">${t.grade==="A"?"買超＋漲≥2%＋家數≥60%":t.grade==="B"?"買超、股價跟上（未達 A）":t.grade==="C"?"買超、股價未動（潛伏）":"賣超/退潮，避開"} · ${t.buy}/${t.total} 檔買超 · ${SF(t.pct,1)}%</div></span>
           <b class="mono ${CL(t.amt)}">${YI(t.amt)}</b></button>`).join("")}</div>
       </div>
     </div>
@@ -568,16 +578,16 @@ function renderParity(){
       <ul style="margin:6px 0;padding-left:18px;line-height:1.8">
         <li>先看結論：今日結構 ${hl(verdict,vk)}，溫度 ${temp.score}/100${temp.score>=80?"，過熱不追價":temp.score<=35?"，冰點分批觀察":""}</li>
         <li>觀察股有連買/接近買入區者，點開看價格 bar 與停損再決定</li>
-        <li>價值候選先看前三名與便宜原因，不因便宜直接買</li>
+        <li>價值候選先看前三名（綜合評分 /100，與價值頁同一候選池）與便宜原因，不因便宜直接買</li>
       </ul>
       <p class="small muted" style="line-height:1.7">策略回測：公開版以法人連買＋買入區規則做代理回測，勝率與樣本見策略頁；無完整歷史逐筆回測時標示缺口，不假裝。來源標籤：TWSE／TPEx／TAIFEX／TDCC／Worker 快照，各段資料日見新鮮度列。</p>
       <button type="button" class="btn primary" id="goValue">看價值候選前三名 →</button>
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22h。</p></footer>`;
-  const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
-    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${x.composite}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22i。</p></footer>`;
+  const vt=q("#valueTop3");if(vt){ensureValuePool();const top=(valueState.pool||[]).slice().sort((a,b)=>b.composite-a.composite).slice(0,3);try{
+    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${F(x.composite,1)} /100</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
   const bw=q("#batchWatch");
@@ -628,7 +638,9 @@ function qualityTags(x){
     if(x.roe!=null&&x.roe<5)t.push("ROE "+F(x.roe,1)+"% 偏低");
     if(x.rev!=null&&x.rev<-10)t.push("累計營收 YoY "+SF(x.rev,1)+"% 衰退");
     if(x.eps!=null&&x.eps<1)t.push("EPS "+F(x.eps,2)+" 偏低");
-    if(x.debt==null)t.push("負債比缺口（金融業財報表不同）");
+    if(x.eps!=null&&x.eps>20)t.push("EPS "+F(x.eps,2)+" 異常高：留意一次性收益/獲利高峰");
+    if(x.roe!=null&&x.roe>40)t.push("ROE "+F(x.roe,1)+"% 異常高：留意一次性收益");
+    if(x.debt==null)t.push(x.industry==="金融保險"?"負債比缺口（金融業財報表不同）":"負債比/ROE 財報缺口（非金融業，待補）");
   }
   if(x.streak<=-2)t.push("法人連賣 "+(-x.streak)+" 日");
   if(x.s.pct>5)t.push("今日漲幅大，留意追高");
@@ -687,7 +699,7 @@ async function ensureValuePool(){
         if(i+j>=40)return;
         const lv=enrichLevels(await levelsFor(x.s.code));
         if(lv){x.levels=lv;x.dist=(x.px-lv.buyHi)/lv.buyHi*100;x.rr=lv.rr;
-          x.inZone=x.px<=lv.buyHi&&x.px>lv.stop;}
+          x.inZone=x.px>=lv.buyLo&&x.px<=lv.buyHi;}
       }));
     }
     let hidden=raw.excluded||0;
@@ -797,7 +809,7 @@ function updateValueHead(){
   const sub=q("#valueHeadSub");if(!sub)return;
   if(!valueState.pool){sub.textContent="載入中…";return;}
   const sortLabel=(SORT_KEYS.find(k=>k[0]===vp.sortKey)||SORT_KEYS[0])[1];
-  sub.textContent=`判斷依據 ${dateLabel(M.date)} · 候選池 ${valueState.poolCount} 檔 · 顯示 ${filteredValueRows().length} 檔 · 依${sortLabel}${vp.sortDir==="asc"?"由小到大":"由大到小"}`;
+  sub.textContent=`判斷依據 ${dateLabel(M.date)} · 通過門檻 ${valueState.poolCount} 檔 · 隱藏/排除 ${valueState.hidden} 檔 · 篩選後顯示 ${filteredValueRows().length} 檔 · 依${sortLabel}${vp.sortDir==="asc"?"由小到大":"由大到小"}`;
 }
 function candField(label,value,clsName=""){
   return `<span class="cand-field"><span class="cand-label">${label}</span><b class="mono ${clsName}">${value}</b></span>`;
@@ -826,9 +838,9 @@ function renderValueRows(){
         ${candField("ROE（年化估）",x.roe!=null?F(x.roe,1)+"%":"—")}
         ${candField("累計營收 YoY",x.rev!=null?SF(x.rev,1)+"%":"—",x.rev!=null?CL(x.rev):"")}
         ${candField("市值",x.mcap!=null?F(x.mcap/1e8,0)+" 億":"—")}
-        ${candField("法人連買",x.streak>0?`連買 ${x.streak} 日`:x.streak<0?`連賣 ${-x.streak} 日`:"—",CL(x.streak))}
+        ${candField("法人連買/連賣",x.streak>0?`連買 ${x.streak} 日`:x.streak<0?`連賣 ${-x.streak} 日`:"—",CL(x.streak))}
         ${candField("距買入區上緣",x.dist!=null?SF(x.dist,1)+"%":"—")}
-        ${candField("風險報酬比",x.levels?.rr!=null?`${x.levels.rr}${x.levels.rrCapped?"（截斷）":""}`:"—")}
+        ${candField("風險報酬比",x.levels?.rr!=null?`${F(x.levels.rr,2)}${x.levels.rrCapped?"（截斷）":""}`:"—")}
         ${candField("EPS / 負債比",`${x.eps!=null?F(x.eps,2):"—"} / ${x.debt!=null?F(x.debt,0)+"%":"—"}`)}
       </span>
       <span class="cand-levels">${x.levels
@@ -852,7 +864,7 @@ function renderValueRows(){
     +(valueState.capped?"候選池超過 80 檔，僅列綜合評分前 80 檔；收緊門檻可看其餘。":"")
     +"價位（買入區/風險報酬比）僅計算綜合評分前 40 檔，其餘排序時排最後。"
     +`法人連買 = 外資+投信同向連續天數（籌碼資料日 ${CHIP.loaded&&CHIP.days[0]?dateLabel(CHIP.days[0].date):"缺口"}）；距買入區為負代表已低於買入區上緣。`
-    +"市值 = 收盤價 × 已發行普通股數。排序與篩選偏好存在本機，下次開啟自動套用。評分是篩選排序，不是買進建議；點股票開啟詳情，加入觀察名單需在詳情頁再按一次。";
+    +"買入區上緣封頂現價×1.02（距上緣最低約 -2.0%，公式截斷已註明）；目標＝近60日高點群，不高於現價時現價×1.08，距現價可達 +90% 以上屬壓力位公式、非預測。距買入區上緣＝(現價-上緣)/上緣。市值 = 收盤價 × 已發行普通股數。排序與篩選偏好存在本機，下次開啟自動套用。評分是篩選排序，不是買進建議；點股票開啟詳情，加入觀察名單需在詳情頁再按一次。";
   scheduleGloss();
 }
 
@@ -871,7 +883,7 @@ async function renderWatchParity(){
     :mode==="streak"?b.streak-a.streak:mode==="code"?a.w.code.localeCompare(b.w.code)
     :(isFinite(a.dist)?a.dist:999)-(isFinite(b.dist)?b.dist:999));
   box.innerHTML=items.map(x=>x.s?`<button type="button" class="row" data-stock="${x.w.code}">
-    <span style="flex:1;min-width:200px"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
+    <span style="flex:1;min-width:0"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
     ${x.w.sample?'<span class="tag sample">範例</span>':""}
     ${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:x.streak<=-2?`<span class="tag sell">連賣 ${-x.streak} 日</span>`:""}
     <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl("已在買入區附近","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
@@ -1064,8 +1076,10 @@ function loadLeaflet(){
   });
   return leafletLoading;
 }
+const citySeq={};
 function jitterLL(c,i){const b=CITY_LL[c.city]||CITY_LL["其他"];
-  const a=i*2.399963,r=0.035+0.028*Math.sqrt(i%24);
+  if(citySeq[c.code]==null)citySeq[c.code]={city:c.city,n:Object.values(citySeq).filter(v=>v.city===c.city).length};
+  const n=citySeq[c.code].n,a=n*2.399963,r=Math.min(0.03,0.008+0.006*Math.sqrt(n));
   return [b[0]+Math.sin(a)*r,b[1]+Math.cos(a)*r*1.25];}
 async function renderMap(){
   const box=q("#mapBox");if(!box||!window.M||!M.date)return;
@@ -1077,15 +1091,15 @@ async function renderMap(){
   const ok=await loadLeaflet();
   if(!ok){renderMapSvg();return;}
   if(!q("#leafletMap")){
-    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理，其餘標資料不足</span></div>
+    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理，其餘標資料不足；大圓＝手工、小圓＝補齊（總部未知不標籤）</span><div class="map-legend">${Object.entries(IND_COLOR).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i style="background:#94a3b8"></i>其他</span></div></div>
       <div id="leafletMap" class="leaflet-map" role="application" aria-label="產業地圖"></div>`;
     leafletMap=null;
   }
   const dark=document.documentElement.dataset.theme==="dark";
   if(!leafletMap){
-    leafletMap=L.map("leafletMap",{scrollWheelZoom:true}).setView([23.8,120.9],7);
+    leafletMap=L.map("leafletMap",{scrollWheelZoom:true,minZoom:6,maxBounds:[[20.5,118.5],[26.5,123.5]]}).setView([23.8,120.9],7);
     const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19});
+      {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19,noWrap:true});
     document.getElementById("leafletMap").classList.toggle("tiles-dark",dark);
     let tileErrors=0;
     tiles.on("tileerror",()=>{if(++tileErrors>=6&&!leafletFailed){
@@ -1097,7 +1111,7 @@ async function renderMap(){
   const sel=all.find(c=>c.code===mapSel);
   const selLL=sel?jitterLL(sel,all.indexOf(sel)):null;
   const arrow=(from,to,color,label)=>{
-    L.polyline([from,to],{color,weight:2.5,dashArray:"6 4"}).addTo(leafletLayer);
+    L.polyline([from,to],{color,weight:2.5,dashArray:"6 4",interactive:false}).addTo(leafletLayer);
     const ang=Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI;
     L.marker(to,{interactive:false,icon:L.divIcon({className:"map-arrow",
       html:`<span style="color:${color};transform:rotate(${-ang}deg)">➤</span>`,
@@ -1106,10 +1120,9 @@ async function renderMap(){
       html:esc2(label),iconSize:null})}).addTo(leafletLayer);
   };
   if(sel&&selLL){
-    sel.sup.forEach(x=>{const ll=REGION_LL[x[1]]||REGION_LL["台灣"];
-      arrow(ll,selLL,"#0284c7",x[0]+"（"+x[1]+"）");});
-    sel.cus.forEach(x=>{const ll=REGION_LL[x[1]]||REGION_LL["台灣"];
-      arrow(selLL,ll,"#ea580c",x[0]+"（"+x[1]+"）");});
+    const edge=ll=>[Math.max(21.8,Math.min(25.4,ll[0])),Math.max(119.8,Math.min(122.2,ll[1]))];
+    sel.sup.forEach(x=>arrow(edge(REGION_LL[x[1]]||REGION_LL["台灣"]),selLL,"#0284c7",x[0]+"（"+x[1]+"）"));
+    sel.cus.forEach(x=>arrow(selLL,edge(REGION_LL[x[1]]||REGION_LL["台灣"]),"#ea580c",x[0]+"（"+x[1]+"）"));
   }
   const placedLabels=[];
   const labelOrder=list.slice().sort((a,b)=>
@@ -1130,6 +1143,8 @@ async function renderMap(){
       fillOpacity:mapSel===c.code?1:.78}).addTo(leafletLayer);
     m.bindTooltip(`${c.code} ${c.name} · ${c.industry}`,{direction:"top"});
     m.on("click",()=>{selectMap(c.code,all);});
+    L.circleMarker(ll,{radius:16,opacity:0,fillOpacity:0}).addTo(leafletLayer)
+      .on("click",()=>selectMap(c.code,all));
     if(labelOk.has(c.code)){
       L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
         html:esc2(c.name),iconSize:null,iconAnchor:[-8,7]})}).addTo(leafletLayer);
@@ -1143,9 +1158,7 @@ async function renderMap(){
     <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
   q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
   if(sel){showMapInfo(sel);
-    const pts=[selLL].concat(sel.sup.concat(sel.cus).map(x=>REGION_LL[x[1]]||REGION_LL["台灣"]));
-    if(pts.length>1)leafletMap.fitBounds(pts,{padding:[36,36],maxZoom:8});
-    else leafletMap.flyTo(selLL,8);
+leafletMap.flyTo(selLL,8); /* overseas = edge labels, never fitBounds world */
     L.marker(selLL,{interactive:false,icon:L.divIcon({className:"map-selected",
       html:esc2(sel.code+" "+sel.name),iconSize:null})}).addTo(leafletLayer);
   }
@@ -1193,7 +1206,9 @@ function enhanceTide(){
     }
     bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.03;b.y+=(b.oy-b.y)*0.03;
       b.x=Math.max(b.r+2,Math.min(VW-b.r-2,b.x));
-      b.y=Math.max(b.r+2,Math.min(VH-b.r-2,b.y));});
+      b.y=Math.max(b.r+2,Math.min(VH-b.r-2,b.y));
+      if(b.ox>=VW/2)b.x=Math.max(VW/2+2,b.x);else b.x=Math.min(VW/2-2,b.x);
+      if(b.oy>=VH/2)b.y=Math.max(VH/2+2,b.y);else b.y=Math.min(VH/2-2,b.y);});
   }
   bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
     b.c.setAttribute("cy",b.y.toFixed(1));

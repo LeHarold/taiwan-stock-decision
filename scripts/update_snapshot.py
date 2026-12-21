@@ -435,11 +435,23 @@ def main(argv):
     elif "intl" in existing:
         snapshot["intl"] = existing["intl"]
     if market:
-        # preserve same-date temperature/foreign/margin annotations
+        # foreign_net must derive from same-day BFI82U (never stale annotation)
         prev = existing.get("market") or {}
-        for k in ("temperature", "foreign_net", "margin_chg"):
+        for k in ("temperature", "margin_chg"):
             if k in prev and k not in market:
                 market[k] = prev[k]
+        bfi_src = snapshot.get("bfi82u") or {}
+        for r in bfi_src.get("data") or []:
+            if r and "外資及陸資" in str(r[0]) and "不含" in str(r[0]):
+                v = _num(r[3])
+                if v is not None:
+                    market["foreign_net"] = int(v)
+                    t = market.get("temperature") or {}
+                    if t.get("why"):
+                        import re as _re
+                        t["why"] = _re.sub(r"外資現貨 [+-]?[\d,]+ 億",
+                                           f"外資現貨 {v/1e8:+.0f} 億", t["why"])
+                break
         snapshot["market"] = market
     elif "market" in existing:
         snapshot["market"] = existing["market"]
