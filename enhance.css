@@ -225,3 +225,54 @@ html[data-theme=dark] .map-label{color:#fff;text-shadow:0 1px 2px #000}
 .pbar-price{position:absolute;top:-16px;transform:translateX(-50%);font-size:.7rem;font-weight:800;white-space:nowrap;color:var(--text)}
 .pbar-labels{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;margin-top:4px;font-size:.68rem;color:var(--muted)}
 .pbar-state{display:block;margin-top:2px;font-size:.72rem;color:var(--muted)}
+
+/* ===== 2026-12-22c: bar visibility fix + Space density ===== */
+/* BUG FIX: priceBar markup uses span.pbar/.pbar-track with class "block",
+   but .block was never defined -> inline spans ignore height, so the
+   hydrated price bar collapsed/invisible (loading placeholder was a div). */
+.block{display:block}
+.pbar{display:block}
+.pbar-track{display:block}
+.pbar-slot{display:block}
+.pbar-wrap{display:block}
+/* edge hover/touch zones to bring auto-hidden bars back (Space behaviour) */
+.bar-edge{position:fixed;left:0;right:0;height:14px;z-index:45;background:transparent}
+.bar-edge.top{top:0}.bar-edge.bottom{bottom:0}
+body:not(.bars-hidden) .bar-edge{pointer-events:none}
+/* Space density: max-w 1080, pad 14, card pad 18 r16, base 15px,
+   headings ~1.02-1.15rem, labels .68-.82rem (was 880 wide + 16px + big heroes) */
+body{font-size:15px;line-height:1.5}
+.wrap,.topin,.statusbar,nav.bottom .in,.searchwrap{max-width:1080px}
+.wrap{padding:14px 14px 30px}
+.card{border-radius:16px;padding:18px}
+.card h2{font-size:1.02rem}.card h3{font-size:.95rem}
+.sec-head h2,.act-head h2{font-size:1.15rem}
+.act-hero h2{font-size:1.3rem}
+.act-hero p{line-height:1.55;font-size:.92rem}
+.conclusion{font-size:1.15rem;line-height:1.55}
+.discipline{line-height:1.6;font-size:.92rem}
+section{margin-top:20px}.act{margin-top:24px}
+.row{padding:10px 2px;gap:10px}
+.row .name{font-size:.95rem}.row .sub{font-size:.78rem}
+.small{font-size:.8rem}
+.kpi{padding:12px;border-radius:12px}.kpi .v{font-size:1.15rem}
+.big{font-size:1.6rem}
+.sig{padding:14px;border-radius:14px}
+.sig ul{line-height:1.55}
+.btn{padding:7px 11px;min-height:38px;font-size:.9rem}
+input,select,textarea{font-size:.9rem;min-height:42px;padding:8px 11px;border-radius:10px}
+.controls label{font-size:.78rem}
+nav.bottom button{min-height:56px;font-size:.74rem!important;padding:6px 1px 5px!important}
+nav.bottom button span{font-size:1rem;line-height:1.2}
+.topin{padding:8px 14px 4px}
+.statusbar{font-size:.76rem;padding-bottom:6px}
+.searchwrap{padding-bottom:8px}
+.grid{gap:12px}
+table{font-size:.85rem}
+footer{font-size:.78rem;line-height:1.6;margin-top:26px}
+@media(max-width:640px){
+  .wrap{padding:12px 14px 26px}.card{padding:16px}
+  .conclusion{font-size:1.08rem}.act-hero h2{font-size:1.22rem}
+  .space-top .btn{padding:7px 8px;font-size:.85rem}
+  .kpi .v{font-size:1.05rem}
+}

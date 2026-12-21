@@ -23,8 +23,30 @@ window.openSettings=()=>{qa("nav.bottom button").forEach(x=>x.classList.remove("
 const nh=q("#notifyHeaderBtn");if(nh)nh.onclick=()=>{const b=q("#notifyBtn");if(b)b.click();};
 q("#enh-theme").onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=t;localStorage.setItem("theme",t);themeBtn();};
-let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY;
-  document.body.classList.toggle("bars-hidden",y>lastY&&y>140);lastY=y;},{passive:true});
+/* Auto-hide bars like Space: hide only after sustained scroll-down
+   (accum >24px and y>160); show on scroll-up (accum <-12), near top/bottom
+   (80px), tab switch, focus/interaction with bars, detail open, edge zones.
+   Old logic (any downward tick past 140) left bars hidden indefinitely
+   when scrolling stopped or switching to a shorter page. */
+const showBars=()=>{document.body.classList.remove("bars-hidden");acc=0;};
+window.__showBars=showBars;
+let lastY=scrollY,acc=0;
+addEventListener("scroll",()=>{const y=scrollY,d=y-lastY;lastY=y;
+  const maxY=document.documentElement.scrollHeight-innerHeight;
+  if(y<80||y>maxY-80||maxY<=0){showBars();return;}
+  if(document.querySelector(".sheet.on")){showBars();return;}
+  acc=(d>0)===(acc>0)?acc+d:d;
+  if(acc>24&&y>160)document.body.classList.add("bars-hidden");
+  else if(acc<-12)showBars();
+},{passive:true});
+["top","bottom"].forEach(side=>{const z=document.createElement("div");
+  z.className="bar-edge "+side;z.setAttribute("aria-hidden","true");
+  z.addEventListener("pointerenter",showBars);z.addEventListener("pointerdown",showBars);
+  document.body.appendChild(z);});
+document.addEventListener("focusin",e=>{
+  if(e.target.closest("header.top,nav.bottom,.sheet"))showBars();});
+document.addEventListener("pointerdown",e=>{
+  if(e.target.closest("header.top,nav.bottom"))showBars();},{passive:true});
 
 /* extra tabs: value / watch / map (Space parity), rename existing */
 const main=q("main.wrap");
@@ -60,7 +82,7 @@ SPACE_TABS.forEach(([id,icon,label])=>{
   if(!b){b=document.createElement("button");b.type="button";b.dataset.tab=id;}
   b.innerHTML=`<span>${icon}</span>${label}`;b.classList.toggle("on",id==="decision");
   nav.appendChild(b);
-  b.onclick=()=>{qa("nav.bottom button").forEach(x=>x.classList.toggle("on",x===b));
+  b.onclick=()=>{showBars();qa("nav.bottom button").forEach(x=>x.classList.toggle("on",x===b));
     qa(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-"+id));window.scrollTo({top:0});
     if(id==="value")renderValue();if(id==="watch")renderWatchParity();if(id==="map")renderMap();
     scheduleGloss();enhanceTide();};
@@ -458,7 +480,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22c。</p></footer>`;
   const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
     vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}</div></span><b class="mono">${x.score}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};

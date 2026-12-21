@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222b"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222c"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1915,7 +1915,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222b",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222c",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2166,5 +2166,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222b"></script></body>
+<script src="enhance.js?v=20261222c"></script></body>
 </html>

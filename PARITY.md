@@ -64,3 +64,9 @@
 | 偏好 localStorage 同欄位/預設（sortKey/sortDir/filter/sector/sectors/peMax/yieldMin/pbMax），舊格式遷移不重置 | 已對齊 |
 
 未 live 驗證：手機寬度實機截圖、產業面板點選、盤中價標籤（需交易時段＋後端）。
+
+## 2026-12-22c bar 消失＋字體密度修正
+- 價格 bar 消失根因：priceBar 用 span.pbar/.pbar-track＋class "block"，但 .block 從未定義，inline span 忽略高度，hydrate 後 bar 塌陷不可見（載入佔位是 div 所以先看得到）。已定義 .block/.pbar/.pbar-track/.pbar-slot display:block。
+- 上下 bar 自動收起改空間行為：下滑累積 >24px 且 y>160 才收；上滑累積 <-12、近頂/底 80px、切分頁、focus/點 bar、個股詳情開啟、上下邊緣 14px 感應帶皆滑回。舊邏輯任一下滑 tick 過 140 就收、停住不回。
+- 字體/排列改空間密度：max-w 880→1080、body 16→15px/1.5、結論 1.42→1.15rem、act 標題 1.55→1.3rem、卡片 r16 pad18、列 padding 10、KPI 值 1.15rem、底欄 56px/.74rem。
+- 資產版本 20261222c。未 live 手機截圖驗證。
