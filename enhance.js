@@ -699,7 +699,8 @@ function loadLeaflet(){
   return leafletLoading;
 }
 function jitterLL(c,i){const b=CITY_LL[c.city]||CITY_LL["其他"];
-  return [b[0]+(((i*37)%50)-25)/220,b[1]+(((i*53)%50)-25)/220];}
+  const a=i*2.399963,r=0.035+0.028*Math.sqrt(i%24);
+  return [b[0]+Math.sin(a)*r,b[1]+Math.cos(a)*r*1.25];}
 async function renderMap(){
   const box=q("#mapBox");if(!box||!window.M||!M.date)return;
   const all=mapCompanies();ensureMapMulti(all);
@@ -717,10 +718,9 @@ async function renderMap(){
   const dark=document.documentElement.dataset.theme==="dark";
   if(!leafletMap){
     leafletMap=L.map("leafletMap",{scrollWheelZoom:true}).setView([23.8,120.9],7);
-    const tiles=L.tileLayer(dark
-      ?"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-      :"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',maxZoom:18});
+    const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19});
+    document.getElementById("leafletMap").classList.toggle("tiles-dark",dark);
     let tileErrors=0;
     tiles.on("tileerror",()=>{if(++tileErrors>=6&&!leafletFailed){
       leafletFailed=true;leafletMap.remove();leafletMap=null;renderMapSvg();}});
@@ -747,13 +747,12 @@ async function renderMap(){
   }
   list.forEach((c,i)=>{
     const ll=jitterLL(c,all.indexOf(c));
-    const r=c.curated?11:7;
+    const r=c.curated?8:5;
     const m=L.circleMarker(ll,{radius:r,color:"#fff",weight:1.5,
       fillColor:IND_COLOR[c.industry]||"#94a3b8",
       fillOpacity:mapSel===c.code?1:.78}).addTo(leafletLayer);
     m.bindTooltip(`${c.code} ${c.name} · ${c.industry}`,{direction:"top"});
-    m.on("click",()=>{selectMap(c.code,all);
-      leafletMap.flyTo(ll,Math.max(leafletMap.getZoom(),8));});
+    m.on("click",()=>{selectMap(c.code,all);});
     if(c.curated)L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
       html:esc2(c.name.slice(0,4)),iconSize:null})}).addTo(leafletLayer);
   });
@@ -764,7 +763,13 @@ async function renderMap(){
     <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
     <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
   q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
-  if(sel)showMapInfo(sel);
+  if(sel){showMapInfo(sel);
+    const pts=[selLL].concat(sel.sup.concat(sel.cus).map(x=>REGION_LL[x[1]]||REGION_LL["台灣"]));
+    if(pts.length>1)leafletMap.fitBounds(pts,{padding:[36,36],maxZoom:8});
+    else leafletMap.flyTo(selLL,8);
+    L.marker(selLL,{interactive:false,icon:L.divIcon({className:"map-selected",
+      html:esc2(sel.code+" "+sel.name),iconSize:null})}).addTo(leafletLayer);
+  }
   scheduleGloss();
 }
 

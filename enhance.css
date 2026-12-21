@@ -180,3 +180,7 @@ html[data-theme=dark] .map-label{color:#fff;text-shadow:0 1px 2px #000}
  .pb-labels{font-size:.64rem}
  .leaflet-map{height:52vh;min-height:340px}
 }
+
+/* OSM standard tiles (no API key); dark theme via filter */
+.leaflet-map.tiles-dark .leaflet-tile-pane{filter:invert(90%) hue-rotate(180deg) brightness(.92) contrast(.9)}
+.map-selected{background:#111827;color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap;transform:translate(-50%,-160%)}

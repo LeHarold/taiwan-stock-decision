@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261221d"></head>
+<link rel="stylesheet" href="enhance.css?v=20261221e"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -491,7 +491,7 @@ function marketStateText(){
   return "已收盤";
 }
 
-var SNAP={taifex:null,intl:null,date:null};
+var SNAP={taifex:null,intl:null,date:null,market:null};
 var M={date:null,stocks:{},list:[],index:null,breadth:null,turnover:NaN,valuation:{},foreignNet:NaN,marginChg:NaN,marginBal:NaN,errors:[],chipSource:{foreign:"",margin:""}};
 var CHIP={loaded:false,loading:false,days:[],byCode:{},sectors:[],error:null};
 
@@ -580,7 +580,7 @@ function loadSnapshotChip(ds){
     return hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
   });
   return snapJob.then(function(s){
-    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;
+    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market||null;
       renderIntl();}
     if(s&&s.date===ds){
       if(s.bfi82u&&applyForeign(s.bfi82u)){got.foreign=true;M.chipSource.foreign=s.__backend?"後端快照":"快照"}
@@ -619,6 +619,12 @@ function loadMarket(){
   $("refreshBtn").innerHTML='<span class="spin"></span> 更新中';
   M.errors=[];M.foreignNet=NaN;M.marginChg=NaN;M.marginBal=NaN;
   var today=taipeiNow();
+  var snapMarketJob=backendSnapshot().catch(function(){
+    return fetchJSON("data/snapshot.json?ts="+Date.now(),8000);
+  }).then(function(s){
+    if(s&&s.market&&s.market.date){SNAP.date=s.date;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market;renderIntl();}
+    return s;
+  }).catch(function(){return null});
   var attempts=[];
   for(var i=0;i<8;i++){var d=new Date(today);d.setDate(d.getDate()-i);attempts.push(ymd(d))}
   function tryDay(idx){
@@ -626,11 +632,23 @@ function loadMarket(){
     var ds=attempts[idx];
     return twse("/rwd/zh/afterTrading/MI_INDEX?date="+ds+"&type=ALLBUT0999&response=json").then(function(data){
       var has=(data.tables||[]).some(function(t){return (t.title||"").indexOf("每日收盤行情")>-1&&(t.data||[]).length>100});
-      if(!has)return tryDay(idx+1);
+      /* 證交所偶爾對未公布/未來日期回傳其他交易日資料：回應日期不符就拒絕，
+         避免把別日指數標成判斷日（曾出現 27,961 與快照 39,521 不一致）。 */
+      var respDate=normYmd(data.date||data.Date||"");
+      if(!has||(respDate&&respDate!==ds))return tryDay(idx+1);
       parseMIIndex(data,ds);return ds;
     }).catch(function(){return tryDay(idx+1)});
   }
-  return tryDay(0).then(function(ds){
+  return snapMarketJob.then(function(){return tryDay(0)}).then(function(ds){
+    if(SNAP.market&&SNAP.market.date&&SNAP.market.date>=ds){
+      var mk=SNAP.market;ds=mk.date;M.date=ds;
+      if(mk.index)M.index=mk.index;
+      if(mk.breadth)M.breadth=mk.breadth;
+      if(isFinite(mk.turnover))M.turnover=mk.turnover;
+      if(isFinite(mk.foreign_net))M.foreignNet=mk.foreign_net;
+      if(isFinite(mk.margin_chg))M.marginChg=mk.margin_chg;
+      M.snapshotMarket=true;
+    }
     var jobs=[
       twse("/rwd/zh/afterTrading/BWIBBU_d?date="+ds+"&selectType=ALL&response=json").then(function(d){
         M.valuation={};(d.data||[]).forEach(function(r){M.valuation[String(r[0]).trim()]={yield:num(r[3]),pe:num(r[5]),pb:num(r[6])}});
@@ -771,6 +789,11 @@ function loadTaifex(){
 </script>
 <script>
 function tempCalc(){
+  if(SNAP.market&&SNAP.market.date===M.date&&SNAP.market.temperature){
+    var st=SNAP.market.temperature;
+    return {score:st.score,label:st.label,missing:st.missing||[],counted:st.counted,
+      why:st.why+"（資料日 "+dateLabel(M.date)+"，快照定版）"};
+  }
   var score=50,why=[],missing=[];
   if(M.breadth&&(M.breadth.up+M.breadth.down)>0){
     var r=M.breadth.up/(M.breadth.up+M.breadth.down);
@@ -835,7 +858,7 @@ function renderAll(){
   var todayStr=ymd(taipeiNow());
   var rel=M.date===todayStr?"今日收盤定版":"上一交易日收盤定版";
   var unpublished=M.date!==todayStr&&taipeiNow().getDay()>=1&&taipeiNow().getDay()<=5;
-  $("statusBar").innerHTML="判斷依據：<b>"+dateLabel(M.date)+"</b>（"+rel+"）· 資料直抓證交所公開資料，抓取時間 "+taipeiNow().toLocaleTimeString("zh-TW",{hour12:false})
+  $("statusBar").innerHTML="判斷依據：<b>"+dateLabel(M.date)+"</b>（"+rel+"）· 資料來源："+(M.snapshotMarket?"快照定版（Worker/GitHub）":"證交所直抓")+"，抓取時間 "+taipeiNow().toLocaleTimeString("zh-TW",{hour12:false})
     +(unpublished?" · <b>今日籌碼尚未公布或排程未到</b>（三大法人約 16:30 後、融資晚間公布），先以最近交易日定版判斷":"")
     +(M.errors.length?" · <b>"+esc(M.errors.join("；"))+"</b>":"");
   renderTemp();
@@ -1892,7 +1915,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261221c",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261221e",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2143,5 +2166,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261221d"></script></body>
+<script src="enhance.js?v=20261221e"></script></body>
 </html>

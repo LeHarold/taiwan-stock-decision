@@ -105,6 +105,49 @@ def fetch_taifex():
     return out or None
 
 
+def fetch_market(date):
+    """Canonical market summary (index/breadth/turnover) for snapshot date.
+
+    Frontend treats snapshot market as overview source of truth and rejects
+    direct TWSE responses whose date differs, preventing stale/mismatched
+    overview values. Returns None on any failure (honest gap).
+    """
+    try:
+        data = fetch_json(f"{BASE}/rwd/zh/afterTrading/MI_INDEX?date={date}&type=ALLBUT0999&response=json")
+    except Exception as exc:
+        print(f"MI_INDEX fetch failed: {exc}")
+        return None
+    resp_date = str(data.get("date") or "").replace("-", "").replace("/", "")
+    if resp_date and resp_date != date:
+        print(f"MI_INDEX date mismatch: {resp_date} != {date}; omitted")
+        return None
+    out = {"date": date, "source": "TWSE MI_INDEX 收盤定版"}
+    for table in data.get("tables") or []:
+        title = table.get("title") or ""
+        rows = table.get("data") or []
+        if "價格指數(臺灣證券交易所)" in title:
+            for r in rows:
+                if r and r[0] == "發行量加權股價指數":
+                    sign = -1 if "-" in str(r[2]) else 1
+                    out["index"] = {"value": _num(r[1]),
+                                    "chg": sign * (_num(r[3]) or 0),
+                                    "pct": sign * (_num(r[4]) or 0)}
+        elif "漲跌證券數合計" in title:
+            breadth = {}
+            for r in rows:
+                v = _num(str(r[2]).split("(")[0]) if len(r) > 2 else None
+                if "上漲" in str(r[0]): breadth["up"] = v
+                elif "下跌" in str(r[0]): breadth["down"] = v
+                elif "持平" in str(r[0]): breadth["flat"] = v
+            if breadth: out["breadth"] = breadth
+        elif "大盤統計資訊" in title:
+            for r in rows:
+                if r and "成交金額" in str(r[0]):
+                    v = _num(r[1])
+                    if v: out["turnover"] = v
+    return out if "index" in out else None
+
+
 def fetch_intl():
     """International snapshot from Yahoo Finance public chart data.
 
@@ -158,7 +201,7 @@ def main(argv):
     )
     out_path = os.path.normpath(out_path)
 
-    taifex = intl = None
+    taifex = intl = market = None
     if len(argv) >= 3:
         with open(argv[1], encoding="utf-8") as f:
             bfi = json.load(f)
@@ -170,6 +213,7 @@ def main(argv):
         bfi = margin = None
         taifex = fetch_taifex()
         intl = fetch_intl()
+        market = fetch_market(date)
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available
@@ -212,8 +256,17 @@ def main(argv):
         snapshot["intl"] = intl
     elif "intl" in existing:
         snapshot["intl"] = existing["intl"]
+    if market:
+        # preserve same-date temperature/foreign/margin annotations
+        prev = existing.get("market") or {}
+        for k in ("temperature", "foreign_net", "margin_chg"):
+            if k in prev and k not in market:
+                market[k] = prev[k]
+        snapshot["market"] = market
+    elif "market" in existing:
+        snapshot["market"] = existing["market"]
 
-    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl")):
+    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market")):
         print(f"No valid chip data for {date} yet; snapshot left unchanged.")
         return 0
 
@@ -227,7 +280,7 @@ def main(argv):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False)
         f.write("\n")
-    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl") if k in snapshot]
+    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market") if k in snapshot]
     print(f"Wrote {out_path} for {date}: {', '.join(pieces)}")
     return 0
 
