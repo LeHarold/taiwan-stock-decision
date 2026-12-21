@@ -374,6 +374,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
+function fv(form,name){var el=form&&form.querySelector('[name="'+name+'"]');return el?el.value:""}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function num(v){if(v==null)return NaN;var n=parseFloat(String(v).replace(/,/g,"").replace(/\+/g,""));return n}
 function fmt(n,d){if(!isFinite(n))return"—";return n.toLocaleString("zh-TW",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
@@ -1534,12 +1535,12 @@ function renderRecords(){
   }).join("");
 }
 $("recordForm").addEventListener("submit",function(e){
-  e.preventDefault();var f=e.target,code=f.code.value.trim();if(!code)return;
+  e.preventDefault();var f=e.target,code=fv(f,'code').trim();if(!code)return;
   var s=M.stocks[code];
-  var price=+f.price.value||(s?s.close:0);
+  var price=+fv(f,'price')||(s?s.close:0);
   var temp=null;try{if(M.date)temp=tempCalc().score}catch(err){}
-  var rec={code:code,name:(s&&s.name)||"",action:f.action.value,
-    price:price,reason:f.reason.value.trim(),
+  var rec={code:code,name:(s&&s.name)||"",action:fv(f,'action'),
+    price:price,reason:fv(f,'reason').trim(),
     date:M.date?dateLabel(M.date):dateLabel(ymd(taipeiNow())),temp:temp};
   state.records.unshift(rec);
   save();f.reset();renderRecords();pushRecordToBackend(rec);
@@ -1560,23 +1561,23 @@ function renderPortfolio(){
       +'<span class="chips"><button type="button" data-stock="'+esc(w.code)+'">查看</button><button type="button" data-del-watch="'+i+'">刪除</button></span></div>';
   }).join(""):'<div class="muted small">尚無觀察股。</div>';
   var sf=$("settingsForm");
-  sf.capital.value=state.settings.capital;sf.riskPct.value=state.settings.riskPct;
+  sf.querySelector('[name="capital"]').value=state.settings.capital;sf.querySelector('[name="riskPct"]').value=state.settings.riskPct;
 }
 $("holdingForm").addEventListener("submit",function(e){
   e.preventDefault();var f=e.target;
-  var code=f.code.value.trim();
-  state.holdings.push({code:code,name:(M.stocks[code]||{}).name||"",shares:+f.shares.value||1000,cost:+f.cost.value||0,note:f.note.value.trim()});
+  var code=fv(f,'code').trim();
+  state.holdings.push({code:code,name:(M.stocks[code]||{}).name||"",shares:+fv(f,'shares')||1000,cost:+fv(f,'cost')||0,note:fv(f,'note').trim()});
   save();f.reset();renderHoldings();renderPortfolio();
 });
 $("watchForm").addEventListener("submit",function(e){
-  e.preventDefault();var f=e.target;var code=f.code.value.trim();
+  e.preventDefault();var f=e.target;var code=fv(f,'code').trim();
   if(!state.watch.some(function(w){return w.code===code}))
-    state.watch.push({code:code,name:(M.stocks[code]||{}).name||"",note:f.note.value.trim()});
+    state.watch.push({code:code,name:(M.stocks[code]||{}).name||"",note:fv(f,'note').trim()});
   save();f.reset();renderWatch();renderPortfolio();
 });
 $("settingsForm").addEventListener("submit",function(e){
   e.preventDefault();var f=e.target;
-  state.settings={capital:+f.capital.value||500000,riskPct:+f.riskPct.value||1};
+  state.settings={capital:+fv(f,'capital')||500000,riskPct:+fv(f,'riskPct')||1};
   save();renderPortfolio();
 });
 $("exportBtn").addEventListener("click",function(){
@@ -1656,8 +1657,9 @@ function backendSectorHistory(){
 }
 function renderBackendUI(msg){
   var pill=$("backendPill"),status=$("backendStatus"),form=$("backendForm");
-  if(form&&document.activeElement!==form.apiBase)form.apiBase.value=BACKEND.pendingApi||BACKEND.base;
-  if(form&&document.activeElement!==form.apiToken)form.apiToken.value=BACKEND.token;
+  var _ab=form&&form.querySelector('[name="apiBase"]'),_at=form&&form.querySelector('[name="apiToken"]');
+  if(_ab&&document.activeElement!==_ab)_ab.value=BACKEND.pendingApi||BACKEND.base;
+  if(_at&&document.activeElement!==_at)_at.value=BACKEND.token;
   if(BACKEND.pendingApi){
     if(pill)pill.textContent="後端：待確認";
     if(status)status.textContent="網址參數帶入了後端 "+BACKEND.pendingApi+"，尚未連線、也未儲存。確認這是你自己的後端後，按下方「儲存並測試連線」才會啟用；不是你的就忽略，維持原本模式。";
@@ -1800,9 +1802,9 @@ function unsubscribePush(){
 }
 $("backendForm").addEventListener("submit",function(e){
   e.preventDefault();var f=e.target;
-  var rawBase=String(f.apiBase.value||"").trim();
+  var rawBase=String(fv(f,'apiBase')||"").trim();
   BACKEND.base=backendNormalize(rawBase);
-  BACKEND.token=String(f.apiToken.value||"").trim();
+  BACKEND.token=String(fv(f,'apiToken')||"").trim();
   try{
     if(BACKEND.base)localStorage.setItem("apiBase",BACKEND.base);
     else localStorage.removeItem("apiBase");
