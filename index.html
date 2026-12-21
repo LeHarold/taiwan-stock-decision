@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css"></head>
+<link rel="stylesheet" href="enhance.css?v=20261221b"></head>
 <body>
 <header class="top">
   <div class="topin">
@@ -126,7 +126,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <span class="pill" id="backendPill">後端：未設定</span>
     <span style="flex:1"></span>
     <button class="btn primary" id="installBtn" type="button" hidden>安裝 App</button>
-    <button class="btn" id="refreshBtn" type="button">↻ 立即更新</button>
+    <button class="btn iconbtn" id="refreshBtn" type="button" aria-label="立即更新">↻</button>
   </div>
   <div class="statusbar" id="statusBar">正在從證交所抓取最近交易日資料…</div>
 </header>
@@ -2093,5 +2093,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js"></script></body>
+<script src="enhance.js?v=20261221b"></script></body>
 </html>

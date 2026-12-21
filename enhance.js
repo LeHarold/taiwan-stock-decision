@@ -15,12 +15,13 @@ const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
 /* theme + auto-hide bars */
 document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
 const bar=document.createElement("span");bar.id="enh-bar";
-bar.innerHTML=`<button class="btn" id="enh-theme" type="button">淺色/深色</button> <button class="btn" id="enh-settings" type="button">設定</button><span id="enh-fresh" hidden></span>`;
+bar.innerHTML=`<button class="btn iconbtn" id="enh-theme" type="button"></button><button class="btn iconbtn" id="enh-settings" type="button" aria-label="設定">⚙</button><span id="enh-fresh" hidden></span>`;
+const themeBtn=()=>{q("#enh-theme").textContent=document.documentElement.dataset.theme==="light"?"☾ 深色":"☀ 淺色";};themeBtn();
 q(".topin").appendChild(bar);
 q("#enh-settings").onclick=()=>{qa("nav.bottom button").forEach(x=>x.classList.remove("on"));
   qa(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-about"));window.scrollTo({top:0});scheduleGloss();};
 q("#enh-theme").onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=t;localStorage.setItem("theme",t);};
+  document.documentElement.dataset.theme=t;localStorage.setItem("theme",t);themeBtn();};
 let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY;
   document.body.classList.toggle("bars-hidden",y>lastY&&y>140);lastY=y;},{passive:true});
 
@@ -31,7 +32,7 @@ addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值
   <span class="muted small">便宜＋品質代理評分；排序/篩選/門檻存本機。點股號只開個股頁，不自動加入觀察。</span></div>
   <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted">載入行情後計算…</div></div></div>
   <p class="small muted" style="line-height:1.7">靜態版缺財報品質欄位（營益率/負債比/營收），品質分以估值推估 ROE（PB÷PE）、成交金額與量價代理，公式揭露於每列；與空間版財報門檻不完全相同，不假裝。</p></section>`);
-addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察名單</h2>
+addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
   <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
   <div class="controls"><label>排序<select id="watchSort">
     <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
@@ -49,8 +50,8 @@ addTab("map",`<section style="margin-top:6px"><div class="sec-head"><h2>產業�
 
 const nav=q("nav.bottom .in");
 /* Space parity: exactly 6 tabs, same order/names; 持股/說明 folded out of nav */
-const SPACE_TABS=[["decision","◎","總覽"],["value","◆","價值候選"],["watch","☆","觀察股"],
- ["sector","◐","族群潮汐"],["chip","◍","策略"],["map","◎","產業地圖"]];
+const SPACE_TABS=[["decision","◎","總覽"],["value","◆","價值候選"],["watch","◍","觀察股"],
+ ["sector","◐","族群潮汐"],["chip","⬡","策略"],["map","⌖","產業地圖"]];
 const origBtns={};qa("nav.bottom button").forEach(b=>origBtns[b.dataset.tab]=b);
 nav.innerHTML="";
 SPACE_TABS.forEach(([id,icon,label])=>{
@@ -87,9 +88,22 @@ function gloss(){
   for(const n of nodes){for(const term in G){if(seen.has(term))continue;
     const i=n.nodeValue.indexOf(term);if(i<0)continue;seen.add(term);
     const span=document.createElement("span");span.className="gloss";span.textContent=term;
-    span.onclick=e=>{e.stopPropagation();alert(term+"\n\n"+G[term]);};
+    span.onclick=e=>{e.stopPropagation();showGloss(term);};
     const after=n.splitText(i);after.nodeValue=after.nodeValue.slice(term.length);
     n.parentNode.insertBefore(span,after);break;}}
+}
+function showGloss(term){
+  let sh=q("#glossSheet");
+  if(!sh){sh=document.createElement("div");sh.id="glossSheet";sh.className="sheet";
+    sh.innerHTML=`<div class="box"><div class="kicker">名詞解釋 · 新手版</div>
+    <h2 id="glossTitle" style="margin:6px 0"></h2><p id="glossBody" style="line-height:1.8"></p>
+    <p class="small muted">怎麼看：先看數值高低代表什麼，再看它跟價格/法人動向是否一致；單一指標不要單獨下決定。</p>
+    <button type="button" class="btn primary" id="glossClose" style="width:100%">知道了</button></div>`;
+    document.body.appendChild(sh);
+    sh.onclick=e=>{if(e.target===sh)sh.classList.remove("on");};
+    sh.querySelector("#glossClose").onclick=()=>sh.classList.remove("on");}
+  q("#glossTitle").textContent=term;q("#glossBody").textContent=G[term];
+  sh.classList.add("on");
 }
 function scheduleGloss(){clearTimeout(glossTimer);glossTimer=setTimeout(gloss,600);}
 
