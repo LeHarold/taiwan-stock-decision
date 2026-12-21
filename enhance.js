@@ -310,7 +310,7 @@ function renderParity(){
     <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+esc2(String(TAIFEX.futDate))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
     <h3>指數位置</h3>
     <div class="posbar"><i style="left:${posPct}%"></i></div>
-    <div class="poslabels"><span>空頭</span><span>修正</span><span>回檔</span><span>高點區</span></div>
+    <div class="poslabels"><span>空頭（距高點&gt;20%）</span><span>修正 −20~−10%</span><span>回檔 −10~−3%</span><span>高點附近</span></div>
     <p class="small muted">今日 ${F(idx.value,0)}。位置條以今日漲跌幅與溫度代理（公開版無指數 120 日序列，不假裝距高點/月線/季線百分比；空間版有 Yahoo ^TWII 序列）。</p>
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
@@ -318,12 +318,6 @@ function renderParity(){
       <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">${F(M.turnover/1e8,0)} 億</div><div class="small">上漲 ${F(breadthPct,0)}%</div></div>
       <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small">融資 ${isFinite(M.marginChg)?YI(M.marginChg):"未公布"}</div></div>
     </div>
-    <div class="card" style="margin-top:12px"><h3>盤後籌碼日報</h3><div class="kpi4">
-      <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div></div>
-      <div class="kpi"><div class="small muted">外資台指期淨部位</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}</div><div class="small muted">${window.TAIFEX&&TAIFEX.futDate?esc2(String(TAIFEX.futDate)):""}</div></div>
-      <div class="kpi"><div class="small muted">選擇權 P/C</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}</div></div>
-      <div class="kpi"><div class="small muted">融資餘額變化</div><div class="v mono ${CL(M.marginChg)}">${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}</div></div>
-    </div><p class="small muted">溫度組成：${esc2(temp.why||"")}。溫度是紀律參考，不是預測。</p></div>
     <div class="grid g2" style="margin-top:12px">
       <div class="notice"><b>明天轉弱情境</b>：指數續跌且上漲家數比跌破 40%、外資轉賣超 → 降溫防守。</div>
       <div class="notice"><b>明天轉穩情境</b>：指數站穩今日收盤上方、法人續買 → 結構延續。</div>
@@ -335,17 +329,55 @@ function renderParity(){
       <span class="pill">族群回放 ${days.length} 日</span>
     </div>
   </div></section>
-  <div class="act"><div class="act-head"><span class="no">1</span><h2>今天的盤面環境</h2></div>
+  <nav class="actnav" aria-label="三幕導覽"><a href="#act1">1 市場</a><a href="#act2">2 族群</a><a href="#act3">3 個股</a></nav>
+  <div class="act" id="act1"><div class="act-head"><span class="no">1</span><h2>今天的盤面環境</h2></div>
     <div class="card"><h3>本週錢去哪了（近 5 交易日，ETF 代理）</h3>
     ${(crossAsset&&crossAsset.length)?crossAsset.map(x=>`<div class="flowbar"><span>${x.name}</span>
       <span class="track"><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"var(--up)":"var(--down)"}"></span></span>
       <b class="mono ${CL(x.pct)}">${SF(x.pct)}%</b></div>`).join(""):'<div class="muted">跨資產資料抓取失敗（Yahoo 代理缺口），不造假。</div>'}
     <p class="small muted">美股 SPY、美債 IEF、美元 UUP、黃金 GLD、台股加權指數；價格漲跌非資金流量本身。</p></div>
   </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><div class="kicker">市場溫度</div>
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big mono">${temp.score}</span>
+        <span style="font-weight:900;font-size:1.15rem">${esc2(temp.label)}</span><span class="muted small">${dateLabel(M.date)}</span></div>
+        <div class="gauge"><i style="left:${temp.score}%"></i></div>
+        <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
+        <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。溫度是紀律參考，不是預測。</p></div>
+      <div class="card"><div class="kicker">加權指數 · 收盤定版</div>
+        <div class="big mono">${F(idx.value,2)}</div>
+        <div class="mono ${CL(idx.pct)}" style="font-weight:700">${SF(idx.chg||idx.value*idx.pct/(100+idx.pct),2)}（${SF(idx.pct)}%）</div>
+        <div class="rows" style="margin-top:8px">
+          <div class="row"><span class="sub">上漲 / 下跌家數（股票）</span><b class="mono">${M.breadth?M.breadth.up+" / "+M.breadth.down:"—"}</b></div>
+          <div class="row"><span class="sub">成交金額</span><b class="mono">${F(M.turnover/1e8,0)} 億</b></div>
+          <div class="row"><span class="sub">資料日</span><b>${dateLabel(M.date)}</b></div>
+        </div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>盤後籌碼日報 · 結論</h3>
+      <p style="line-height:1.75">外資現貨 ${hl(YI(M.foreignNet),M.foreignNet>=0?"bull":"bear")}、台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?hl(F(TAIFEX.futNet)+" 口",TAIFEX.futNet>=0?"bull":"bear"):"缺口"}、P/C ${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}、融資 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。現貨與期貨同向才算確認，背離時降力道。</p>
+      <div class="kpi4">
+      <div class="kpi"><div class="small muted">外資現貨買賣超</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small muted">證交所 BFI82U · ${dateLabel(M.date)}</div></div>
+      <div class="kpi"><div class="small muted">外資台指期淨部位</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}</div><div class="small muted">期交所 · ${window.TAIFEX&&TAIFEX.futDate?esc2(String(TAIFEX.futDate)):""}</div></div>
+      <div class="kpi"><div class="small muted">選擇權 P/C 未平倉比</div><div class="v mono">${window.TAIFEX&&isFinite(TAIFEX.pc)?F(TAIFEX.pc,1)+"%":"缺口"}</div><div class="small muted">期交所公開資料</div></div>
+      <div class="kpi"><div class="small muted">融資餘額變化</div><div class="v mono ${CL(M.marginChg)}">${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}</div><div class="small muted">證交所信用交易統計</div></div>
+      </div>
+      <h3 style="margin-top:14px">三個洞察</h3>
+      <div class="grid g2">
+        <div class="notice"><b>連買連賣</b><div class="rows">${streakBuy.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連買 ${x.st} 日</b></button>`).join("")||'<span class="muted small">法人明細載入後顯示</span>'}</div></div>
+        <div class="notice"><b>跟平常比</b><p class="small" style="line-height:1.7">外資 ${YI(M.foreignNet)}、成交 ${F(M.turnover/1e8,0)} 億、上漲家數比 ${F(breadthPct,0)}%；與溫度 ${temp.score}/100 對照，量價籌碼同向才加力道。</p></div>
+        <div class="notice"><b>買賣換邊</b><div class="rows">${streakSell.slice(0,3).map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}</span><b>連賣 ${-x.st} 日</b></button>`).join("")||'<span class="muted small">無連賣 2 日以上或明細載入中</span>'}</div></div>
+        <div class="notice"><b>融資動向</b><p class="small" style="line-height:1.7">融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}；四象限見第二幕，漲＋融資增要防槓桿回檔。</p></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>國際盤</h3>
+      <p class="small muted">隔夜訊號參考，不進市場溫度（避免未驗證權重污染分數）</p>
+      <div class="rows">${(window.SNAP&&SNAP.intl&&SNAP.intl.items||[]).slice(0,7).map(x=>`<div class="row"><span>${esc2(x.name)}<div class="sub">${esc2(x.symbol)} · ${esc2(x.time||"")}</div></span><span style="text-align:right"><b class="mono">${F(x.price,2)}</b><div class="mono small ${CL(x.pct)}">${SF(x.pct)}%</div></span></div>`).join("")||'<div class="muted">國際盤快照缺口，不造假。</div>'}</div>
+      <p class="small muted">來源：排程快照（Yahoo Finance 公開圖表資料彙整）；抓不到顯示缺口、不造假。</p>
+    </div>
   <p class="bridge">大盤看完了，接著看錢流去哪 ↓</p>
-  <div class="act"><div class="act-head"><span class="no">2</span><h2>錢正在往哪裡跑？</h2></div>
-    <div class="card"><h3>族群資金前五（${lastDay?dateLabel(lastDay.date):"—"}）</h3><div class="rows">
-      ${topSectors.map(s=>`<button type="button" class="row" data-sector="${esc2(s.name)}"><span><span class="name">${esc2(s.name)}</span>
+  <div class="act" id="act2"><div class="act-head"><span class="no">2</span><h2>錢正在往哪裡跑？</h2></div>
+    <div class="card"><h3>族群資金流向（${lastDay?dateLabel(lastDay.date):"—"}）· 買超前三 / 賣超前三</h3><div class="rows">
+      ${[...topSectors.slice(0,3),...[...(lastDay?lastDay.sectors:[])].sort((a,b)=>a.amt-b.amt).slice(0,3)].map(s=>`<button type="button" class="row" data-sector="${esc2(s.name)}"><span><span class="name">${esc2(s.name)}</span>
         <div class="sub">${s.buy}/${s.total} 檔法人買超</div></span>
         <span style="text-align:right"><b class="mono ${CL(s.amt)}">${YI(s.amt)}</b><div class="mono small ${CL(s.pct)}">${SF(s.pct)}%</div></span></button>`).join("")||'<div class="muted">族群歷史載入中…</div>'}
     </div></div>
@@ -378,7 +410,7 @@ function renderParity(){
       </div><p class="small muted">自我回顧：熱門族群兩週後是否延續，避免只看當下。</p></div>
       <div class="card"><h3>主題熱度 A–D</h3>
         ${hasA?"":`<p>${hl("今日無 A 級主題","warn")}，不硬湊。</p>`}
-        <div class="rows">${themes.slice(0,6).map(t=>`<button type="button" class="row" data-sector="${esc2(t.name)}">
+        <div class="rows">${themes.slice(0,8).map(t=>`<button type="button" class="row" data-sector="${esc2(t.name)}">
           <span><span class="grade ${t.grade}">${t.grade}</span> ${esc2(t.name)}
           <div class="sub">${t.grade==="A"?"強勢主題":t.grade==="B"?"正在發酵":t.grade==="C"?"法人買、股價未動":"無明顯方向"}</div></span>
           <b class="mono ${CL(t.amt)}">${YI(t.amt)}</b></button>`).join("")}</div>
@@ -386,8 +418,8 @@ function renderParity(){
     </div>
   </div>
   <p class="bridge">錢流看完了，最後看個股訊號 ↓</p>
-  <div class="act"><div class="act-head"><span class="no">3</span><h2>那我該看哪幾檔？</h2></div>
-    <div class="card" style="margin-bottom:12px"><h3>追蹤提醒摘要</h3><div class="rows">
+  <div class="act" id="act3"><div class="act-head"><span class="no">3</span><h2>那我該看哪幾檔？</h2></div>
+    <div class="card" style="margin-bottom:12px"><h3>追蹤提醒摘要</h3><p class="small muted">為什麼提醒（法人連買/連賣）→ 什麼情況改變（轉賣超/跌破買入區）→ 想看數據（點開個股頁價格 bar 與籌碼）。</p><div class="rows">
       ${state.watch.map(w=>{const s=M.stocks[w.code];const st=CHIP.loaded?streak(w.code):0;
         return `<button type="button" class="row" data-stock="${w.code}"><span>${w.code} ${esc2(s?s.name:(w.name||""))}
         ${st>=2?`<span class="tag buy">法人連買 ${st} 日</span>`:st<=-2?`<span class="tag sell">法人連賣 ${-st} 日</span>`:""}</span>
@@ -401,9 +433,14 @@ function renderParity(){
         <li>觀察股有連買/接近買入區者，點開看價格 bar 與停損再決定</li>
         <li>價值候選先看前三名與便宜原因，不因便宜直接買</li>
       </ul>
+      <p class="small muted" style="line-height:1.7">策略回測：公開版以法人連買＋買入區規則做代理回測，勝率與樣本見策略頁；無完整歷史逐筆回測時標示缺口，不假裝。來源標籤：TWSE／TPEx／TAIFEX／TDCC／Worker 快照，各段資料日見新鮮度列。</p>
       <button type="button" class="btn primary" id="goValue">看價值候選前三名 →</button>
+      <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
-  </div>`;
+  </div>
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22。</p></footer>`;
+  const vt=q("#valueTop3");if(vt&&typeof valuePool==="function"){try{const top=valuePool().sort((a,b)=>b.score-a.score).slice(0,3);
+    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}</div></span><b class="mono">${x.score}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
   const bw=q("#batchWatch");
