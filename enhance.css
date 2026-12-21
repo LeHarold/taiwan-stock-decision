@@ -496,3 +496,39 @@ form.inline button{min-height:40px}
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px}
 .leaflet-map{border-radius:14px;overflow:hidden}
 .q .row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== 2026-12-22k: homepage bar text unblocked + no gray ring ===== */
+/* 1. Homepage index bar: labels below the bar were absolutely positioned
+   at zone centers, crowding/overlapping each other and the text below
+   on phone width. Lay them out in flow as a 4-column grid (first left,
+   last right), reserved height, clear gap before following text. */
+.idxbar{margin:24px 0 6px;z-index:0}
+.idxmark{z-index:2}
+.poslabels-abs{position:static;height:auto;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px;
+  margin:2px 0 10px;line-height:1.35;clear:both}
+.poslabels-abs span{position:static;transform:none;white-space:normal;
+  text-align:center;font-size:.68rem;overflow-wrap:anywhere}
+.poslabels-abs span:first-child{text-align:left}
+.poslabels-abs span:last-child{text-align:right}
+.idxbar-head{margin-bottom:2px}
+/* Homepage price bars / cards: labels, legend and state stay in flow
+   below the bar with reserved spacing, never overlapped by the bar. */
+.pbar{clear:both}
+.pbar-labels,.pbar-legend,.pbar-state{position:static;clear:both}
+.pbar-labels{margin-top:5px;line-height:1.5}
+.pbar-legend{margin-top:3px;line-height:1.5}
+.pbar-state{margin-top:6px}
+/* Sticky header / fixed bottom bar must not cover text under them. */
+main,.wrap{scroll-margin-top:120px}
+body{padding-bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+/* 2. Other pages: remove gray ring/background behind price bars.
+   Track is transparent with no border; only the colored zones show.
+   Loading placeholder is a plain thin line, no gray hatched circle. */
+.pbar-track{background:transparent!important;border:none!important;
+  box-shadow:none!important}
+.pbar{background:transparent!important;border:none!important;box-shadow:none!important}
+.pbar-loading{background:transparent!important;border:none!important;
+  border-bottom:2px dotted var(--line);border-radius:0;opacity:.7}
+.pbar-marker{box-shadow:none!important}
+.price-bar .zone{border:none!important}

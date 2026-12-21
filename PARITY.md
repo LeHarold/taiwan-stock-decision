@@ -126,3 +126,8 @@
 - 今日行動清單價值 Top3：抽 renderValueTop3()，ensureValuePool 完成/失敗後主動重繪，不再卡「候選載入中」；空池/錯誤文案分開。
 - null guard：index fmt/signFmt/yi 與 enhance F/SF/YI 對 null/undefined 回「—」（isFinite(null)===true 原會讓 null.toLocaleString 拋錯出 JS error banner）。
 - 資產版本 20261222j、SW cache v13。未 live 手機截圖複查。
+
+## 2026-12-22k 首頁 bar 下方字被擋＋其他頁 bar 灰圈移除
+- 首頁指數位置 bar 下方標籤原絕對定位於區間中心，手機寬度互相重疊並擋到下方文字；改 in-flow 四欄 grid（首欄靠左、末欄靠右、可換行、保留間距），bar 與下方小字不再重疊。價格 bar 的價位標籤/圖例/狀態列維持 in-flow 並加間距；body 底部預留加大，固定底欄不擋頁尾文字。
+- 其他頁價格 bar 背景灰圈移除：.pbar-track 改透明無邊框無陰影（只剩彩色分區），載入佔位改細虛線（移除灰色斜紋圓角軌道），marker 移除灰色光暈圈。
+- 資產版本 20261222k、SW cache v14。未 live 手機截圖複查。
