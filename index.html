@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -117,23 +117,52 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261221b"></head>
+<link rel="stylesheet" href="enhance.css?v=20261221c"></head>
 <body>
 <header class="top">
-  <div class="topin">
-    <h1>台股每日決策</h1>
-    <span class="pill" id="marketState">載入中…</span>
-    <span class="pill" id="backendPill">後端：未設定</span>
+  <div class="topin space-top">
+    <span class="pill" id="marketState">已收盤</span>
+    <h1 class="sr-only">台股每日決策</h1>
+    <span class="pill" id="backendPill" hidden>後端：未設定</span>
     <span style="flex:1"></span>
+    <span id="enh-bar"></span>
+    <button class="btn iconbtn" id="notifyHeaderBtn" type="button">通知</button>
+    <button class="btn primary refresh-brown" id="refreshBtn" type="button">↻ 立即更新</button>
     <button class="btn primary" id="installBtn" type="button" hidden>安裝 App</button>
-    <button class="btn iconbtn" id="refreshBtn" type="button" aria-label="立即更新">↻</button>
   </div>
-  <div class="statusbar" id="statusBar">正在從證交所抓取最近交易日資料…</div>
+  <div class="statusbar" id="statusBar">判斷依據：載入中…（今日收盤定版）</div>
+  <div class="searchwrap">
+    <input id="globalSearch" type="search" autocomplete="off" placeholder="搜尋股票代號 / 名稱 / 產業（例：2330、台積電、半導體）— 點選">
+    <div id="searchResults" class="search-results" hidden></div>
+  </div>
 </header>
 
 <main class="wrap">
-<!-- 決策 -->
+<!-- 總覽：與私人空間相同三幕結構（index 本體，不靠 overlay） -->
 <div class="tab on" id="tab-decision">
+  <div class="act-hero">
+    <div class="kicker">第一幕 · 市場</div>
+    <h2>今天市場站在哪裡</h2>
+    <p>先看大盤位置與資金方向，再往下看族群；市場結論決定今天出手的力道。</p>
+  </div>
+  <div id="parityOverview">
+    <section style="margin-top:6px"><div class="card conclusion-card">
+      <div class="kicker">收盤後 30 秒 · 今日結構結論</div>
+      <p class="small muted">約 5 分鐘看完</p>
+      <h2 class="conclusion">載入今日結構結論中…</h2>
+      <p class="small muted">紀律：順勢但不追高——只在買入區分批，超過追價上限就等；停損先寫好再進場。</p>
+      <h3>指數位置</h3>
+      <div class="posbar"><i style="left:50%"></i></div>
+      <div class="poslabels"><span>空頭</span><span>修正</span><span>回檔</span><span>高點區</span></div>
+      <div class="kpi4">
+        <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">—</div></div>
+        <div class="kpi"><div class="small muted">加權指數</div><div class="v mono">—</div></div>
+        <div class="kpi"><div class="small muted">上漲家數比</div><div class="v mono">—</div></div>
+        <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono">—</div></div>
+      </div>
+    </div></section>
+  </div>
+  <div id="legacyDecision" hidden>
   <section style="margin-top:6px">
     <div class="grid g2">
       <div class="card">
@@ -181,9 +210,10 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <div class="card"><div class="rows" id="candidateRows"><div class="muted">載入中…</div></div>
     <p class="small muted" style="margin:10px 0 0">評分是篩選排序，不是買進建議；便宜可能有便宜的原因，進場前請看個股頁的趨勢與籌碼。</p></div>
   </section>
+  </div>
 </div>
 
-<!-- 籌碼 -->
+<!-- 策略（籌碼日報＋策略榜） -->
 <div class="tab" id="tab-chip">
   <section style="margin-top:6px">
     <div class="sec-head"><h2>盤後籌碼日報</h2><span class="muted small" id="chipDate">—</span></div>
@@ -216,7 +246,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </section>
 </div>
 
-<!-- 板塊 -->
+<!-- 族群潮汐 -->
 <div class="tab" id="tab-sector">
   <section style="margin-top:6px">
     <div class="sec-head"><h2>族群潮汐圖</h2><span class="muted small">橫軸：法人買賣超金額（估算）· 縱軸：板塊平均漲跌 · 泡泡大小：成交金額。點泡泡下鑽成分股（最新一日）</span></div>
@@ -240,7 +270,27 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </section>
 </div>
 
-<!-- 持股 -->
+<div class="tab" id="tab-value"><section style="margin-top:6px"><div class="sec-head"><h2>價值候選</h2>
+  <span class="muted small">便宜＋品質代理評分；排序/篩選/門檻存本機。點股號只開個股頁，不自動加入觀察。</span></div>
+  <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted">載入行情後計算…</div></div></div>
+  <p class="small muted" style="line-height:1.7">靜態版缺財報品質欄位（營益率/負債比/營收），品質分以估值推估 ROE（PB÷PE）、成交金額與量價代理，公式揭露於每列；與空間版財報門檻不完全相同，不假裝。</p></section></div>
+<div class="tab" id="tab-watch"><section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
+  <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
+  <div class="controls"><label>排序<select id="watchSort">
+    <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
+    <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
+  <div class="card"><div class="rows" id="watchParityRows"><div class="muted">載入中…</div></div></div></section></div>
+<div class="tab" id="tab-map"><section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
+  <span class="muted small">內建海岸線地圖（零外部圖磚依賴）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
+  <div class="controls">
+    <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：NVIDIA、台積電、2330"></label>
+    <label>產業篩選<select id="mapIndustry"><option value="">全部產業</option></select></label>
+  </div>
+  <div id="mapBox"></div><div class="card" id="mapInfo" style="margin-top:12px">點任一圓圈顯示公司身分與箭頭。</div>
+  <section><div class="sec-head"><h2>公司名單</h2><span class="muted small" id="mapListNote"></span></div>
+  <div class="card"><div class="rows" id="mapRows"></div></div></section></section></div>
+
+<!-- 管理（折入觀察股） -->
 <div class="tab" id="tab-portfolio">
   <section style="margin-top:6px">
     <div class="sec-head"><h2>我的持股與觀察股</h2><span class="muted small">只存在這台裝置的瀏覽器（localStorage），不會上傳；換裝置請用下方匯出 / 匯入</span></div>
@@ -301,7 +351,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </section>
 </div>
 
-<!-- 說明 -->
+<!-- 設定 -->
 <div class="tab" id="tab-about">
   <section style="margin-top:6px">
     <div class="sec-head"><h2>後端串聯</h2><span class="muted small">接上自架後端（Docker 版）後啟用盤中行情、紀錄同步與 Web Push；沒接維持現況</span></div>
@@ -362,11 +412,12 @@ text.b-label{transition:x .5s ease,y .5s ease}
 </main>
 
 <nav class="bottom" aria-label="主導覽"><div class="in">
-  <button type="button" data-tab="decision" class="on"><span>◎</span>決策</button>
-  <button type="button" data-tab="chip"><span>◍</span>籌碼</button>
-  <button type="button" data-tab="sector"><span>◐</span>板塊</button>
-  <button type="button" data-tab="portfolio"><span>▤</span>持股</button>
-  <button type="button" data-tab="about"><span>ⓘ</span>說明</button>
+  <button type="button" data-tab="decision" class="on"><span>◎</span>總覽</button>
+  <button type="button" data-tab="value"><span>◆</span>價值候選</button>
+  <button type="button" data-tab="watch"><span>◍</span>觀察股</button>
+  <button type="button" data-tab="sector"><span>◐</span>族群潮汐</button>
+  <button type="button" data-tab="chip"><span>⬡</span>策略</button>
+  <button type="button" data-tab="map"><span>⌖</span>產業地圖</button>
 </div></nav>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="box" id="sheetBox"></div></div>
@@ -1842,7 +1893,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js")
+  navigator.serviceWorker.register("sw.js?v=20261221c",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2093,5 +2144,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261221b"></script></body>
+<script src="enhance.js?v=20261221c"></script></body>
 </html>

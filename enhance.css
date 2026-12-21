@@ -123,3 +123,27 @@ mark.hl-bull,mark.hl-bear,mark.hl-warn{border-radius:4px;padding:0 4px}
   .kpi4{gap:8px}.kpi{padding:12px}.kpi .v{font-size:1.15rem}
   nav.bottom button{font-size:.72rem!important}
 }
+
+/* ===== Space shell in index itself (2026-12-21c) ===== */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.space-top{flex-wrap:nowrap}
+.refresh-brown{background:#a86f00!important;color:#fff!important;border-color:transparent!important;white-space:nowrap}
+html[data-theme=dark] .refresh-brown{background:#b57e10!important}
+.searchwrap{max-width:880px;margin:0 auto;padding:0 14px 10px;position:relative}
+.searchwrap input{width:100%;border-radius:12px;background:var(--panel2)}
+.search-results{position:absolute;left:14px;right:14px;top:calc(100% - 6px);z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.18);padding:6px;max-height:60vh;overflow:auto}
+.act-hero{margin:8px 0 12px}
+.act-hero .kicker{color:var(--muted);letter-spacing:.1em}
+.act-hero h2{margin:4px 0 6px;font-size:1.55rem;line-height:1.25}
+.act-hero p{margin:0;color:var(--muted);line-height:1.65}
+.conclusion-card{border-color:#e5a3ad!important}
+html[data-theme=dark] .conclusion-card{border-color:#7a2b38!important}
+.conclusion{font-size:1.42rem;line-height:1.65;font-weight:900;margin:8px 0}
+.discipline{line-height:1.75;color:var(--muted)}
+.discipline b{color:var(--text)}
+@media(max-width:640px){
+ .space-top{gap:6px}.space-top .btn{padding:8px 9px;font-size:.88rem}
+ #marketState{display:inline-flex!important}
+ .conclusion{font-size:1.28rem}
+ .act-hero h2{font-size:1.38rem}
+}

@@ -5,7 +5,7 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v4";
+var CACHE = "tw-decision-shell-v5-20261221c";
 var SHELL = [
   "./",
   "./index.html",
@@ -66,8 +66,8 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  /* enhance 前端程式：network-first，避免舊版畫面被快取住 */
-  if (/enhance\.(js|css)$/.test(url.pathname)) {
+  /* 前端程式與頁面：network-first，避免舊版畫面被快取住 */
+  if (/\.(js|css|html)$/.test(url.pathname)) {
     event.respondWith(fetch(req).catch(function(){return caches.match(req,{ignoreSearch:true});}));
     return;
   }
