@@ -101,6 +101,10 @@ export default {
         await env.RECORDS.put("records", JSON.stringify(records.slice(0, 500)));
         return json(req, { id: rec.id }, 201);
       }
+      if (u.pathname === "/api/records" && req.method === "DELETE") {
+        const denied = recordsAuth(req, env); if (denied) return denied;
+        return json(req, { error: "record id required: DELETE /api/records/<id>" }, 400);
+      }
       const delMatch = u.pathname.match(/^\/api\/records\/(\d+)$/);
       if (delMatch && req.method === "DELETE") {
         const denied = recordsAuth(req, env); if (denied) return denied;
