@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Fetch TWSE post-close chip data into data/snapshot.json.
 
+Also fetches TAIFEX foreign TX futures net OI + put/call OI ratio and an
+international-market snapshot (S&P 500 / Nasdaq / SOX / VIX / US futures /
+TSM ADR via Yahoo Finance's public chart endpoint) into the same file, so
+the frontend does not depend on flaky public CORS proxies for TAIFEX.
+TAIFEX/intl pieces carry their own dates; a failed piece is omitted
+(honest gap in the UI), never faked.
+
 Run by GitHub Actions on weekdays at 15:10 / 16:40 / 17:05 / 21:10
 Asia/Taipei. Institutional (BFI82U) and margin (MI_MARGN) data publish
 at different times, so each run merges whatever is valid for today into
@@ -19,12 +26,19 @@ Set SNAPSHOT_PATH to override the output path (used by tests).
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 UA = "Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)"
 BASE = "https://www.twse.com.tw"
+TAIFEX = "https://openapi.taifex.com.tw/v1"
+INTL_SYMBOLS = [
+    ("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^SOX", "費城半導體"),
+    ("^VIX", "VIX 恐慌指數"), ("ES=F", "S&P 500 期貨"),
+    ("NQ=F", "Nasdaq 期貨"), ("TSM", "台積電 ADR"),
+]
 
 
 def fetch_json(url):
@@ -49,6 +63,94 @@ def valid_margin(data):
     return False
 
 
+def _num(v):
+    try:
+        return float(str(v).replace(",", "").replace("+", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_taifex():
+    """Foreign TX futures net open interest + put/call OI ratio.
+
+    Real TAIFEX OpenAPI fields (verified 2026-12-21): ContractCode is
+    "臺股期貨" (not "TX"), net OI is "OpenInterest(Net)", Item is
+    "外資及陸資"; P/C ratio field is "PutCallOIRatio%" and rows come
+    newest-first. Each piece is independent: one failing keeps the other.
+    """
+    out = {}
+    try:
+        rows = fetch_json(
+            f"{TAIFEX}/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"
+        )
+        for r in rows or []:
+            if str(r.get("ContractCode", "")).strip() in ("臺股期貨", "TX") \
+                    and "外資" in str(r.get("Item", "")):
+                net = _num(r.get("OpenInterest(Net)"))
+                if net is not None:
+                    out["fut"] = {"date": str(r.get("Date", "")), "net": net}
+                break
+    except Exception as exc:
+        print(f"TAIFEX futures fetch failed: {exc}")
+    try:
+        rows = fetch_json(f"{TAIFEX}/PutCallRatio")
+        rows = sorted(rows or [], key=lambda r: str(r.get("Date", "")))
+        if rows:
+            r = rows[-1]
+            v = _num(r.get("PutCallOIRatio%"))
+            if v is not None:
+                out["pc"] = {"date": str(r.get("Date", "")), "value": v}
+    except Exception as exc:
+        print(f"TAIFEX put/call fetch failed: {exc}")
+    return out or None
+
+
+def fetch_intl():
+    """International snapshot from Yahoo Finance public chart data.
+
+    Price/pct come from meta regularMarket fields (verified against
+    last-two-closes for indices/TSM; futures need meta). Display-only
+    reference in the UI; not part of the market-temperature score.
+    """
+    items = []
+    for symbol, name in INTL_SYMBOLS:
+        try:
+            url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+                   + urllib.parse.quote(symbol) + "?range=5d&interval=1d")
+            data = fetch_json(url)
+            result = data["chart"]["result"][0]
+            closes = [c for c in result["indicators"]["quote"][0]["close"]
+                      if c is not None]
+            stamps = result.get("timestamp") or []
+            if len(closes) < 2:
+                continue
+            # Meta price/change are authoritative intraday (futures daily
+            # bars gap over the weekend and would overstate the move);
+            # fall back to last-two-closes when meta is absent.
+            meta = result.get("meta") or {}
+            price = meta.get("regularMarketPrice") or closes[-1]
+            pct = meta.get("regularMarketChangePercent")
+            if pct is None:
+                prev = closes[-2]
+                pct = (price - prev) / prev * 100 if prev else 0
+            when = ""
+            if stamps:
+                when = datetime.fromtimestamp(
+                    stamps[-1], timezone.utc).strftime("%Y-%m-%d")
+            items.append({
+                "symbol": symbol, "name": name,
+                "price": round(price, 2),
+                "pct": round(pct, 2),
+                "time": when,
+            })
+        except Exception as exc:
+            print(f"Intl fetch failed for {symbol}: {exc}")
+    if not items:
+        return None
+    return {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "items": items}
+
+
 def main(argv):
     out_path = os.environ.get(
         "SNAPSHOT_PATH",
@@ -56,6 +158,7 @@ def main(argv):
     )
     out_path = os.path.normpath(out_path)
 
+    taifex = intl = None
     if len(argv) >= 3:
         with open(argv[1], encoding="utf-8") as f:
             bfi = json.load(f)
@@ -65,6 +168,8 @@ def main(argv):
     else:
         date = datetime.now(ZoneInfo("Asia/Taipei")).strftime("%Y%m%d")
         bfi = margin = None
+        taifex = fetch_taifex()
+        intl = fetch_intl()
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available
@@ -96,7 +201,19 @@ def main(argv):
     elif "mi_margn" in existing:
         snapshot["mi_margn"] = existing["mi_margn"]
 
-    if "bfi82u" not in snapshot and "mi_margn" not in snapshot:
+    # TAIFEX / intl carry their own dates and update on every run, even
+    # before BFI82U/margin publish; keep the previous piece if this run
+    # could not fetch it.
+    if taifex:
+        snapshot["taifex"] = taifex
+    elif "taifex" in existing:
+        snapshot["taifex"] = existing["taifex"]
+    if intl:
+        snapshot["intl"] = intl
+    elif "intl" in existing:
+        snapshot["intl"] = existing["intl"]
+
+    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl")):
         print(f"No valid chip data for {date} yet; snapshot left unchanged.")
         return 0
 
@@ -110,7 +227,7 @@ def main(argv):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False)
         f.write("\n")
-    pieces = [k for k in ("bfi82u", "mi_margn") if k in snapshot]
+    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl") if k in snapshot]
     print(f"Wrote {out_path} for {date}: {', '.join(pieces)}")
     return 0
 
