@@ -9,7 +9,16 @@ Cron Trigger 在排程後預熱 KV 快取。免費額度（2026-12 查證）：1
 5 個 Cron Trigger、KV 讀 10 萬/日寫 1,000/日，本專案用量遠低於上限。
 限制：Web Push 未在 Workers 版啟用（前端自動退回本機通知）。
 
-### 你要做的（約 5 分鐘，不用信用卡）
+### 已部署（2026-12-21）
+- Worker：https://taiwan-stock-decision-api.trihpii11.workers.dev
+- KV namespace `taiwan-stock-decision-records` 已建立，id 已填入 wrangler.toml
+- `API_TOKEN` secret 已設定（值不公開、不可讀回；要換成自己知道的：
+  Cloudflare Dashboard → Workers → taiwan-stock-decision-api → Settings →
+  Variables and Secrets → 編輯 API_TOKEN，或 `npx wrangler secret put API_TOKEN`）
+- Cron 預熱未啟用：帳號免費上限 5 個已被其他 Worker 用滿；快取改請求時
+  抓取＋KV TTL 900 秒，不影響功能。釋出名額後可照 wrangler.toml 補上。
+
+### 重新部署（約 5 分鐘，不用信用卡）
 1. 註冊/登入 Cloudflare（免費方案即可）。
 2. 本機或請 Muse 代跑（需你授權登入）：
    ```bash
