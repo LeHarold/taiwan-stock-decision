@@ -29,10 +29,10 @@ let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY;
 /* extra tabs: value / watch / map (Space parity), rename existing */
 const main=q("main.wrap");
 function addTab(id,html){let d=q("#tab-"+id);if(d)return d;d=document.createElement("div");d.className="tab";d.id="tab-"+id;d.innerHTML=html;main.appendChild(d);return d;}
-addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值候選</h2>
-  <span class="muted small">便宜＋品質代理評分；排序/篩選/門檻存本機。點股號只開個股頁，不自動加入觀察。</span></div>
-  <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted">載入行情後計算…</div></div></div>
-  <p class="small muted" style="line-height:1.7">靜態版缺財報品質欄位（營益率/負債比/營收），品質分以估值推估 ROE（PB÷PE）、成交金額與量價代理，公式揭露於每列；與空間版財報門檻不完全相同，不假裝。</p></section>`);
+addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值候選（做多）</h2>
+  <span class="muted small" id="valueHeadSub">載入中…</span></div>
+  <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted"><span class="spin"></span> 候選池計算中（首次依門檻計算價位，稍候）…</div></div>
+  <p class="small muted" id="valueMethod" style="line-height:1.7"></p></div></section>`);
 addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
   <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
   <div class="controls"><label>排序<select id="watchSort">
@@ -114,7 +114,7 @@ SPACE_TABS.forEach(([id,icon,label])=>{
 (function(){const chip=q("#tab-chip");if(!chip)return;const secs=[...chip.querySelectorAll(":scope > section")];
   if(secs.length>=3){chip.appendChild(secs[0]);chip.appendChild(secs[1]);}})();
 /* glossary: dotted underline, first occurrence per tab view */
-const G={"本益比":"股價÷每股盈餘。越低通常越便宜，但獲利在高峰時會失真。","殖利率":"股利÷股價。越高領息越多，要確認股利來源穩定。","淨值比":"股價÷每股淨值。低於 1 代表股價低於帳面價值。","月線":"近 20 日平均價。站上偏強、跌破偏弱。","季線":"近 60 日平均價，中期趨勢分界。","法人":"外資、投信、自營商等機構。連買代表機構持續進場。","融資":"向券商借錢買股。融資暴增代表散戶槓桿高，跌時易多殺多。","融資維持率":"擔保品價值÷融資借款。太低會被追繳補錢。","追繳":"融資維持率不足，券商要求補繳保證金。","籌碼":"股票在誰手上、買賣力道如何。","停損":"跌到預設價就出場，先控制虧損。","停利":"漲到目標分批出場，鎖定獲利。","買入區":"評估後價格合理、可分批買的區間。","追價上限":"超過就不追，避免買在情緒高點。","風險報酬比":"潛在獲利÷潛在虧損。越高代表賠小賺大。","ROE":"股東權益報酬率。用股東的錢賺錢的效率。","ETF":"一籃子股票的基金，可像股票買賣。","大戶":"持股比例高的大股東，集保每週公布。","連買":"法人連續多日買超。","P/C":"選擇權賣權/買權未平倉比。偏高代表避險需求高。","VIX":"美股恐慌指數。越高市場越害怕。","處置股":"交易異常被證交所處置，撮合變慢、可能要預收款。","除息":"發股利當天股價扣除股利金額。","正2":"兩倍槓桿 ETF，每日重置，長期持有會耗損。","蓄勢待發":"量價與籌碼轉強但尚未突破的狀態整理，非買賣建議。","市值":"股價×股數，公司總價值。","週轉率":"成交量÷流通股數，代表交易熱度。"};
+const G={"本益比":"股價÷每股盈餘。越低通常越便宜，但獲利在高峰時會失真。","殖利率":"股利÷股價。越高領息越多，要確認股利來源穩定。","淨值比":"股價÷每股淨值。低於 1 代表股價低於帳面價值。","月線":"近 20 日平均價。站上偏強、跌破偏弱。","季線":"近 60 日平均價，中期趨勢分界。","法人":"外資、投信、自營商等機構。連買代表機構持續進場。","融資":"向券商借錢買股。融資暴增代表散戶槓桿高，跌時易多殺多。","融資維持率":"擔保品價值÷融資借款。太低會被追繳補錢。","追繳":"融資維持率不足，券商要求補繳保證金。","籌碼":"股票在誰手上、買賣力道如何。","停損":"跌到預設價就出場，先控制虧損。","停利":"漲到目標分批出場，鎖定獲利。","買入區":"評估後價格合理、可分批買的區間。","追價上限":"超過就不追，避免買在情緒高點。","風險報酬比":"潛在獲利÷潛在虧損。越高代表賠小賺大。","ROE":"股東權益報酬率。用股東的錢賺錢的效率。","ETF":"一籃子股票的基金，可像股票買賣。","大戶":"持股比例高的大股東，集保每週公布。","連買":"法人連續多日買超。","P/C":"選擇權賣權/買權未平倉比。偏高代表避險需求高。","VIX":"美股恐慌指數。越高市場越害怕。","處置股":"交易異常被證交所處置，撮合變慢、可能要預收款。","除息":"發股利當天股價扣除股利金額。","正2":"兩倍槓桿 ETF，每日重置，長期持有會耗損。","蓄勢待發":"量價與籌碼轉強但尚未突破的狀態整理，非買賣建議。","市值":"股價×股數，公司總價值。","EPS":"每股盈餘：公司一年賺的錢平均分給每一股多少。","綜合評分":"價值分與品質分加權後的排序分數，不是買進建議。","品質分":"看獲利、ROE、營收與負債等體質的評分。","週轉率":"成交量÷流通股數，代表交易熱度。"};
 let glossTimer=null;
 function gloss(){
   const active=q(".tab.on");if(!active)return;
@@ -146,22 +146,42 @@ function showGloss(term){
 function scheduleGloss(){clearTimeout(glossTimer);glossTimer=setTimeout(gloss,600);}
 
 /* price position bar: Space style 停損—買入區—現價—停利1—停利2 zones */
-function priceBar(price,lv){
+function enrichLevels(lv){
+  if(!lv)return null;
+  const tp2=lv.tp2??lv.target;
+  let tp1=lv.tp1??(lv.buyHi+(lv.buyHi-lv.stop)*1.5);
+  if(tp1>=tp2)tp1=lv.buyHi+(tp2-lv.buyHi)*0.5;
+  if(tp1<=lv.buyHi)tp1=lv.buyHi*1.02;
+  const rrRaw=lv.buyHi>lv.stop?(tp2-lv.buyHi)/(lv.buyHi-lv.stop):null;
+  return {...lv,tp1,tp2,target:tp2,chase:lv.chase??lv.buyHi*1.03,
+    rr:rrRaw==null?null:Math.round(Math.min(rrRaw,5)*100)/100,
+    rrRaw:rrRaw==null?null:Math.round(rrRaw*100)/100,rrCapped:rrRaw!=null&&rrRaw>5};
+}
+function priceBar(price,lv,compact=true){
   if(!isFinite(price))return"";
-  if(!lv)return `<div class="pbar-wrap"><div class="pbar pbar-loading"></div>
-    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,1)}</span><span>停利 —</span></div></div>`;
-  const tp1=lv.buyHi+(lv.target-lv.buyHi)*0.5,tp2=lv.target;
-  const lo=Math.min(lv.stop,price)*0.995,hi=Math.max(tp2,price)*1.005;
+  if(!lv)return `<div class="pbar-wrap"><div class="pbar-track pbar-loading"></div>
+    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,2)}</span><span>停利 —</span></div></div>`;
+  lv=enrichLevels(lv);
+  const lo=Math.min(lv.stop,lv.buyLo,price)*0.995,hi=Math.max(lv.tp2,price)*1.005;
   const pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
-  const dist=(price-lv.buyHi)/lv.buyHi*100;
-  const zone=(a,b,cls)=>`<span class="pz ${cls}" style="left:${pos(a)}%;width:${Math.max(1.5,pos(b)-pos(a))}%"></span>`;
-  const tick=(v,cls)=>`<span class="ptick ${cls}" style="left:${pos(v)}%"></span>`;
-  return `<div class="pbar-wrap" role="img" aria-label="價格位置：停損 ${F(lv.stop,1)}，買入區 ${F(lv.buyLo,1)} 到 ${F(lv.buyHi,1)}，現價 ${F(price,1)}，停利一 ${F(tp1,1)}，停利二 ${F(tp2,1)}">
-    <div class="pbar">${zone(lo,lv.buyLo,"pz-stop")}${zone(lv.buyLo,lv.buyHi,"pz-buy")}${zone(lv.buyHi,lv.chase||lv.buyHi*1.03,"pz-chase")}${zone(lv.chase||lv.buyHi*1.03,hi,"pz-target")}
-    ${tick(lv.stop,"t-stop")}${tick(tp1,"t-tp")}${tick(tp2,"t-tp")}<i class="pmark" style="left:${pos(price)}%"></i></div>
-    <div class="pb-labels"><span>停損 ${F(lv.stop,1)}</span><span class="pb-buy">買入區 ${F(lv.buyLo,1)}–${F(lv.buyHi,1)}</span>
-    <span class="pb-now">現價 ${F(price,1)}（${dist<=0?"買入區內":"距買入區 +"+F(dist,1)+"%" }）</span>
-    <span>停利1 ${F(tp1,1)}</span><span>停利2 ${F(tp2,1)}</span></div></div>`;
+  const seg=(a,b,bg)=>`<span class="pbar-seg" style="left:${pos(a)}%;width:${Math.max(0,pos(b)-pos(a))}%;background:${bg}"></span>`;
+  const distBuy=(price-lv.buyHi)/lv.buyHi*100,distTarget=(lv.tp2-price)/price*100;
+  const state=price<=lv.stop?"已跌破停損":price<lv.buyLo?"低於買入區（接近停損，謹慎）":price<=lv.buyHi?"在買入區":price>lv.chase?"高於追價上限（不追價）":"買入區上方、未過追價上限";
+  const tone=price<=lv.stop?"bear":price<lv.buyLo?"warn":price<=lv.buyHi?"bull":price>lv.chase?"warn":"warn";
+  return `<span class="pbar block" role="img" aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；距買入區上緣 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
+    <span class="pbar-price mono" style="left:${Math.max(7,Math.min(93,pos(price)))}%">${F(price,2)}</span>
+    <span class="pbar-track block">${seg(lo,lv.buyLo,"rgba(58,169,126,.50)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.60)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.55)")}${seg(lv.chase,hi,"rgba(224,90,107,.20)")}
+    <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
+    ${compact?"":`<span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>停利2/目標 ${F(lv.tp2,2)}</span></span>`}
+    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark> 距買入區上緣 ${SF(distBuy,1)}% · 距目標 ${SF(distTarget,1)}%</span></span>`;
+}
+function adviceFor(price,lv){
+  if(!lv||!isFinite(price))return"資料不足";
+  if(price<=lv.stop)return"跌破停損 · 依紀律出場/減碼";
+  if(price>=lv.tp2)return"達目標區 · 考慮停利";
+  if(price<=lv.buyHi)return"在買入區 · 可依計畫分批";
+  if(price>lv.chase)return"高於追價上限 · 不追價，續抱觀察";
+  return"區間中段 · 續抱觀察";
 }
 function dayBar(s){ /* kept name: now Space price bar placeholder, hydrated with real levels */
   if(!s)return"";
@@ -439,7 +459,7 @@ function renderParity(){
     </div>
   </div>
   <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22。</p></footer>`;
-  const vt=q("#valueTop3");if(vt&&typeof valuePool==="function"){try{const top=valuePool().sort((a,b)=>b.score-a.score).slice(0,3);
+  const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
     vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}</div></span><b class="mono">${x.score}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -450,85 +470,244 @@ function renderParity(){
   scheduleGloss();
 }
 
-/* ---------- Value candidates parity ---------- */
+/* ---------- Value candidates parity (27-item checklist) ---------- */
 const VP_KEY="tw-value-prefs-v1";
-let vp=Object.assign({sort:"score",dir:"desc",filter:"all",industries:[],pe:12,yield:4,pb:1.5},
-  JSON.parse(localStorage.getItem(VP_KEY)||"{}"));
-const SORTS=[["score","綜合評分"],["pe","本益比"],["yield","殖利率"],["pb","淨值比"],["roe","ROE（推估）"],
- ["quality","品質分（代理）"],["streak","法人連買天數"],["dist","距買入區（日內位置代理）"],
- ["rr","風險報酬比（代理）"],["pct","漲跌幅"],["amount","成交金額（市值代理）"],["vol","量能（營收成長代理）"]];
-function valuePool(){
-  return M.list.filter(s=>/^\d{4}$/.test(s.code)).map(s=>{
+const CAND_DEFAULTS={sortKey:"composite",sortDir:"desc",filter:"all",sector:"",sectors:[],peMax:12,yieldMin:4,pbMax:1.5};
+let vp=(()=>{try{const raw=JSON.parse(localStorage.getItem(VP_KEY)||"{}");
+  const sortMap={score:"composite",amount:"mcap",vol:"rev"};
+  const merged={...CAND_DEFAULTS,...raw};
+  if(raw.sort&&!raw.sortKey)merged.sortKey=sortMap[raw.sort]||raw.sort;
+  if(raw.dir&&!raw.sortDir)merged.sortDir=raw.dir;
+  if(raw.filter==="buy")merged.filter="zone";
+  if(Array.isArray(raw.industries)&&!raw.sectors)merged.sectors=raw.industries;
+  if(raw.pe!=null&&raw.peMax==null)merged.peMax=raw.pe;
+  if(raw.yield!=null&&raw.yieldMin==null)merged.yieldMin=raw.yield;
+  if(raw.pb!=null&&raw.pbMax==null)merged.pbMax=raw.pb;
+  if(!Array.isArray(merged.sectors))merged.sectors=merged.sector?[merged.sector]:[];
+  return merged;}catch(e){return {...CAND_DEFAULTS};}})();
+let vpSavedNote="";
+function saveVp(){try{localStorage.setItem(VP_KEY,JSON.stringify(vp));vpSavedNote=" · 偏好已存本機";}
+  catch(e){vpSavedNote=" · 偏好儲存失敗";}}
+const SORT_KEYS=[["composite","綜合評分","desc"],["pe","本益比","asc"],["yield","殖利率","desc"],
+ ["pb","股價淨值比","asc"],["roe","ROE","desc"],["quality","品質分","desc"],
+ ["streak","法人連買天數","desc"],["dist","距買入區距離","asc"],["rr","風險報酬比","desc"],
+ ["pct","漲跌幅","desc"],["mcap","市值","desc"],["rev","營收成長","desc"]];
+function cheapTags(x){
+  const t=[];
+  if(x.pe>0&&x.pe<5)t.push("PE極低：可能獲利高峰/一次性收益");
+  if(x.pb>0&&x.pb<0.5)t.push("PB<0.5：資產折價或市場不信任帳面價值");
+  if(x.yield>8)t.push("殖利率>8%：留意資本公積配息/獲利下滑");
+  if(x.industry==="建材營造")t.push("營建股：獲利認列不連續");
+  if(x.industry==="金融保險")t.push("金融股：估值受利率與投資損益影響");
+  if(x.industry==="航運")t.push("航運股：運價循環高峰疑慮");
+  if(!t.length)t.push("便宜原因未明，需查財報");
+  return t;
+}
+function qualityTags(x){
+  const t=["基本面資料不足（公開版無財報欄位，品質分為代理）"];
+  if(x.streak<=-2)t.push("法人連賣 "+(-x.streak)+" 日");
+  if(x.s.pct>5)t.push("今日漲幅大，留意追高");
+  if(x.s.pct<-3)t.push("今日跌幅大，便宜可能有原因");
+  return t;
+}
+function valuePoolRaw(){
+  return M.list.filter(s=>/^\d{4}$/.test(s.code)&&!s.code.startsWith("0")&&s.amount>=3e7).map(s=>{
     const v=M.valuation[s.code];if(!v)return null;
-    const roe=v.pe>0?v.pb/v.pe*100:NaN;
-    const quality=Math.round(Math.max(0,Math.min(99,40+Math.min(30,roe)+Math.min(20,Math.log10(Math.max(1,s.amount))-7)*8)));
-    const score=Math.round(Math.max(0,Math.min(99,40+(12-v.pe)*2.2+(v.yield-4)*4+(1.5-v.pb)*14+quality*0.2+Math.max(-6,Math.min(8,s.pct*1.6)))));
-    const pos=s.high>s.low?(s.close-s.low)/(s.high-s.low):0.5;
-    return{s,v,roe,quality,score,streak:CHIP.loaded?streak(s.code):0,dist:pos,
-      rr:pos>0?(1-pos)/pos:9,pct:s.pct,amount:s.amount,vol:s.vol,pe:v.pe,yield:v.yield,pb:v.pb,
-      industry:sectorOf(s.code)};
-  }).filter(Boolean).filter(x=>x.pe>0&&x.pe<=vp.pe&&x.yield>=vp.yield&&x.pb>0&&x.pb<=vp.pb&&x.amount>=3e7);
+    if(!(v.pe>0&&v.pe<=vp.peMax&&v.yield>=vp.yieldMin&&v.pb>0&&v.pb<=vp.pbMax))return null;
+    const roeProxy=v.pe>0?v.pb/v.pe*100:NaN;
+    const quality=Math.max(0,Math.min(100,Math.round(40+Math.min(30,roeProxy||0)+Math.min(20,Math.log10(Math.max(1,s.amount))-7)*8)));
+    const chasePenalty=s.pct>3?Math.min(12,(s.pct-3)*2.5):0;
+    const dipBonus=s.pct>=-3&&s.pct<=1?3:0;
+    const score=Math.round(Math.min(99,Math.max(0,40+(12-v.pe)*2.2+(v.yield-4)*4+(1.5-v.pb)*14+dipBonus-chasePenalty)));
+    const composite=Math.round(((score+quality*0.3)/1.3)*10)/10;
+    const intra=(window.BACKEND&&BACKEND.intraday)?BACKEND.intraday[s.code]:null;
+    const px=intra?intra.price:s.close;
+    const pctNow=intra&&intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:s.pct;
+    return{s,v,score,quality,composite,pe:v.pe,yield:v.yield,pb:v.pb,
+      roe:null,rev:null,mcap:null,eps:null,debtRatio:null,
+      streak:CHIP.loaded?streak(s.code):0,industry:sectorOf(s.code),
+      px,pctNow,intra:!!intra,levels:null,dist:null,rr:null,inZone:false};
+  }).filter(Boolean).sort((a,b)=>b.composite-a.composite);
+}
+let valueState={key:"",pool:null,poolCount:0,hidden:0,capped:false,loading:false,error:false};
+async function ensureValuePool(){
+  const key=[M.date,vp.peMax,vp.yieldMin,vp.pbMax,CHIP.loaded?CHIP.days[0]?.date:""].join("|");
+  if(valueState.key===key&&(valueState.pool||valueState.loading))return;
+  valueState={key,pool:null,poolCount:0,hidden:0,capped:false,loading:true,error:false};
+  renderValue();
+  try{
+    const raw=valuePoolRaw();
+    const capped=raw.slice(0,80);
+    for(let i=0;i<capped.length;i+=8){
+      await Promise.all(capped.slice(i,i+8).map(async(x,j)=>{
+        if(i+j>=40)return;
+        const lv=enrichLevels(await levelsFor(x.s.code));
+        if(lv){x.levels=lv;x.dist=(x.px-lv.buyHi)/lv.buyHi*100;x.rr=lv.rr;
+          x.inZone=x.px<=lv.buyHi&&x.px>lv.stop;}
+      }));
+    }
+    let hidden=0;
+    const list=capped.filter(x=>{
+      if(x.levels&&(x.levels.rrRaw>6||!(x.levels.tp1<x.levels.tp2))){hidden++;return false;}
+      return true;});
+    if(valueState.key!==key)return;
+    valueState={key,pool:list,poolCount:raw.length,hidden,capped:raw.length>80,loading:false,error:false};
+  }catch(e){if(valueState.key===key)valueState={...valueState,loading:false,error:true};}
+  renderValue();
+}
+function numOpts(vals,cur,fmtFn){
+  return [...new Set([...vals,cur])].sort((a,b)=>a-b)
+    .map(n=>`<option value="${n}" ${cur===n?"selected":""}>${fmtFn(n)}</option>`).join("");
 }
 function renderValue(){
-  const box=q("#valueControls"),rows=q("#valueRows");if(!box||!window.M||!M.date)return;
-  const industries=[...new Set(M.list.map(s=>sectorOf(s.code)))].sort();
-  box.innerHTML=`<div class="controls">
-    <label>排序<select id="vpSort">${SORTS.map(([k,n])=>`<option value="${k}" ${vp.sort===k?"selected":""}>${n}</option>`).join("")}</select></label>
-    <label>方向<select id="vpDir"><option value="desc" ${vp.dir==="desc"?"selected":""}>高→低</option>
-      <option value="asc" ${vp.dir==="asc"?"selected":""}>低→高</option></select></label>
-    <label>篩選<select id="vpFilter">
-      ${[["all","全部"],["buy","僅接近買入區"],["fin","金融"],["nonfin","非金融"]].map(([k,n])=>
-        `<option value="${k}" ${vp.filter===k?"selected":""}>${n}</option>`).join("")}</select></label>
-    <div class="multi" id="vpMulti"><button type="button">產業別（已選 ${vp.industries.length} 個）▾</button>
-      <div class="panel"><div class="chips" style="margin-bottom:6px">
-        <button type="button" id="vpAll">全選</button><button type="button" id="vpClear">清除</button></div>
-      ${industries.map(n=>`<label><input type="checkbox" value="${esc2(n)}" ${vp.industries.includes(n)?"checked":""}>${esc2(n)}</label>`).join("")}
-      </div></div>
-    <label>本益比上限 PE≤<select id="vpPe">${[8,10,12,15,20].map(n=>`<option ${vp.pe===n?"selected":""}>${n}</option>`).join("")}</select></label>
-    <label>殖利率下限 ≥<select id="vpYield">${[3,4,5,6].map(n=>`<option ${vp.yield===n?"selected":""}>${n}</option>`).join("")}</select></label>
-    <label>淨值比上限 PB≤<select id="vpPb">${[1,1.5,2,3].map(n=>`<option ${vp.pb===n?"selected":""}>${n}</option>`).join("")}</select></label>
+  const box=q("#valueControls");if(!box)return;
+  if(!window.M||!M.date){const sub=q("#valueHeadSub");if(sub)sub.textContent="載入中…";return;}
+  const pool=valueState.pool||[];
+  const counts=new Map();pool.forEach(x=>counts.set(x.industry,(counts.get(x.industry)||0)+1));
+  const industries=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"zh-TW"));
+  const isDefault=vp.peMax===12&&vp.yieldMin===4&&vp.pbMax===1.5;
+  const summary=vp.sectors.length===0?"全部產業":vp.sectors.length===1?vp.sectors[0]:`已選 ${vp.sectors.length} 個`;
+  box.innerHTML=`<div class="card value-controls">
+    <div>
+      <div class="vc-head"><b>篩選門檻</b><span class="muted small">成交金額固定 ≥3,000 萬${vpSavedNote}</span></div>
+      <div class="vc-thresholds">
+        <label>本益比上限<select id="vpPe" aria-label="本益比上限">${numOpts([5,6,7,8,9,10,11,12,13,14,15,16,18,20,25,30],vp.peMax,n=>`PE≤${F(n,1)}`)}</select></label>
+        <label>殖利率下限<select id="vpYield" aria-label="殖利率下限">${numOpts([0,1,2,3,3.5,4,4.5,5,6,7,8,10],vp.yieldMin,n=>`≥${F(n,1)}%`)}</select></label>
+        <label class="vc-pb">淨值比上限<select id="vpPb" aria-label="股價淨值比上限">${numOpts([0.5,0.8,1,1.2,1.5,1.8,2,2.5,3],vp.pbMax,n=>`PB≤${F(n,1)}`)}</select></label>
+      </div>
+      ${!isDefault?`<button type="button" class="btn" id="vpReset" style="margin-top:10px">重設門檻（PE≤12 · 殖利率≥4% · PB≤1.5）</button>`:""}
+      ${valueState.loading?`<span class="muted small" style="margin-left:8px"><span class="spin"></span> 依新門檻重算中…</span>`:""}
+    </div>
+    <div class="vc-filters">
+      <label>篩選<select id="vpFilter" aria-label="篩選">
+        ${[["all","全部"],["zone","僅買入區內"],["fin","金融"],["nonfin","非金融"]]
+          .map(([k,n])=>`<option value="${k}" ${vp.filter===k?"selected":""}>${n}</option>`).join("")}</select></label>
+      <div class="multi" id="vpMulti">
+        <span class="vc-label">產業別（多選）${vp.sectors.length?`（已選 ${vp.sectors.length}）`:""}</span>
+        <button type="button" aria-label="產業別多選" aria-haspopup="listbox" aria-expanded="false"
+          ${vp.sectors.length?`title="${esc2(vp.sectors.join("、"))}"`:""}><span class="vc-summary">${esc2(summary)}</span><span aria-hidden="true">▾</span></button>
+        <div class="panel" role="listbox" aria-multiselectable="true" aria-label="產業別多選">
+          <div class="vc-panel-btns">
+            <button type="button" id="vpAll" aria-label="全選產業">全選</button>
+            <button type="button" id="vpClear" aria-label="清除產業選擇">清除（=全部）</button>
+            <button type="button" id="vpDone" class="primary" aria-label="完成產業選擇">完成</button>
+          </div>
+          ${industries.length?industries.map(([n,c])=>`<label><input type="checkbox" value="${esc2(n)}" aria-label="${esc2(n)}" ${vp.sectors.includes(n)?"checked":""}><span class="vc-ind">${esc2(n)}</span><span class="mono muted small">${c}</span></label>`).join("")
+            :'<div class="muted small" style="padding:8px">無可選產業</div>'}
+        </div>
+      </div>
+      <label>排序<select id="vpSort" aria-label="排序">${SORT_KEYS.map(([k,n])=>`<option value="${k}" ${vp.sortKey===k?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label>排序方向<select id="vpDir" aria-label="排序方向">
+        <option value="desc" ${vp.sortDir==="desc"?"selected":""}>大→小</option>
+        <option value="asc" ${vp.sortDir==="asc"?"selected":""}>小→大</option></select></label>
+    </div>
   </div>`;
-  const saveVp=()=>{localStorage.setItem(VP_KEY,JSON.stringify(vp));renderValue();};
-  q("#vpSort").onchange=e=>{vp.sort=e.target.value;saveVp();};
-  q("#vpDir").onchange=e=>{vp.dir=e.target.value;saveVp();};
-  q("#vpFilter").onchange=e=>{vp.filter=e.target.value;saveVp();};
-  q("#vpPe").onchange=e=>{vp.pe=+e.target.value;saveVp();};
-  q("#vpYield").onchange=e=>{vp.yield=+e.target.value;saveVp();};
-  q("#vpPb").onchange=e=>{vp.pb=+e.target.value;saveVp();};
-  const multi=q("#vpMulti");
-  multi.querySelector("button").onclick=()=>multi.classList.toggle("open");
+  const upd=patch=>{Object.assign(vp,patch);saveVp();renderValue();ensureValuePool();};
+  q("#vpPe").onchange=e=>upd({peMax:+e.target.value});
+  q("#vpYield").onchange=e=>upd({yieldMin:+e.target.value});
+  q("#vpPb").onchange=e=>upd({pbMax:Math.round(+e.target.value*10)/10});
+  q("#vpFilter").onchange=e=>upd({filter:e.target.value});
+  q("#vpSort").onchange=e=>{const k=SORT_KEYS.find(x=>x[0]===e.target.value);
+    upd({sortKey:e.target.value,sortDir:k?k[2]:"desc"});};
+  q("#vpDir").onchange=e=>upd({sortDir:e.target.value});
+  const reset=q("#vpReset");if(reset)reset.onclick=()=>upd({peMax:12,yieldMin:4,pbMax:1.5});
+  const multi=q("#vpMulti"),mBtn=multi.querySelector(":scope > button"),panel=multi.querySelector(".panel");
+  mBtn.onclick=()=>{
+    const open=multi.classList.toggle("open");mBtn.setAttribute("aria-expanded",open);
+    if(open){const r=multi.getBoundingClientRect();
+      const w=Math.min(256,innerWidth-24);
+      panel.style.width=w+"px";
+      panel.style.left=Math.max(12-r.left,Math.min(0,innerWidth-12-w-r.left))+"px";}
+  };
+  if(!document.documentElement.dataset.vpOutside){document.documentElement.dataset.vpOutside="1";
+    document.addEventListener("pointerdown",e=>{
+      const m=q("#vpMulti");if(m&&!m.contains(e.target))m.classList.remove("open");});}
   multi.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=()=>{
-    vp.industries=[...multi.querySelectorAll("input:checked")].map(x=>x.value);
-    localStorage.setItem(VP_KEY,JSON.stringify(vp));
-    multi.querySelector("button").textContent=`產業別（已選 ${vp.industries.length} 個）▾`;renderValueRows();});
-  q("#vpAll").onclick=()=>{vp.industries=industries;saveVp();};
-  q("#vpClear").onclick=()=>{vp.industries=[];saveVp();};
-  renderValueRows();
+    vp.sectors=[...multi.querySelectorAll("input:checked")].map(x=>x.value);
+    vp.sector=vp.sectors[0]||"";saveVp();renderValueRows();updateValueHead();
+    const lbl=multi.querySelector(".vc-label");
+    if(lbl)lbl.textContent=`產業別（多選）${vp.sectors.length?`（已選 ${vp.sectors.length}）`:""}`;
+    mBtn.querySelector(".vc-summary").textContent=
+      vp.sectors.length===0?"全部產業":vp.sectors.length===1?vp.sectors[0]:`已選 ${vp.sectors.length} 個`;
+  });
+  q("#vpAll").onclick=()=>upd({sectors:industries.map(([n])=>n),sector:industries[0]?.[0]||""});
+  q("#vpClear").onclick=()=>upd({sectors:[],sector:""});
+  q("#vpDone").onclick=()=>{multi.classList.remove("open");mBtn.setAttribute("aria-expanded","false");renderValue();};
+  renderValueRows();ensureValuePool();
+}
+function filteredValueRows(){
+  let pool=[...(valueState.pool||[])];
+  pool=pool.filter(x=>(vp.filter==="all"?true:vp.filter==="zone"?x.inZone
+    :vp.filter==="fin"?x.industry==="金融保險":x.industry!=="金融保險")
+    &&(!vp.sectors.length||vp.sectors.includes(x.industry)));
+  const val=x=>({composite:x.composite,pe:x.pe,yield:x.yield,pb:x.pb,roe:x.roe,
+    quality:x.quality,streak:x.streak,dist:x.dist,rr:x.rr,pct:x.pctNow,
+    mcap:x.mcap,rev:x.rev}[vp.sortKey]??x.composite);
+  pool.sort((a,b)=>{const va=val(a),vb=val(b);
+    if(va==null&&vb==null)return b.composite-a.composite;
+    if(va==null)return 1;if(vb==null)return -1;
+    return vp.sortDir==="asc"?va-vb:vb-va;});
+  return pool;
+}
+function updateValueHead(){
+  const sub=q("#valueHeadSub");if(!sub)return;
+  if(!valueState.pool){sub.textContent="載入中…";return;}
+  const sortLabel=(SORT_KEYS.find(k=>k[0]===vp.sortKey)||SORT_KEYS[0])[1];
+  sub.textContent=`判斷依據 ${dateLabel(M.date)} · 候選池 ${valueState.poolCount} 檔 · 顯示 ${filteredValueRows().length} 檔 · 依${sortLabel}${vp.sortDir==="asc"?"由小到大":"由大到小"}`;
+}
+function candField(label,value,clsName=""){
+  return `<span class="cand-field"><span class="cand-label">${label}</span><b class="mono ${clsName}">${value}</b></span>`;
 }
 function renderValueRows(){
   const rows=q("#valueRows");if(!rows)return;
-  let pool=valuePool();
-  if(vp.industries.length)pool=pool.filter(x=>vp.industries.includes(x.industry));
-  if(vp.filter==="buy")pool=pool.filter(x=>x.dist<=0.35);
-  if(vp.filter==="fin")pool=pool.filter(x=>x.industry==="金融保險");
-  if(vp.filter==="nonfin")pool=pool.filter(x=>x.industry!=="金融保險");
-  const dir=vp.dir==="asc"?1:-1;
-  pool.sort((a,b)=>dir*((a[vp.sort]??0)-(b[vp.sort]??0)));
-  const total=pool.length;pool=pool.slice(0,80);
-  rows.innerHTML=(pool.length?pool.map(x=>`<button type="button" class="row" data-stock="${x.s.code}">
-    <span style="flex:1;min-width:200px"><span class="name">${x.s.code} ${esc2(x.s.name)}</span>
-    <span class="tag">${esc2(x.industry)}</span>${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:""}
-    <div class="sub">本益比 ${F(x.pe,1)} · 殖利率 ${F(x.yield,1)}% · 淨值比 ${F(x.pb,2)} · ROE（推估） ${F(x.roe,1)}% · 品質分 ${x.quality} · 風險報酬比 ${F(x.rr,2)}</div>
-    ${dayBar(x.s)}
-    <div class="sub">便宜原因：${x.pe<=8?"本益比低":x.yield>=6?"殖利率高":"估值在門檻內"}</div>
-    ${(()=>{const w=[];if(x.s.pct<-3)w.push("今日跌幅大，便宜可能有原因");if(x.streak<=-2)w.push("法人連賣 "+(-x.streak)+" 日");
-      if(x.roe<5)w.push("ROE 推估偏低");if(x.s.pct>5)w.push("今日漲幅大，留意追高");
-      return w.length?`<div class="sub warn-line">品質警告：${w.join("；")}</div>`:"";})()}</span>
-    <span style="text-align:right"><b class="mono">${F(x.s.close,2)}</b>
-    <div class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</div><span class="score" title="綜合評分">${x.score}</span><div class="sub">綜合評分</div></span></button>`).join("")
-    :'<div class="muted">目前門檻/篩選下無候選，放寬門檻試試。</div>')
-    +`<p class="small muted">共 ${total} 檔符合，顯示前 ${pool.length} 檔。評分＝便宜程度＋品質代理＋量價，追高扣分；非買進建議。</p>`;
-  scheduleGloss();hydratePriceBars(rows);
+  updateValueHead();
+  const method=q("#valueMethod");
+  if(valueState.error){rows.innerHTML='<div class="up">候選資料載入失敗，請稍後重試或按右上「立即更新」。</div>';if(method)method.textContent="";return;}
+  if(!valueState.pool){rows.innerHTML='<div class="muted"><span class="spin"></span> 候選池計算中（首次依門檻計算價位，稍候）…</div>';return;}
+  const pool=filteredValueRows();
+  const watchSet=new Set((window.state?.watch||[]).map(w=>w.code));
+  rows.innerHTML=pool.length?pool.map((x,i)=>`<button type="button" class="row cand-row" data-stock="${x.s.code}" aria-label="${x.s.code} ${esc2(x.s.name)}">
+    <span style="flex:1;min-width:0">
+      <span class="cand-title"><span class="mono muted small">#${i+1}</span>
+      <span class="name">${x.s.code} ${esc2(x.s.name)}</span>
+      <span class="tag">${esc2(x.industry)}</span>
+      ${x.inZone?'<span class="tag buy">買入區內</span>':""}
+      ${watchSet.has(x.s.code)?'<span class="tag sample">觀察中</span>':""}</span>
+      <span class="cand-grid">
+        ${candField("綜合評分",F(x.composite,1))}
+        ${candField("價值分 / 品質分",`${x.score} / ${x.quality}`)}
+        ${candField("本益比 PE",F(x.pe,1))}
+        ${candField("殖利率",F(x.yield,1)+"%")}
+        ${candField("淨值比 PB",F(x.pb,2))}
+        ${candField("ROE（年化估）","—")}
+        ${candField("累計營收 YoY","—")}
+        ${candField("市值","—")}
+        ${candField("法人連買",x.streak>0?`連買 ${x.streak} 日`:x.streak<0?`連賣 ${-x.streak} 日`:"—",CL(x.streak))}
+        ${candField("距買入區上緣",x.dist!=null?SF(x.dist,1)+"%":"—")}
+        ${candField("風險報酬比",x.levels?.rr!=null?`${x.levels.rr}${x.levels.rrCapped?"（截斷）":""}`:"—")}
+        ${candField("EPS / 負債比","— / —")}
+      </span>
+      <span class="cand-levels">${x.levels
+        ?`買入區 ${F(x.levels.buyLo,2)}–${F(x.levels.buyHi,2)} · 追價上限 ${F(x.levels.chase,2)} · 停損 ${F(x.levels.stop,2)} · 停利1 ${F(x.levels.tp1,2)} / 停利2 ${F(x.levels.tp2,2)} · ${adviceFor(x.px,x.levels)}`
+        :"價位未計算（綜合評分 40 名外；點開個股頁看完整價位）"}
+        <br>便宜原因：${cheapTags(x).join("；")} · 品質警示：${qualityTags(x).join("；")}</span>
+      ${x.levels?priceBar(x.px,x.levels,true):""}
+    </span>
+    <span style="text-align:right;flex:none"><b class="mono">${F(x.px,2)}</b>
+    <span class="mono small ${CL(x.pctNow)}" style="display:block">${SF(x.pctNow,2)}%</span>
+    ${x.intra?'<span class="muted" style="display:block;font-size:.68rem">盤中價</span>':""}</span></button>`).join("")
+    :'<div class="muted">目前門檻與篩選下無候選股。放寬門檻或清除篩選再看。</div>';
+  if(method)method.textContent=
+    "綜合評分 =（價值分 + 品質分×0.3）÷1.3（正規化至約 0–99）。價值分 = 40 + (12−PE)×2.2 + (殖利率−4)×4 + (1.5−PB)×14"
+    +" +（當日漲跌 −3%~+1% 加 3 分；漲幅>3% 扣追高分 (漲幅−3)×2.5、上限 12），上限 99；門檻放寬時公式錨點不變，分數可比。"
+    +"品質分：公開版無財報欄位，以估值推估 ROE（PB÷PE）與成交金額代理（空間版為 EPS、ROE、累計營收 YoY、負債比、現金股利），ROE／營收／市值／EPS／負債比欄位因此顯示 —，不造假。"
+    +"EPS≤0 或負債比>85%（非金融）直接排除，風險報酬比原始>6 或停利倒掛的異常候選隱藏"
+    +(valueState.hidden?`（本日隱藏/排除 ${valueState.hidden} 檔）`:"")+"。"
+    +(valueState.capped?"候選池超過 80 檔，僅列綜合評分前 80 檔；收緊門檻可看其餘。":"")
+    +"價位（買入區/風險報酬比）僅計算綜合評分前 40 檔，其餘排序時排最後。"
+    +`法人連買 = 外資+投信同向連續天數（籌碼資料日 ${CHIP.loaded&&CHIP.days[0]?dateLabel(CHIP.days[0].date):"缺口"}）；距買入區為負代表已低於買入區上緣。`
+    +"市值 = 收盤價 × 已發行普通股數。排序與篩選偏好存在本機，下次開啟自動套用。評分是篩選排序，不是買進建議；點股票開啟詳情，加入觀察名單需在詳情頁再按一次。";
+  scheduleGloss();
 }
 
 /* ---------- Watch parity ---------- */
@@ -866,7 +1045,7 @@ new MutationObserver(async()=>{
     if(actual===0)continue;tot++;if((d>0)===(actual>0))hit++;if(actual>0)naive++;
   }
   const div=document.createElement("div");div.id="parityForecast";
-  div.innerHTML=`<h3 style="margin-top:14px">價格位置</h3>${priceBar(price,lv)}
+  div.innerHTML=`<h3 style="margin-top:14px">價格位置</h3>${priceBar(price,lv,false)}
     <h3 style="margin-top:14px">統計預測（啟發式，非 AI、非建議）</h3>
     <div class="rows">
       <div class="row"><span class="sub">未來 5 日區間</span><b class="mono">${fc(5)}</b></div>
@@ -896,7 +1075,7 @@ setInterval(async()=>{
     await loadExtras();parityKey="";}
   renderParity();addDayBars();
   q("#enh-fresh").textContent="資料 "+dateLabel(M.date);
-  if(q("#tab-value").classList.contains("on")&&!q("#valueRows .row"))renderValue();
+  if(q("#tab-value").classList.contains("on")&&!valueState.pool&&!valueState.loading)renderValue();
   if(q("#tab-map").classList.contains("on")&&!q("#leafletMap")&&!q("#mapBox svg"))renderMap();
 },1200);
 document.addEventListener("click",e=>{

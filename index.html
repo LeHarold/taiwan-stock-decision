@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222a"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222b"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -269,10 +269,10 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </section>
 </div>
 
-<div class="tab" id="tab-value"><section style="margin-top:6px"><div class="sec-head"><h2>價值候選</h2>
-  <span class="muted small">便宜＋品質代理評分；排序/篩選/門檻存本機。點股號只開個股頁，不自動加入觀察。</span></div>
-  <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted">載入行情後計算…</div></div></div>
-  <p class="small muted" style="line-height:1.7">靜態版缺財報品質欄位（營益率/負債比/營收），品質分以估值推估 ROE（PB÷PE）、成交金額與量價代理，公式揭露於每列；與空間版財報門檻不完全相同，不假裝。</p></section></div>
+<div class="tab" id="tab-value"><section style="margin-top:6px"><div class="sec-head"><h2>價值候選（做多）</h2>
+  <span class="muted small" id="valueHeadSub">載入中…</span></div>
+  <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted"><span class="spin"></span> 候選池計算中（首次依門檻計算價位，稍候）…</div></div>
+  <p class="small muted" id="valueMethod" style="line-height:1.7"></p></div></section></div>
 <div class="tab" id="tab-watch"><section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
   <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
   <div class="controls"><label>排序<select id="watchSort">
@@ -1915,7 +1915,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222a",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222b",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2166,5 +2166,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222a"></script></body>
+<script src="enhance.js?v=20261222b"></script></body>
 </html>
