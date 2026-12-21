@@ -65,6 +65,7 @@ label{font-size:.8rem;color:var(--muted);display:grid;gap:5px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-weight:700;color:var(--muted)}
 .chips button.on{color:#171200;background:var(--amber);border-color:transparent}
+.chips button.confirm-del{color:#ffb3bc;border-color:#5c2430;background:#2a1218}
 table{width:100%;border-collapse:collapse;font-size:.88rem}
 th,td{padding:8px 6px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
 th:first-child,td:first-child{text-align:left}
@@ -111,7 +112,7 @@ circle.bub{cursor:pointer;stroke:#0a0d13;stroke-width:1.5}
         </div>
         <div class="gauge"><i id="tempNeedle" style="left:50%"></i></div>
         <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
-        <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超與融資變化加權（公式見「說明」頁），不是預測。</p>
+        <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超、融資變化與外資台指期淨部位加權（公式見「說明」頁），不是預測。</p>
       </div>
       <div class="card">
         <div class="kicker">加權指數 · 收盤定版</div>
@@ -159,7 +160,7 @@ circle.bub{cursor:pointer;stroke:#0a0d13;stroke-width:1.5}
     <div class="grid g3" id="insights"><div class="card muted">切到本頁後自動載入法人明細…</div></div>
   </section>
   <section>
-    <div class="sec-head"><h2>策略篩選榜</h2><span class="muted small">法人金額以股數 × 最新收盤價估算</span></div>
+    <div class="sec-head"><h2>策略篩選榜</h2><span class="muted small" id="screenDate">法人金額以股數 × 最新收盤價估算</span></div>
     <div class="chips" id="screenTabs" style="margin-bottom:10px">
       <button type="button" data-screen="buyDip" class="on">買多漲少</button>
       <button type="button" data-screen="contra">逆勢買超</button>
@@ -242,7 +243,7 @@ circle.bub{cursor:pointer;stroke:#0a0d13;stroke-width:1.5}
     <div class="card" style="line-height:1.75">
       <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人與融資優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（日期相同才採用），缺漏時瀏覽器直抓證交所補齊；期交所與櫃買中心未開放跨域時改走公開 CORS 代理，抓不到就顯示缺口，不造假。</p>
       <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。本頁是盤後決策工具，不是即時行情；盤中打開看到的是上一交易日定版。</p>
-      <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4，加總後夾在 0–100。</p>
+      <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4、外資台指期淨部位（每 1 萬口 ±1，上限 ±5），加總後夾在 0–100。任一分項缺資料時，溫度組成會明說「缺失、未計入」，與籌碼卡共用同一份狀態，不會靜默消失；期貨同資料日曾成功抓取過時，重新整理會沿用本機快取，避免代理抓取成敗讓分數跳動。</p>
       <p><b>買入區 / 停損 / 目標</b>：買入區＝近 20 日低點群與 MA20 下方的支撐帶；停損＝支撐下緣 ×0.97；目標＝近 60 日高點群壓力帶；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
       <p style="margin-bottom:0"><b>隱私</b>：持股、觀察股與設定只寫入你瀏覽器的 localStorage，各裝置互不相通、不上傳任何伺服器。分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。</p>
     </div>
@@ -318,47 +319,15 @@ var PROXIES=[
   function(u){return "https://api.allorigins.win/raw?url="+encodeURIComponent(u)},
   function(u){return "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)}
 ];
-function fetchViaProxy(url){
+function fetchViaProxy(url,timeout){
   var i=0;
   function next(){
     if(i>=PROXIES.length)return Promise.reject(new Error("proxy failed"));
-    return fetchJSON(PROXIES[i++](url),25000).catch(next);
+    return fetchJSON(PROXIES[i++](url),timeout||25000).catch(next);
   }
   return next();
 }
 function twse(path){return fetchJSON("https://www.twse.com.tw"+path,25000)}
-function applyForeign(d){
-  var found=false;
-  (d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資及陸資")>-1&&String(r[0]).indexOf("不含")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
-  if(!found)(d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
-  return found;
-}
-function applyMargin(d){
-  var found=false;
-  (d.tables||[]).forEach(function(t){(t.data||[]).forEach(function(r){
-    if(String(r[0]).indexOf("融資金額")>-1){M.marginBal=num(r[5])*1000;M.marginChg=(num(r[5])-num(r[4]))*1000;found=isFinite(M.marginBal)}
-  })});
-  return found;
-}
-/* GitHub Actions 平日盤後產生的快照（data/snapshot.json）：日期與定版日相同才採用，缺哪塊就直抓補哪塊 */
-function loadChip(ds){
-  var got={foreign:false,margin:false};
-  return fetchJSON("data/snapshot.json?ts="+Date.now(),8000).then(function(s){
-    if(s&&s.date===ds){
-      if(s.bfi82u)got.foreign=applyForeign(s.bfi82u);
-      if(s.mi_margn)got.margin=applyMargin(s.mi_margn);
-    }
-  }).catch(function(){}).then(function(){
-    var jobs=[];
-    if(!got.foreign)jobs.push(twse("/rwd/zh/fund/BFI82U?date="+ds+"&type=day&response=json").then(function(d){
-      if(!applyForeign(d))M.errors.push("三大法人金額尚未公布");
-    }).catch(function(){M.errors.push("三大法人金額抓取失敗（可能尚未公布）")}));
-    if(!got.margin)jobs.push(twse("/rwd/zh/marginTrading/MI_MARGN?date="+ds+"&selectType=ALL&response=json").then(function(d){
-      if(!applyMargin(d))M.errors.push("融資資料尚未公布（晚間才公布）");
-    }).catch(function(){M.errors.push("融資資料抓取失敗（晚間才公布）")}));
-    return Promise.all(jobs);
-  });
-}
 function ymd(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
 function taipeiNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"}))}
 function dateLabel(ymdStr){
@@ -412,6 +381,42 @@ function parseMIIndex(data,dateStr){
   M.date=dateStr;
 }
 
+function applyForeign(d){
+  var found=false;
+  (d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資及陸資")>-1&&String(r[0]).indexOf("不含")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
+  if(!found)(d.data||[]).forEach(function(r){if(String(r[0]).indexOf("外資")>-1){M.foreignNet=num(r[3]);found=isFinite(M.foreignNet)}});
+  return found;
+}
+function applyMargin(d){
+  var found=false;
+  (d.tables||[]).forEach(function(t){(t.data||[]).forEach(function(r){
+    if(String(r[0]).indexOf("融資金額")>-1){M.marginBal=num(r[5])*1000;M.marginChg=(num(r[5])-num(r[4]))*1000;found=isFinite(M.marginBal)}
+  })});
+  return found;
+}
+/* GitHub Actions 平日盤後產生的快照（data/snapshot.json）：日期與定版日相同才採用，缺哪塊就直抓補哪塊。
+   注意函式名不可與下方 T86 的 loadChip() 同名，否則 hoisting 會互相覆蓋。 */
+function loadSnapshotChip(ds){
+  var got={foreign:false,margin:false};
+  var host=location.hostname||"";
+  var hasSnapshot=/(^|\.)github\.io$/.test(host)||host==="localhost"||host==="127.0.0.1";
+  var snapJob=hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
+  return snapJob.then(function(s){
+    if(s&&s.date===ds){
+      if(s.bfi82u)got.foreign=applyForeign(s.bfi82u);
+      if(s.mi_margn)got.margin=applyMargin(s.mi_margn);
+    }
+  }).catch(function(){}).then(function(){
+    var jobs=[];
+    if(!got.foreign)jobs.push(twse("/rwd/zh/fund/BFI82U?date="+ds+"&type=day&response=json").then(function(d){
+      if(!applyForeign(d))M.errors.push("三大法人金額尚未公布");
+    }).catch(function(){M.errors.push("三大法人金額抓取失敗（可能尚未公布）")}));
+    if(!got.margin)jobs.push(twse("/rwd/zh/marginTrading/MI_MARGN?date="+ds+"&selectType=ALL&response=json").then(function(d){
+      if(!applyMargin(d))M.errors.push("融資資料尚未公布（晚間才公布）");
+    }).catch(function(){M.errors.push("融資資料抓取失敗（晚間才公布）")}));
+    return Promise.all(jobs);
+  });
+}
 function loadMarket(){
   $("refreshBtn").innerHTML='<span class="spin"></span> 更新中';
   M.errors=[];M.foreignNet=NaN;M.marginChg=NaN;M.marginBal=NaN;
@@ -432,7 +437,7 @@ function loadMarket(){
       twse("/rwd/zh/afterTrading/BWIBBU_d?date="+ds+"&selectType=ALL&response=json").then(function(d){
         M.valuation={};(d.data||[]).forEach(function(r){M.valuation[String(r[0]).trim()]={yield:num(r[3]),pe:num(r[5]),pb:num(r[6])}});
       }).catch(function(){M.errors.push("估值資料抓取失敗")}),
-      loadChip(ds)
+      loadSnapshotChip(ds)
     ];
     return Promise.all(jobs);
   }).then(function(){
@@ -447,20 +452,90 @@ function loadMarket(){
   }).then(function(){$("refreshBtn").textContent="↻ 立即更新"});
 }
 
+/* 期貨/P-C 共用狀態：市場溫度與籌碼卡都只讀這一份，避免兩邊不一致 */
+var TAIFEX={futStatus:"idle",futNet:NaN,futDate:"",futCached:false,pcStatus:"idle",pc:NaN,pcDate:"",pcCached:false};
+var TAIFEX_CACHE_KEY="tw-decision-taifex-cache-v1";
+function normYmd(raw){
+  var digits=String(raw||"").replace(/\D/g,"");
+  return digits.length>=8?digits.slice(0,8):"";
+}
+function taifexDateText(raw){
+  var d=normYmd(raw);
+  return d?dateLabel(d):(raw?String(raw):"—");
+}
+function readTaifexCache(){
+  try{return JSON.parse(localStorage.getItem(TAIFEX_CACHE_KEY)||"null")}catch(e){return null}
+}
+function writeTaifexCache(){
+  try{
+    var c=readTaifexCache()||{};
+    if(TAIFEX.futStatus==="ok"&&isFinite(TAIFEX.futNet))c.fut={date:normYmd(TAIFEX.futDate),net:TAIFEX.futNet};
+    if(TAIFEX.pcStatus==="ok"&&isFinite(TAIFEX.pc))c.pc={date:normYmd(TAIFEX.pcDate),value:TAIFEX.pc};
+    localStorage.setItem(TAIFEX_CACHE_KEY,JSON.stringify(c));
+  }catch(e){}
+}
+function statusDateText(){
+  return M.date?dateLabel(M.date):dateLabel(ymd(taipeiNow()));
+}
+function renderTaifexCards(){
+  if(TAIFEX.futStatus==="ok"&&isFinite(TAIFEX.futNet)){
+    $("fFut").innerHTML='<span class="'+cls(TAIFEX.futNet)+'">'+signFmt(TAIFEX.futNet)+' 口</span>';
+    $("fFutSub").textContent="外資臺股期貨未平倉淨額 · 資料日 "+taifexDateText(TAIFEX.futDate)
+      +(TAIFEX.futCached?" · 沿用本機同日快取":"");
+  }else if(TAIFEX.futStatus==="loading"){
+    $("fFut").textContent="載入中";
+    $("fFutSub").textContent="期交所公開資料抓取中 · 狀態日 "+statusDateText();
+  }else{
+    $("fFut").textContent="缺口";
+    $("fFutSub").textContent="期交所未開放跨域，代理也抓不到（不造假）· 狀態日 "+statusDateText()+" · 溫度未計入此項";
+  }
+  if(TAIFEX.pcStatus==="ok"&&isFinite(TAIFEX.pc)){
+    $("fPc").textContent=fmt(TAIFEX.pc,1)+"%";
+    $("fPcSub").textContent="期交所公開資料 · 資料日 "+taifexDateText(TAIFEX.pcDate)
+      +(TAIFEX.pcCached?" · 沿用本機同日快取":"");
+  }else if(TAIFEX.pcStatus==="loading"){
+    $("fPc").textContent="載入中";
+    $("fPcSub").textContent="期交所公開資料抓取中 · 狀態日 "+statusDateText();
+  }else{
+    $("fPc").textContent="缺口";
+    $("fPcSub").textContent="期交所未開放跨域，代理也抓不到（不造假）· 狀態日 "+statusDateText();
+  }
+}
+function taifexFetch(path){
+  var url="https://openapi.taifex.com.tw/v1/"+path;
+  return fetchJSON(url,8000).catch(function(){return fetchViaProxy(url,15000)});
+}
 function loadTaifex(){
-  fetchViaProxy("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate").then(function(rows){
+  TAIFEX.futStatus="loading";TAIFEX.pcStatus="loading";
+  TAIFEX.futCached=false;TAIFEX.pcCached=false;
+  renderTaifexCards();renderTemp();
+  var cache=readTaifexCache()||{};
+  var futJob=taifexFetch("MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate").then(function(rows){
     var row=(rows||[]).filter(function(r){return String(r.ContractCode||"").trim()==="TX"&&String(r.Item||"").indexOf("外資")>-1})[0]
       ||(rows||[]).filter(function(r){return String(r.ContractName||"").indexOf("臺股期貨")>-1&&String(r.Item||"").indexOf("外資")>-1})[0];
-    if(row){
-      var net=num(row.OpenInterestNetVolume||row.NetVolume||row["多空未平倉口數淨額"]);
-      $("fFut").innerHTML='<span class="'+cls(net)+'">'+signFmt(net)+' 口</span>';
-      $("fFutSub").textContent="外資臺股期貨未平倉淨額 · "+(row.Date||"");
-    }else{$("fFutSub").textContent="期交所資料格式無法辨識，顯示缺口"}
-  }).catch(function(){$("fFut").textContent="缺口";$("fFutSub").textContent="期交所未開放跨域，代理也抓不到（不造假）"});
-  fetchViaProxy("https://openapi.taifex.com.tw/v1/PutCallRatio").then(function(rows){
+    var net=row?num(row.OpenInterestNetVolume||row.NetVolume||row["多空未平倉口數淨額"]):NaN;
+    if(!row||!isFinite(net))throw new Error("期交所資料格式無法辨識");
+    TAIFEX.futStatus="ok";TAIFEX.futNet=net;TAIFEX.futDate=row.Date||"";TAIFEX.futCached=false;
+  }).catch(function(){
+    /* 同資料日曾抓成功就沿用快取，重新整理時分數不因代理成敗跳動 */
+    if(cache.fut&&M.date&&cache.fut.date===M.date&&isFinite(cache.fut.net)){
+      TAIFEX.futStatus="ok";TAIFEX.futNet=cache.fut.net;TAIFEX.futDate=cache.fut.date;TAIFEX.futCached=true;
+    }else{TAIFEX.futStatus="missing";TAIFEX.futNet=NaN;TAIFEX.futDate=""}
+  });
+  var pcJob=taifexFetch("PutCallRatio").then(function(rows){
     var r=(rows||[])[rows.length-1];
-    if(r){var v=num(r.PutCallOIRatio||r["買賣權未平倉量比率%"]);$("fPc").textContent=isFinite(v)?fmt(v,1)+"%":"—";$("fPcSub").textContent="日期 "+(r.Date||"")}
-  }).catch(function(){$("fPc").textContent="缺口";$("fPcSub").textContent="期交所未開放跨域，代理也抓不到（不造假）"});
+    var v=r?num(r.PutCallOIRatio||r["買賣權未平倉量比率%"]):NaN;
+    if(!r||!isFinite(v))throw new Error("期交所資料格式無法辨識");
+    TAIFEX.pcStatus="ok";TAIFEX.pc=v;TAIFEX.pcDate=r.Date||"";TAIFEX.pcCached=false;
+  }).catch(function(){
+    if(cache.pc&&M.date&&cache.pc.date===M.date&&isFinite(cache.pc.value)){
+      TAIFEX.pcStatus="ok";TAIFEX.pc=cache.pc.value;TAIFEX.pcDate=cache.pc.date;TAIFEX.pcCached=true;
+    }else{TAIFEX.pcStatus="missing";TAIFEX.pc=NaN;TAIFEX.pcDate=""}
+  });
+  return Promise.all([futJob,pcJob]).then(function(){
+    writeTaifexCache();
+    renderTaifexCards();renderTemp();
+  });
 }
 </script>
 <script>
@@ -469,13 +544,34 @@ function tempCalc(){
   if(M.breadth&&(M.breadth.up+M.breadth.down)>0){
     var r=M.breadth.up/(M.breadth.up+M.breadth.down);
     var v=(r-0.5)*40;score+=v;why.push("漲跌家數比 "+fmt(r*100)+"%（"+signFmt(v,1)+"）");
-  }
+  }else why.push("漲跌家數缺失（未計入）");
   if(M.index){var v2=Math.max(-16,Math.min(16,M.index.pct*8));score+=v2;why.push("指數 "+signFmt(M.index.pct,2)+"%（"+signFmt(v2,1)+"）")}
-  if(isFinite(M.foreignNet)){var v3=Math.max(-10,Math.min(10,M.foreignNet/1e8/100*4));score+=v3;why.push("外資 "+yi(M.foreignNet)+"（"+signFmt(v3,1)+"）")}
-  if(isFinite(M.marginChg)&&M.marginChg!==0){var v4=M.marginChg>0?4:-4;score+=v4;why.push("融資"+(M.marginChg>0?"增加":"減少")+"（"+signFmt(v4,0)+"）")}
+  else why.push("指數漲跌缺失（未計入）");
+  if(isFinite(M.foreignNet)){var v3=Math.max(-10,Math.min(10,M.foreignNet/1e8/100*4));score+=v3;why.push("外資現貨 "+yi(M.foreignNet)+"（"+signFmt(v3,1)+"）")}
+  else why.push("外資現貨缺失／尚未公布（未計入）");
+  if(isFinite(M.marginChg)&&M.marginChg!==0){var v4=M.marginChg>0?4:-4;score+=v4;why.push("融資"+(M.marginChg>0?"增加":"減少")+" "+yi(M.marginChg)+"（"+signFmt(v4,0)+"）")}
+  else if(isFinite(M.marginChg))why.push("融資無變化（+0）");
+  else why.push("融資變化缺失／尚未公布（未計入）");
+  /* 期貨分項與籌碼卡共用 TAIFEX 狀態：缺失/載入中/日期不符都明說，不靜默消失 */
+  if(TAIFEX.futStatus==="ok"&&isFinite(TAIFEX.futNet)){
+    var futYmd=normYmd(TAIFEX.futDate);
+    if(!futYmd||!M.date||futYmd===M.date){
+      var v5=Math.max(-5,Math.min(5,TAIFEX.futNet/10000));score+=v5;
+      why.push("外資台指期淨部位 "+signFmt(TAIFEX.futNet)+" 口（"+signFmt(v5,1)+(TAIFEX.futCached?"，本機同日快取":"")+"）");
+    }else why.push("外資台指期資料日 "+taifexDateText(TAIFEX.futDate)+" 非判斷日（未計入，籌碼卡照常顯示）");
+  }else if(TAIFEX.futStatus==="loading")why.push("外資台指期載入中（暫未計入，抓到後自動更新）");
+  else why.push("外資台指期缺失（未計入，與籌碼卡一致）");
   score=Math.max(0,Math.min(100,Math.round(score)));
   var label=score<25?"偏空 · 冰點區":score<42?"偏空":score<58?"中性":score<75?"偏多":"過熱 · 留意追高";
   return {score:score,label:label,why:why.join("、")};
+}
+function renderTemp(){
+  if(!M.date)return;
+  var t=tempCalc();
+  $("tempScore").textContent=t.score;$("tempLabel").textContent=t.label;
+  $("tempNeedle").style.left="calc("+t.score+"% - 2px)";
+  $("tempDate").textContent=dateLabel(M.date);
+  $("tempWhy").textContent="組成："+t.why+"。溫度是紀律參考，不是預測。";
 }
 function stockRow(s,extra){
   return '<button type="button" class="row" data-stock="'+esc(s.code)+'"><span><span class="name">'+esc(s.code)+" "+esc(s.name)+'</span>'+(extra||"")+'<div class="sub">'+esc(sectorOf(s.code))+" · 量 "+fmt(s.vol/1000)+" 張</div></span>"
@@ -489,21 +585,23 @@ function renderAll(){
   $("statusBar").innerHTML="判斷依據：<b>"+dateLabel(M.date)+"</b>（"+rel+"）· 資料直抓證交所公開資料，抓取時間 "+taipeiNow().toLocaleTimeString("zh-TW",{hour12:false})
     +(unpublished?" · <b>今日籌碼尚未公布或排程未到</b>（三大法人約 16:30 後、融資晚間公布），先以最近交易日定版判斷":"")
     +(M.errors.length?" · <b>"+esc(M.errors.join("；"))+"</b>":"");
-  var t=tempCalc();
-  $("tempScore").textContent=t.score;$("tempLabel").textContent=t.label;
-  $("tempNeedle").style.left="calc("+t.score+"% - 2px)";
-  $("tempDate").textContent=dateLabel(M.date);
-  $("tempWhy").textContent="組成："+t.why+"。溫度是紀律參考，不是預測。";
+  renderTemp();
   if(M.index){$("indexVal").textContent=fmt(M.index.value,2);
     $("indexChg").innerHTML='<span class="'+cls(M.index.chg)+'">'+signFmt(M.index.chg,2)+" ("+signFmt(M.index.pct,2)+"%)</span>";}
   if(M.breadth)$("breadth").innerHTML='<span class="up">'+fmt(M.breadth.up)+'</span> / <span class="down">'+fmt(M.breadth.down)+"</span>";
   $("turnover").textContent=isFinite(M.turnover)?fmt(M.turnover/1e8)+" 億":"—";
   $("dataDate").textContent=dateLabel(M.date);
   $("chipDate").textContent="資料日 "+dateLabel(M.date)+" · 金額估算以此日收盤價計";
+  $("screenDate").textContent="資料日 "+dateLabel(M.date)+" · 法人金額以股數 × 此日收盤價估算";
   $("fForeign").innerHTML=isFinite(M.foreignNet)?'<span class="'+cls(M.foreignNet)+'">'+yi(M.foreignNet)+"</span>":"尚未公布";
-  $("fForeignSub").textContent="證交所 BFI82U · "+dateLabel(M.date);
+  $("fForeignSub").textContent=isFinite(M.foreignNet)
+    ?"證交所 BFI82U · 資料日 "+dateLabel(M.date)
+    :"證交所 BFI82U 尚未公布／抓取失敗 · 狀態日 "+dateLabel(M.date)+" · 溫度未計入此項";
   $("fMargin").innerHTML=isFinite(M.marginChg)?'<span class="'+cls(M.marginChg)+'">'+yi(M.marginChg)+"</span>":"尚未公布";
-  $("fMarginSub").textContent=isFinite(M.marginBal)?"融資餘額 "+fmt(M.marginBal/1e8)+" 億 · "+dateLabel(M.date):"證交所信用交易統計（晚間公布）";
+  $("fMarginSub").textContent=isFinite(M.marginBal)
+    ?"融資餘額 "+fmt(M.marginBal/1e8)+" 億 · 資料日 "+dateLabel(M.date)
+    :"證交所信用交易統計（晚間公布）· 狀態日 "+dateLabel(M.date)+" · 溫度未計入此項";
+  renderTaifexCards();
   renderHoldings();renderWatch();renderCandidates();renderPortfolio();
 }
 function candidates(){
@@ -674,6 +772,7 @@ function streak(code){
 }
 function renderChipError(){
   $("insights").innerHTML='<div class="card"><div class="notice err">'+esc(CHIP.error||"法人明細無法載入")+'。三大法人約 16:30 後公布；若已公布仍失敗，可能是證交所暫時限制，請稍後按「立即更新」重試。</div></div>';
+  if(M.date)$("screenDate").textContent="資料日 "+dateLabel(M.date)+" · 法人明細缺口";
   $("screenRows").innerHTML='<div class="muted">法人明細缺口，篩選榜暫停。</div>';
   $("bubbleCard").innerHTML='<div class="muted">法人明細缺口，泡泡圖暫停。</div>';
   $("sectorRows").innerHTML='<div class="muted">法人明細缺口。</div>';
@@ -713,6 +812,9 @@ function renderInsights(){
 var currentScreen="buyDip";
 function renderScreen(kind){
   currentScreen=kind;
+  if(M.date)$("screenDate").textContent="資料日 "+dateLabel(M.date)
+    +(CHIP.days.length?"（法人明細近 "+CHIP.days.length+" 日，最新 "+dateLabel(CHIP.days[0].date)+"）":"")
+    +" · 法人金額以股數 × 收盤價估算";
   if(!CHIP.loaded){$("screenRows").innerHTML='<div class="muted">法人明細載入中…</div>';return}
   var items=[];
   if(kind==="buyDip")items=topBy(function(s){return s.pct<1?chipAmt(s.code,0):0},12,function(s){return chipAmt(s.code,0)>0});
@@ -806,7 +908,7 @@ function weekly(bars){
   return out;
 }
 function chartSVG(bars,lv){
-  var W=820,H=380,padR=64,padT=14,volH=54,priceH=H-volH-34;
+  var W=820,H=380,padR=128,padT=14,volH=54,priceH=H-volH-34;
   var closes=bars.map(function(b){return b.close});
   var ma5=ma(bars,5),ma10=ma(bars,10),ma20=ma(bars,20),ma60=ma(bars,60);
   var bbU=[],bbL=[];
@@ -826,11 +928,12 @@ function chartSVG(bars,lv){
   var svg='<svg viewBox="0 0 '+W+" "+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="K 線圖">';
   if(lv){
     svg+='<rect x="0" y="'+Y(lv.buyHi)+'" width="'+(W-padR)+'" height="'+Math.max(2,Y(lv.buyLo)-Y(lv.buyHi))+'" fill="#f0b90b" opacity="0.13"/>';
+    function labelY(v){return Math.max(12,Math.min(padT+priceH,Y(v)+4))}
     [[lv.stop,"#2ebd85","停損 "+fmt2(lv.stop)],[lv.target,"#f6465d","目標 "+fmt2(lv.target)],[lv.chase,"#8b94a7","追價上限 "+fmt2(lv.chase)],[lv.hi10,"#4c8dff","前10日高 "+fmt2(lv.hi10)]].forEach(function(L){
       svg+='<line x1="0" y1="'+Y(L[0])+'" x2="'+(W-padR)+'" y2="'+Y(L[0])+'" stroke="'+L[1]+'" stroke-dasharray="5 4" opacity="0.8"/>'
-        +'<text x="'+(W-padR+6)+'" y="'+(Y(L[0])+4)+'" font-size="11" fill="'+L[1]+'">'+L[2]+"</text>";
+        +'<text x="'+(W-padR+6)+'" y="'+labelY(L[0])+'" font-size="12" fill="'+L[1]+'">'+L[2]+"</text>";
     });
-    svg+='<text x="'+(W-padR+6)+'" y="'+(Y((lv.buyHi+lv.buyLo)/2)+4)+'" font-size="11" fill="#f0b90b">買入區</text>';
+    svg+='<text x="'+(W-padR+6)+'" y="'+labelY((lv.buyHi+lv.buyLo)/2)+'" font-size="12" fill="#f0b90b">買入區</text>';
   }
   function line(arr,color){
     var pts=arr.map(function(v,i){return isFinite(v)?X(i).toFixed(1)+","+Y(v).toFixed(1):null}).filter(Boolean).join(" ");
@@ -988,7 +1091,18 @@ $("screenTabs").addEventListener("click",function(e){
 });
 document.addEventListener("click",function(e){
   var delH=e.target.closest("[data-del-holding]");
-  if(delH){state.holdings.splice(+delH.dataset.delHolding,1);save();renderHoldings();renderPortfolio();return}
+  if(delH){
+    if(delH.dataset.confirm!=="1"){
+      delH.dataset.confirm="1";delH.textContent="確認刪除？";delH.classList.add("confirm-del");
+      setTimeout(function(){
+        if(delH.isConnected&&delH.dataset.confirm==="1"){
+          delH.dataset.confirm="";delH.textContent="刪除";delH.classList.remove("confirm-del");
+        }
+      },3500);
+      return;
+    }
+    state.holdings.splice(+delH.dataset.delHolding,1);save();renderHoldings();renderPortfolio();return;
+  }
   var delW=e.target.closest("[data-del-watch]");
   if(delW){state.watch.splice(+delW.dataset.delWatch,1);save();renderWatch();renderPortfolio();return}
   var sec=e.target.closest("[data-sector]");
