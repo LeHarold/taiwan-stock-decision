@@ -6,9 +6,9 @@
 "use strict";
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
-const F=(n,d=0)=>isFinite(n)?Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
-const SF=(n,d=2)=>{if(!isFinite(n))return"—";const v=Math.abs(n)<0.5*Math.pow(10,-d)?0:n;return(v>0?"+":"")+F(v,d);};
-const YI=n=>isFinite(n)?(n>0?"+":"")+F(n/1e8,Math.abs(n/1e8)>=100?0:1)+" 億":"—";
+const F=(n,d=0)=>(n!=null&&isFinite(Number(n)))?Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+const SF=(n,d=2)=>{if(n==null||!isFinite(Number(n)))return"—";n=Number(n);const v=Math.abs(n)<0.5*Math.pow(10,-d)?0:n;return(v>0?"+":"")+F(v,d);};
+const YI=n=>(n!=null&&isFinite(Number(n)))?(n>0?"+":"")+F(n/1e8,Math.abs(n/1e8)>=100?0:1)+" 億":"—";
 const CL=n=>n>0?"up":n<0?"down":"muted";
 const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
 
@@ -360,11 +360,11 @@ async function loadExtras(){
   }
 }
 function sectorDays(){return (sectorHist&&sectorHist.days)||[];}
-function themeGrades(){
-  const days=sectorDays();if(days.length<2)return[];
-  const last=days[days.length-1],prev=days[Math.max(0,days.length-6)];
-  const pm={};prev.sectors.forEach(s=>pm[s.name]=s);
-  return last.sectors.map(s=>{const p=pm[s.name];const flow5=s.amt-(p?p.amt:0);
+function themeGrades(src){
+  const days=sectorDays();if(!src||!src.length)return[];
+  const prev=days[Math.max(0,days.length-6)];
+  const pm={};(prev?prev.sectors:[]).forEach(s=>pm[s.name]=s);
+  return src.map(s=>{const p=pm[s.name];const flow5=s.amt-(p?p.amt:0);
     let g="D";if(s.amt>0&&s.pct>=2&&s.buy/s.total>=0.6)g="A";
     else if(s.amt>0&&s.pct>=0)g="B";else if(s.amt>0&&s.pct<0)g="C";
     return{...s,grade:g,flowDelta:flow5};}).sort((a,b)=>"ABCD".indexOf(a.grade)-"ABCD".indexOf(b.grade)||b.amt-a.amt);
@@ -424,7 +424,7 @@ function renderParity(){
   const liveSectors=(CHIP.loaded&&CHIP.sectors&&CHIP.days[0]&&CHIP.days[0].date===M.date)?CHIP.sectors:null;
   const sectorSrc=liveSectors||(lastDay?lastDay.sectors:[]);
   const topSectors=sectorSrc.slice().sort((a,b)=>b.amt-a.amt).slice(0,5);
-  const themes=themeGrades(),hasA=themes.some(t=>t.grade==="A");
+  const themes=themeGrades(sectorSrc),hasA=themes.some(t=>t.grade==="A");
   const reviewDay=days[Math.max(0,days.length-11)],reviewTop=reviewDay?reviewDay.sectors.slice().sort((a,b)=>b.amt-a.amt).slice(0,3):[];
   const streakBuy=CHIP.loaded?M.list.map(s=>({s,st:streak(s.code),amt:chipAmt(s.code,0)}))
     .filter(x=>x.st>=2).sort((a,b)=>b.st-a.st||b.amt-a.amt).slice(0,5):[];
@@ -585,9 +585,8 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22i。</p></footer>`;
-  const vt=q("#valueTop3");if(vt){ensureValuePool();const top=(valueState.pool||[]).slice().sort((a,b)=>b.composite-a.composite).slice(0,3);try{
-    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${F(x.composite,1)} /100</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22j。</p></footer>`;
+  ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
   const bw=q("#batchWatch");
@@ -686,6 +685,11 @@ function valuePoolRaw(){
   return list;
 }
 let valueState={key:"",pool:null,poolCount:0,hidden:0,capped:false,loading:false,error:false};
+function renderValueTop3(){const vt=q("#valueTop3");if(!vt)return;
+  if(valueState.error){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';return;}
+  if(!valueState.pool){vt.innerHTML='<div class="muted small"><span class="spin"></span> 價值候選前三名載入中…</div>';return;}
+  const top=valueState.pool.slice().sort((a,b)=>(b.composite??-1)-(a.composite??-1)).slice(0,3);
+  vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v?.pe,1)} · 殖利率 ${F(x.v?.yield,1)}% · PB ${F(x.v?.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${F(x.composite,1)} /100</b></button>`).join("")||'<div class="muted small">目前門檻下無候選股。</div>';}
 async function ensureValuePool(){
   const key=[M.date,vp.peMax,vp.yieldMin,vp.pbMax,CHIP.loaded?CHIP.days[0]?.date:"","fin"+window.FIN.version].join("|");
   if(valueState.key===key&&(valueState.pool||valueState.loading))return;
@@ -709,7 +713,7 @@ async function ensureValuePool(){
     if(valueState.key!==key)return;
     valueState={key,pool:list,poolCount:raw.length,hidden,capped:raw.length>80,loading:false,error:false};
   }catch(e){if(valueState.key===key)valueState={...valueState,loading:false,error:true};}
-  renderValue();
+  renderValue();renderValueTop3();
 }
 function numOpts(vals,cur,fmtFn){
   return [...new Set([...vals,cur])].sort((a,b)=>a-b)
