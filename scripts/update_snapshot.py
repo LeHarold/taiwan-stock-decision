@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 UA = "Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)"
 BASE = "https://www.twse.com.tw"
 TAIFEX = "https://openapi.taifex.com.tw/v1"
+OPENAPI = "https://openapi.twse.com.tw/v1/opendata"
 INTL_SYMBOLS = [
     ("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^SOX", "費城半導體"),
     ("^VIX", "VIX 恐慌指數"), ("ES=F", "S&P 500 期貨"),
@@ -148,6 +149,90 @@ def fetch_market(date):
     return out if "index" in out else None
 
 
+def fetch_financials():
+    """Compact per-stock fundamentals from TWSE OpenAPI (no CORS header,
+    so the browser cannot fetch these directly; they ride in the snapshot
+    and in data/financials.json).
+
+    Sources: t187ap14_L （綜合損益表： EPS/稅後淨利， cumulative to quarter),
+    t187ap07_L_ci （資產負債表-一般業： 負債/資產/權益）, t187ap05_L
+    （每月營收： 累計營收 YoY), t187ap03_L （公司基本資料： 已發行普通股數）.
+    Amounts in ap14/ap07 are NT$ thousands; ratios cancel the unit.
+    ROE is annualized: net income / equity * 4 / quarter.
+    Rows are [eps, roe%, revYoY%, debtRatio%, shares]; missing = None.
+    Financial-industry balance sheets live in other tables, so banks may
+    have EPS/revenue but no debt/ROE here -- honest null, never faked.
+    """
+    try:
+        income = fetch_json(f"{OPENAPI}/t187ap14_L")
+        balance = fetch_json(f"{OPENAPI}/t187ap07_L_ci")
+        revenue = fetch_json(f"{OPENAPI}/t187ap05_L")
+        basic = fetch_json(f"{OPENAPI}/t187ap03_L")
+    except Exception as exc:
+        print(f"Financials fetch failed: {exc}")
+        return None
+    rows = {}
+
+    def row(code):
+        return rows.setdefault(code, [None, None, None, None, None])
+
+    period = rev_period = asof = ""
+    for r in income or []:
+        code = str(r.get("公司代號", "")).strip()
+        if not code:
+            continue
+        row(code)[0] = _num(r.get("基本每股盈餘(元)"))
+        period = f"{r.get('年度', '')}Q{r.get('季別', '')}"
+        asof = str(r.get("出表日期", ""))
+        net = _num(r.get("稅後淨利"))
+        quarter = _num(r.get("季別")) or 4
+        row(code).append(net)  # temp slot 5, removed below
+        row(code).append(quarter)  # temp slot 6
+    for r in balance or []:
+        code = str(r.get("公司代號", "")).strip()
+        if not code or code not in rows:
+            continue
+        assets = _num(r.get("資產總計"))
+        liab = _num(r.get("負債總計"))
+        equity = _num(r.get("權益總計"))
+        if assets and liab is not None:
+            rows[code][3] = round(liab / assets * 100, 1)
+        net = rows[code][5] if len(rows[code]) > 5 else None
+        quarter = rows[code][6] if len(rows[code]) > 6 else 4
+        if equity and net is not None:
+            rows[code][1] = round(net / equity * 100 * 4 / quarter, 1)
+    for r in revenue or []:
+        code = str(r.get("公司代號", "")).strip()
+        if not code:
+            continue
+        row(code)[2] = _num(r.get("累計營業收入-前期比較增減(%)"))
+        if row(code)[2] is not None:
+            row(code)[2] = round(row(code)[2], 1)
+        rev_period = str(r.get("資料年月", ""))
+    for r in basic or []:
+        code = str(r.get("公司代號", "")).strip()
+        if not code:
+            continue
+        shares = _num(r.get("已發行普通股數或TDR原股發行股數"))
+        if shares:
+            row(code)[4] = int(shares)
+    clean = {}
+    for code, v in rows.items():
+        vals = (v + [None] * 5)[:5]
+        if any(x is not None for x in vals):
+            clean[code] = vals
+    if not clean:
+        return None
+    return {
+        "asof": asof,
+        "period": period,
+        "rev_period": rev_period,
+        "source": "TWSE OpenAPI t187ap14_L/t187ap07_L_ci/t187ap05_L/t187ap03_L",
+        "fields": ["eps", "roe", "rev_yoy", "debt_ratio", "shares"],
+        "rows": clean,
+    }
+
+
 def fetch_intl():
     """International snapshot from Yahoo Finance public chart data.
 
@@ -201,7 +286,7 @@ def main(argv):
     )
     out_path = os.path.normpath(out_path)
 
-    taifex = intl = market = None
+    taifex = intl = market = financials = None
     if len(argv) >= 3:
         with open(argv[1], encoding="utf-8") as f:
             bfi = json.load(f)
@@ -214,6 +299,7 @@ def main(argv):
         taifex = fetch_taifex()
         intl = fetch_intl()
         market = fetch_market(date)
+        financials = fetch_financials()
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available
@@ -232,6 +318,7 @@ def main(argv):
                 existing = json.load(f)
         except (OSError, ValueError):
             existing = {}
+    prev_financials = existing.get("financials")
     if existing.get("date") != date:
         existing = {}
 
@@ -266,7 +353,12 @@ def main(argv):
     elif "market" in existing:
         snapshot["market"] = existing["market"]
 
-    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market")):
+    if financials:
+        snapshot["financials"] = financials
+    elif prev_financials:
+        snapshot["financials"] = prev_financials
+
+    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials")):
         print(f"No valid chip data for {date} yet; snapshot left unchanged.")
         return 0
 
@@ -280,7 +372,12 @@ def main(argv):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False)
         f.write("\n")
-    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market") if k in snapshot]
+    if snapshot.get("financials"):
+        fin_path = os.path.join(os.path.dirname(out_path), "financials.json")
+        with open(fin_path, "w", encoding="utf-8") as f:
+            json.dump(snapshot["financials"], f, ensure_ascii=False)
+            f.write("\n")
+    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials") if k in snapshot]
     print(f"Wrote {out_path} for {date}: {', '.join(pieces)}")
     return 0
 

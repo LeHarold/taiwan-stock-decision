@@ -70,3 +70,16 @@
 - 上下 bar 自動收起改空間行為：下滑累積 >24px 且 y>160 才收；上滑累積 <-12、近頂/底 80px、切分頁、focus/點 bar、個股詳情開啟、上下邊緣 14px 感應帶皆滑回。舊邏輯任一下滑 tick 過 140 就收、停住不回。
 - 字體/排列改空間密度：max-w 880→1080、body 16→15px/1.5、結論 1.42→1.15rem、act 標題 1.55→1.3rem、卡片 r16 pad18、列 padding 10、KPI 值 1.15rem、底欄 56px/.74rem。
 - 資產版本 20261222c。未 live 手機截圖驗證。
+
+## 2026-12-22d 版面位移/溢出/密度/欄位缺數修正（全分頁檢查）
+- 上下 bar 改不透明（var(--panel)，移除 backdrop-filter），捲動文字不再透出重疊。
+- Layout shift：總覽骨架補齊 KPI 副行/雙情境/新鮮度 pill 與結論卡同高；#parityOverview、結論卡、各列表、泡泡卡、地圖、個股詳情、價格 bar slot 皆預留 min-height；價格 bar 載入佔位含狀態行。
+- 價格 bar 狀態文字改 flex wrap 內流排版＋列 overflow hidden，不再溢出壓下一列標題。
+- 字體密度再縮：body 14.5px（手機 14px）、卡片 padding 14/12、結論 1.05/1.0rem、act 標題 1.18/1.12rem、列 padding 8、候選欄位 .78rem、控制下拉 40px、底欄 52px。
+- 欄位缺數補齊（TWSE OpenAPI 無 CORS，走排程）：scripts/update_snapshot.py 新增 fetch_financials()，t187ap14_L（EPS/稅後淨利）＋t187ap07_L_ci（負債/資產/權益→負債比、ROE 年化）＋t187ap05_L（累計營收 YoY）＋t187ap03_L（已發行股數→市值），嵌入 snapshot.financials 並寫 data/financials.json；前端 SNAP.financials→data/financials.json→localStorage 快取。覆蓋（2026-12-22 實抓 115Q3/11511）：EPS 1091、ROE/負債比 1056、營收 YoY 1090、股數 1101 / 1102 列。金融業負債比/ROE 表格不同仍顯示 —（誠實缺口）。
+- 價值候選 12 欄位全填真值；品質分改真財報公式（50 起跳，EPS/ROE/營收/負債貢獻，頁尾明示）；EPS≤0 或負債比>85%（非金融）排除並計入隱藏數；品質警示改真值（負債>70、ROE<5、營收衰退、EPS<1）。
+- 總覽指數位置改 Yahoo ^TWII 6 個月序列真值（120 日高低、月/季線、距高低%），抓不到才代理標示；TAIFEX 狀態納入總覽重繪 key，避免期貨/P/C 卡在「缺口」。
+- 其他頁：觀察股列補 PE/殖利率/ROE/市值；策略列補收盤價；族群列補成交金額；地圖名單依市值補齊、公司資訊補市值；個股詳情補基本面列（EPS/ROE/營收 YoY/負債比/市值）與估值缺口文案。
+- 族群潮汐：泡泡標籤加 sig 防 MutationObserver 無限重寫（位置跳動）；縮放改寬度＋捲動容器，不再 transform 重疊裁切。
+- 資產版本 20261222d、SW cache v8。未 live 手機截圖驗證（需瀏覽器實開）。
+- 注意：data/financials.json 已隨本次 push 上線；之後由排程 snapshot 內嵌 financials 自動更新（既有 workflow 即可），standalone 檔需 workflow commit 清單加入 data/financials.json 才會同步更新（workflow 檔需手動改）。

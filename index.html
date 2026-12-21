@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222c"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222d"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -154,11 +154,16 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <div class="posbar"><i style="left:50%"></i></div>
       <div class="poslabels"><span>空頭</span><span>修正</span><span>回檔</span><span>高點區</span></div>
       <div class="kpi4">
-        <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">—</div></div>
-        <div class="kpi"><div class="small muted">加權指數</div><div class="v mono">—</div></div>
-        <div class="kpi"><div class="small muted">上漲家數比</div><div class="v mono">—</div></div>
-        <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono">—</div></div>
+        <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">—</div><div class="small muted">計入 —/5 分項</div></div>
+        <div class="kpi"><div class="small muted">加權指數</div><div class="v mono">—</div><div class="small mono">—</div></div>
+        <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">—</div><div class="small">上漲 —%</div></div>
+        <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono">—</div><div class="small">融資 —</div></div>
       </div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="notice"><b>明天轉弱情境</b>：載入中…</div>
+        <div class="notice"><b>明天轉穩情境</b>：載入中…</div>
+      </div>
+      <div class="fresh"><span class="pill">行情載入中</span><span class="pill">法人載入中</span><span class="pill">融資載入中</span></div>
     </div></section>
   </div>
   <div id="legacyDecision" hidden>
@@ -491,7 +496,7 @@ function marketStateText(){
   return "已收盤";
 }
 
-var SNAP={taifex:null,intl:null,date:null,market:null};
+var SNAP={taifex:null,intl:null,date:null,market:null,financials:null};
 var M={date:null,stocks:{},list:[],index:null,breadth:null,turnover:NaN,valuation:{},foreignNet:NaN,marginChg:NaN,marginBal:NaN,errors:[],chipSource:{foreign:"",margin:""}};
 var CHIP={loaded:false,loading:false,days:[],byCode:{},sectors:[],error:null};
 
@@ -580,7 +585,7 @@ function loadSnapshotChip(ds){
     return hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
   });
   return snapJob.then(function(s){
-    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market||null;
+    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market||null;SNAP.financials=s.financials||null;
       renderIntl();}
     if(s&&s.date===ds){
       if(s.bfi82u&&applyForeign(s.bfi82u)){got.foreign=true;M.chipSource.foreign=s.__backend?"後端快照":"快照"}
@@ -1121,7 +1126,7 @@ function renderScreen(kind){
     var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code);
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+fmt(x.v,1)+" 倍":"")+'</div></span>'
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+fmt(x.v,1)+" 倍":"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
@@ -1314,7 +1319,7 @@ function renderSectors(day){
     card.innerHTML=svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
   }
   $("sectorRows").innerHTML=secs.slice(0,20).map(function(g){
-    return '<button type="button" class="row" data-sector="'+esc(g.name)+'"><span><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超"+(g.top?" · 主要貢獻 "+esc(g.top.code)+" "+esc(g.top.name)+" "+yi(g.topAmt):"")+'</div></span>'
+    return '<button type="button" class="row" data-sector="'+esc(g.name)+'"><span><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超 · 成交 "+yi(g.amount).replace("+","")+(g.top?" · 主要貢獻 "+esc(g.top.code)+" "+esc(g.top.name)+" "+yi(g.topAmt):"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(g.amt)+'">'+yi(g.amt)+'</b><div class="mono small '+cls(g.pct)+'">'+signFmt(g.pct,2)+"%</div></span></button>";
   }).join("");
   renderReplayBar();
@@ -1551,7 +1556,8 @@ function renderDetail(){
       +'<div class="row"><span class="sub">停損 / 目標 / 前10日高</span><b class="mono">'+fmt2(lv.stop)+" / "+fmt2(lv.target)+" / "+fmt2(lv.hi10)+"</b></div>"
       +'<div class="row"><span class="sub">MA20 / MA60</span><b class="mono">'+fmt2(ma20)+" / "+fmt2(ma60)+"</b></div>"
       +'<div class="row"><span class="sub">部位試算（資金 '+fmt(state.settings.capital)+' · 1R '+state.settings.riskPct+'%）</span><b class="mono">約 '+fmt(lots)+' 張</b></div></div>':"")
-    +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":"")
+    +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":'<p class="small muted">估值：BWIBBU 查無此代號（可能上櫃）</p>')
+    +((window.FIN&&FIN.loaded&&FIN.byCode[detail.code])?'<p class="small muted">基本面（'+esc(FIN.period)+'）：EPS '+(FIN.byCode[detail.code][0]!=null?fmt(FIN.byCode[detail.code][0],2):"—")+" · ROE "+(FIN.byCode[detail.code][1]!=null?fmt(FIN.byCode[detail.code][1],1)+"%":"—")+" · 累計營收 YoY "+(FIN.byCode[detail.code][2]!=null?signFmt(FIN.byCode[detail.code][2],1)+"%":"—")+" · 負債比 "+(FIN.byCode[detail.code][3]!=null?fmt(FIN.byCode[detail.code][3],1)+"%":"—")+"</p>":"")
     +'<h3 style="margin-top:14px">法人籌碼</h3><div>'+chipHtml+"</div>"
     +'<div class="chips" style="margin-top:16px"><button type="button" id="addWatchBtn">加入觀察股</button><button type="button" id="addHoldingBtn">加入持股（1 張）</button></div>'
     +'<p class="small muted">加入後可在「觀察股」頁改股數 / 成本；資料只存本機。</p>';
@@ -2166,5 +2172,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222c"></script></body>
+<script src="enhance.js?v=20261222d"></script></body>
 </html>

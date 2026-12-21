@@ -167,6 +167,33 @@ function showGloss(term){
 }
 function scheduleGloss(){clearTimeout(glossTimer);glossTimer=setTimeout(gloss,600);}
 
+/* ---------- Fundamentals (TWSE OpenAPI via snapshot / data file) ----------
+   openapi.twse.com.tw sends no CORS header, so the browser cannot fetch it
+   directly; scripts/update_snapshot.py embeds compact rows in the snapshot
+   and writes data/financials.json. Rows: [eps, roe%, revYoY%, debt%, shares]. */
+window.FIN={loaded:false,byCode:{},asof:"",period:"",revPeriod:"",version:0};
+function ingestFin(fin){
+  if(!fin||!fin.rows||window.FIN.loaded)return false;
+  window.FIN={loaded:true,byCode:fin.rows,asof:fin.asof||"",period:fin.period||"",
+    revPeriod:fin.rev_period||"",version:window.FIN.version+1};
+  try{localStorage.setItem("tw-fin-v1",JSON.stringify(fin));}catch(e){}
+  return true;
+}
+let finFetchStarted=false;
+function loadFinancials(){
+  if(window.FIN.loaded)return;
+  if(window.SNAP&&SNAP.financials&&ingestFin(SNAP.financials))return;
+  if(finFetchStarted)return;finFetchStarted=true;
+  fetchJSON2("data/financials.json?ts="+Date.now(),8000).then(ingestFin).catch(()=>{
+    try{const c=JSON.parse(localStorage.getItem("tw-fin-v1")||"null");
+      if(c)ingestFin(c);}catch(e){}
+  });
+}
+const finOf=code=>{const r=window.FIN.byCode[code];
+  return r?{eps:r[0],roe:r[1],rev:r[2],debt:r[3],shares:r[4]}:null;};
+const mcapOf=(code,px)=>{const f=finOf(code);
+  return f&&f.shares&&isFinite(px)?px*f.shares:null;};
+
 /* price position bar: Space style 停損—買入區—現價—停利1—停利2 zones */
 function enrichLevels(lv){
   if(!lv)return null;
@@ -182,7 +209,8 @@ function enrichLevels(lv){
 function priceBar(price,lv,compact=true){
   if(!isFinite(price))return"";
   if(!lv)return `<div class="pbar-wrap"><div class="pbar-track pbar-loading"></div>
-    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,2)}</span><span>停利 —</span></div></div>`;
+    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,2)}</span><span>停利 —</span></div>
+    <span class="pbar-state"><span class="muted">價格位置計算中…</span></span></div>`;
   lv=enrichLevels(lv);
   const lo=Math.min(lv.stop,lv.buyLo,price)*0.995,hi=Math.max(lv.tp2,price)*1.005;
   const pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
@@ -246,7 +274,7 @@ function hydratePriceBars(root){
 const decision=q("#tab-decision");
 const parity=q("#parityOverview")||document.createElement("div");parity.id="parityOverview";
 if(!parity.parentNode)decision.insertBefore(parity,decision.firstChild);
-let sectorHist=null,marginRows=null,tdcc=null,crossAsset=null,parityKey="";
+let sectorHist=null,marginRows=null,tdcc=null,crossAsset=null,indexSeries=null,parityKey="";
 
 async function fetchJSON2(url,timeout=15000){
   const c=new AbortController();const t=setTimeout(()=>c.abort(),timeout);
@@ -269,6 +297,14 @@ async function loadExtras(){
         by[code]=by[code]||{code,pct:0,date:r["資料日期"]};by[code].pct+=+r["占集保庫存數比例%"]||0;});
       tdcc=Object.values(by);
     }catch(e){tdcc=[];}
+  }
+  if(!indexSeries){
+    try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent("^TWII")}?range=6mo&interval=1d`;
+      const d=await fetchJSON2(u,10000).catch(()=>fetchViaProxy(u,12000));
+      const r=d.chart.result[0],closes=r.indicators.quote[0].close;
+      const pairs=(r.timestamp||[]).map((t,i)=>({t,c:closes[i]})).filter(x=>x.c!=null);
+      if(pairs.length>=60)indexSeries=pairs;
+    }catch(e){indexSeries=[];}
   }
   if(!crossAsset){
     const syms=[["SPY","美股"],["IEF","美債"],["UUP","美元"],["GLD","黃金"],["^TWII","台股"]];
@@ -314,13 +350,20 @@ function signalCards(){
 }
 function renderParity(){
   if(!window.M||!M.date||!M.index)return;
-  const key=M.date+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1);
+  const key=M.date+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1)+"|"+(indexSeries?indexSeries.length:-1)+"|fin"+window.FIN.version+"|"+(window.TAIFEX?TAIFEX.futStatus+TAIFEX.pcStatus:"");
   if(key===parityKey)return;parityKey=key;
   const temp=tempCalc(),idx=M.index;
   const breadthPct=M.breadth?M.breadth.up/Math.max(1,M.breadth.up+M.breadth.down)*100:NaN;
   const verdict=temp.score>=60?"偏多":temp.score<=40?"偏空":"中性";
   const vk=temp.score>=60?"bull":temp.score<=40?"bear":"warn";
-  const posPct=Math.max(2,Math.min(98,50+idx.pct*8));
+  const iSer=(indexSeries&&indexSeries.length>=60)?indexSeries:null;
+  const iCloses=iSer?iSer.map(x=>x.c):[];
+  const iHi=iSer?Math.max(...iCloses.slice(-120)):NaN;
+  const iLo=iSer?Math.min(...iCloses.slice(-120)):NaN;
+  const iMa20=iSer?iCloses.slice(-20).reduce((a,b)=>a+b,0)/20:NaN;
+  const iMa60=iSer?iCloses.slice(-60).reduce((a,b)=>a+b,0)/60:NaN;
+  const posPct=iSer?Math.max(2,Math.min(98,(idx.value-iLo)/(iHi-iLo)*100))
+    :Math.max(2,Math.min(98,50+idx.pct*8));
   const days=sectorDays(),lastDay=days[days.length-1];
   const topSectors=lastDay?lastDay.sectors.slice(0,5):[];
   const themes=themeGrades(),hasA=themes.some(t=>t.grade==="A");
@@ -353,7 +396,9 @@ function renderParity(){
     <h3>指數位置</h3>
     <div class="posbar"><i style="left:${posPct}%"></i></div>
     <div class="poslabels"><span>空頭（距高點&gt;20%）</span><span>修正 −20~−10%</span><span>回檔 −10~−3%</span><span>高點附近</span></div>
-    <p class="small muted">今日 ${F(idx.value,0)}。位置條以今日漲跌幅與溫度代理（公開版無指數 120 日序列，不假裝距高點/月線/季線百分比；空間版有 Yahoo ^TWII 序列）。</p>
+    <p class="small muted">${iSer
+      ?`今日 ${F(idx.value,0)} · 距 120 日高 ${SF((idx.value-iHi)/iHi*100,1)}%（高 ${F(iHi,0)}）· 距低 ${SF((idx.value-iLo)/iLo*100,1)}%（低 ${F(iLo,0)}）· 月線 ${F(iMa20,0)}（${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（${SF((idx.value-iMa60)/iMa60*100,1)}%）。來源 Yahoo ^TWII 日線。`
+      :`今日 ${F(idx.value,0)}。位置條以今日漲跌幅代理（Yahoo ^TWII 序列抓取失敗，不假裝距高點/月線/季線百分比）。`}</p>
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
       <div class="kpi"><div class="small muted">加權指數</div><div class="v mono ${CL(idx.pct)}">${F(idx.value,0)}</div><div class="small mono ${CL(idx.pct)}">${SF(idx.pct)}%</div></div>
@@ -480,9 +525,9 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22c。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22d。</p></footer>`;
   const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
-    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}</div></span><b class="mono">${x.score}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
+    vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${x.composite}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
   const bw=q("#batchWatch");
@@ -526,18 +571,42 @@ function cheapTags(x){
   return t;
 }
 function qualityTags(x){
-  const t=["基本面資料不足（公開版無財報欄位，品質分為代理）"];
+  const t=[];
+  if(!x.fin)t.push("財報資料不足（品質分為代理）");
+  else{
+    if(x.debt!=null&&x.debt>70)t.push("負債比 "+F(x.debt,0)+"% 偏高");
+    if(x.roe!=null&&x.roe<5)t.push("ROE "+F(x.roe,1)+"% 偏低");
+    if(x.rev!=null&&x.rev<-10)t.push("累計營收 YoY "+SF(x.rev,1)+"% 衰退");
+    if(x.eps!=null&&x.eps<1)t.push("EPS "+F(x.eps,2)+" 偏低");
+    if(x.debt==null)t.push("負債比缺口（金融業財報表不同）");
+  }
   if(x.streak<=-2)t.push("法人連賣 "+(-x.streak)+" 日");
   if(x.s.pct>5)t.push("今日漲幅大，留意追高");
   if(x.s.pct<-3)t.push("今日跌幅大，便宜可能有原因");
+  if(!t.length)t.push("無明顯品質警示");
   return t;
 }
 function valuePoolRaw(){
-  return M.list.filter(s=>/^\d{4}$/.test(s.code)&&!s.code.startsWith("0")&&s.amount>=3e7).map(s=>{
+  let excluded=0;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const list=M.list.filter(s=>/^\d{4}$/.test(s.code)&&!s.code.startsWith("0")&&s.amount>=3e7).map(s=>{
     const v=M.valuation[s.code];if(!v)return null;
     if(!(v.pe>0&&v.pe<=vp.peMax&&v.yield>=vp.yieldMin&&v.pb>0&&v.pb<=vp.pbMax))return null;
-    const roeProxy=v.pe>0?v.pb/v.pe*100:NaN;
-    const quality=Math.max(0,Math.min(100,Math.round(40+Math.min(30,roeProxy||0)+Math.min(20,Math.log10(Math.max(1,s.amount))-7)*8)));
+    const fin=finOf(s.code),industry=sectorOf(s.code);
+    /* Space exclusions: EPS<=0, or debt ratio>85% for non-financials */
+    if(fin&&fin.eps!=null&&fin.eps<=0){excluded++;return null;}
+    if(fin&&fin.debt!=null&&fin.debt>85&&industry!=="金融保險"){excluded++;return null;}
+    let quality;
+    if(fin&&(fin.eps!=null||fin.roe!=null)){
+      quality=Math.round(clamp(50
+        +(fin.eps!=null?clamp(fin.eps*2,-15,15):0)
+        +(fin.roe!=null?clamp((fin.roe-8)*0.8,-15,20):0)
+        +(fin.rev!=null?clamp(fin.rev*0.2,-10,10):0)
+        -(fin.debt!=null?clamp((fin.debt-50)*0.5,0,20):0),0,100));
+    }else{
+      const roeProxy=v.pe>0?v.pb/v.pe*100:NaN;
+      quality=Math.max(0,Math.min(100,Math.round(40+Math.min(30,roeProxy||0)+Math.min(20,Math.log10(Math.max(1,s.amount))-7)*8)));
+    }
     const chasePenalty=s.pct>3?Math.min(12,(s.pct-3)*2.5):0;
     const dipBonus=s.pct>=-3&&s.pct<=1?3:0;
     const score=Math.round(Math.min(99,Math.max(0,40+(12-v.pe)*2.2+(v.yield-4)*4+(1.5-v.pb)*14+dipBonus-chasePenalty)));
@@ -545,15 +614,18 @@ function valuePoolRaw(){
     const intra=(window.BACKEND&&BACKEND.intraday)?BACKEND.intraday[s.code]:null;
     const px=intra?intra.price:s.close;
     const pctNow=intra&&intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:s.pct;
-    return{s,v,score,quality,composite,pe:v.pe,yield:v.yield,pb:v.pb,
-      roe:null,rev:null,mcap:null,eps:null,debtRatio:null,
-      streak:CHIP.loaded?streak(s.code):0,industry:sectorOf(s.code),
+    return{s,v,fin,score,quality,composite,pe:v.pe,yield:v.yield,pb:v.pb,
+      roe:fin?fin.roe:null,rev:fin?fin.rev:null,
+      mcap:mcapOf(s.code,px),eps:fin?fin.eps:null,debt:fin?fin.debt:null,
+      streak:CHIP.loaded?streak(s.code):0,industry,
       px,pctNow,intra:!!intra,levels:null,dist:null,rr:null,inZone:false};
   }).filter(Boolean).sort((a,b)=>b.composite-a.composite);
+  list.excluded=excluded;
+  return list;
 }
 let valueState={key:"",pool:null,poolCount:0,hidden:0,capped:false,loading:false,error:false};
 async function ensureValuePool(){
-  const key=[M.date,vp.peMax,vp.yieldMin,vp.pbMax,CHIP.loaded?CHIP.days[0]?.date:""].join("|");
+  const key=[M.date,vp.peMax,vp.yieldMin,vp.pbMax,CHIP.loaded?CHIP.days[0]?.date:"","fin"+window.FIN.version].join("|");
   if(valueState.key===key&&(valueState.pool||valueState.loading))return;
   valueState={key,pool:null,poolCount:0,hidden:0,capped:false,loading:true,error:false};
   renderValue();
@@ -568,7 +640,7 @@ async function ensureValuePool(){
           x.inZone=x.px<=lv.buyHi&&x.px>lv.stop;}
       }));
     }
-    let hidden=0;
+    let hidden=raw.excluded||0;
     const list=capped.filter(x=>{
       if(x.levels&&(x.levels.rrRaw>6||!(x.levels.tp1<x.levels.tp2))){hidden++;return false;}
       return true;});
@@ -701,13 +773,13 @@ function renderValueRows(){
         ${candField("本益比 PE",F(x.pe,1))}
         ${candField("殖利率",F(x.yield,1)+"%")}
         ${candField("淨值比 PB",F(x.pb,2))}
-        ${candField("ROE（年化估）","—")}
-        ${candField("累計營收 YoY","—")}
-        ${candField("市值","—")}
+        ${candField("ROE（年化估）",x.roe!=null?F(x.roe,1)+"%":"—")}
+        ${candField("累計營收 YoY",x.rev!=null?SF(x.rev,1)+"%":"—",x.rev!=null?CL(x.rev):"")}
+        ${candField("市值",x.mcap!=null?F(x.mcap/1e8,0)+" 億":"—")}
         ${candField("法人連買",x.streak>0?`連買 ${x.streak} 日`:x.streak<0?`連賣 ${-x.streak} 日`:"—",CL(x.streak))}
         ${candField("距買入區上緣",x.dist!=null?SF(x.dist,1)+"%":"—")}
         ${candField("風險報酬比",x.levels?.rr!=null?`${x.levels.rr}${x.levels.rrCapped?"（截斷）":""}`:"—")}
-        ${candField("EPS / 負債比","— / —")}
+        ${candField("EPS / 負債比",`${x.eps!=null?F(x.eps,2):"—"} / ${x.debt!=null?F(x.debt,0)+"%":"—"}`)}
       </span>
       <span class="cand-levels">${x.levels
         ?`買入區 ${F(x.levels.buyLo,2)}–${F(x.levels.buyHi,2)} · 追價上限 ${F(x.levels.chase,2)} · 停損 ${F(x.levels.stop,2)} · 停利1 ${F(x.levels.tp1,2)} / 停利2 ${F(x.levels.tp2,2)} · ${adviceFor(x.px,x.levels)}`
@@ -722,7 +794,9 @@ function renderValueRows(){
   if(method)method.textContent=
     "綜合評分 =（價值分 + 品質分×0.3）÷1.3（正規化至約 0–99）。價值分 = 40 + (12−PE)×2.2 + (殖利率−4)×4 + (1.5−PB)×14"
     +" +（當日漲跌 −3%~+1% 加 3 分；漲幅>3% 扣追高分 (漲幅−3)×2.5、上限 12），上限 99；門檻放寬時公式錨點不變，分數可比。"
-    +"品質分：公開版無財報欄位，以估值推估 ROE（PB÷PE）與成交金額代理（空間版為 EPS、ROE、累計營收 YoY、負債比、現金股利），ROE／營收／市值／EPS／負債比欄位因此顯示 —，不造假。"
+    +(window.FIN.loaded
+      ?`品質分：50 起跳，EPS 貢獻（EPS×2，夾 −15~15）＋ROE 貢獻（(ROE−8)×0.8，夾 −15~20）＋累計營收 YoY 貢獻（×0.2，夾 −10~10）−負債比扣分（超過 50% 部分 ×0.5，上限 20）。財報來源 TWSE OpenAPI（綜合損益/資產負債 ${window.FIN.period}、累計營收 ${window.FIN.revPeriod}、股數為已發行普通股）；EPS 為當年度累計至該季，ROE 年化估算，金融業負債比/ROE 表格不同顯示 —。`
+      :"品質分：財報載入前以估值推估 ROE（PB÷PE）與成交金額代理；ROE／營收／市值／EPS／負債比欄位顯示 —，不造假。")
     +"EPS≤0 或負債比>85%（非金融）直接排除，風險報酬比原始>6 或停利倒掛的異常候選隱藏"
     +(valueState.hidden?`（本日隱藏/排除 ${valueState.hidden} 檔）`:"")+"。"
     +(valueState.capped?"候選池超過 80 檔，僅列綜合評分前 80 檔；收緊門檻可看其餘。":"")
@@ -750,7 +824,10 @@ async function renderWatchParity(){
     <span style="flex:1;min-width:200px"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
     ${x.w.sample?'<span class="tag sample">範例</span>':""}
     ${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:x.streak<=-2?`<span class="tag sell">連賣 ${-x.streak} 日</span>`:""}
-    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl("已在買入區附近","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}</div>
+    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl("已在買入區附近","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
+      const bits=[];if(v&&v.pe>0)bits.push("PE "+F(v.pe,1));if(v)bits.push("殖利率 "+F(v.yield,1)+"%");
+      if(f&&f.roe!=null)bits.push("ROE "+F(f.roe,1)+"%");if(mc)bits.push("市值 "+F(mc/1e8,0)+" 億");
+      return bits.length?" · "+bits.join(" · "):"";})()}</div>
     ${priceBar(x.s.close,x.lv)}</span>
     <span style="text-align:right"><b class="mono">${F(x.s.close,2)}</b>
     <div class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</div></span></button>`
@@ -817,7 +894,8 @@ function mapCompanies(){
     s:M.stocks[c[0]]}));
   const seen=new Set(cur.map(c=>c.code));
   const fill=M.list.filter(s=>/^\d{4}$/.test(s.code)&&!seen.has(s.code))
-    .sort((a,b)=>b.amount-a.amount).slice(0,Math.max(0,100-cur.length))
+    .sort((a,b)=>((mcapOf(b.code,b.close)||b.amount)-(mcapOf(a.code,a.close)||a.amount)))
+    .slice(0,Math.max(0,100-cur.length))
     .map(s=>({code:s.code,name:s.name,industry:sectorOf(s.code),city:"其他",sup:[],cus:[],curated:false,s}));
   return cur.concat(fill);
 }
@@ -860,7 +938,7 @@ function renderMapSvg(){
   q("#mapZoomIn").onclick=()=>{mapZoom=Math.min(2.5,mapZoom+0.25);renderMap();};
   q("#mapZoomOut").onclick=()=>{mapZoom=Math.max(0.6,mapZoom-0.25);renderMap();};
   box.querySelectorAll("[data-map]").forEach(d=>d.onclick=()=>selectMap(d.dataset.map,all));
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋成交金額補齊至 100；靜態版無股本，市值排序以成交金額代理）`;
+  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋補齊至 100；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
     <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
@@ -872,7 +950,7 @@ function renderMapSvg(){
 function showMapInfo(c){
   q("#mapInfo").innerHTML=`<h3 style="margin:0 0 6px">${c.code} ${esc2(c.name)}
     <span class="tag">${esc2(c.industry)}</span></h3>
-    <div class="small" style="line-height:1.7">總部 ${c.city}${c.s?` · 收盤 ${F(c.s.close,2)}（${SF(c.s.pct)}%）· 成交金額 ${F(c.s.amount/1e8,1)} 億`:""}<br>
+    <div class="small" style="line-height:1.7">總部 ${c.city}${c.s?` · 收盤 ${F(c.s.close,2)}（${SF(c.s.pct)}%）· 成交金額 ${F(c.s.amount/1e8,1)} 億${mcapOf(c.code,c.s.close)?` · 市值 ${F(mcapOf(c.code,c.s.close)/1e8,0)} 億`:""}`:""}<br>
     供應商：${c.sup.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"資料不足"}<br>
     客戶：${c.cus.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"資料不足"}</div>
     <div class="chips" style="margin-top:10px">
@@ -995,7 +1073,7 @@ async function renderMap(){
       html:esc2(c.name.slice(0,4)),iconSize:null})}).addTo(leafletLayer);
   });
   setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋成交金額補齊至 100；靜態版無股本，市值排序以成交金額代理）`;
+  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋補齊至 100；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
     <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
@@ -1032,6 +1110,9 @@ function enhanceTide(){
     const name=t.getAttribute("data-sector-label");
     const g=secs.find(x=>x.name===name);if(!g)return;
     const x=t.getAttribute("x"),y=+t.getAttribute("y");
+    const sig=[name,g.amt,g.pct,g.buy,x,y].join("|");
+    if(t.dataset.sig===sig)return; /* avoid MutationObserver rewrite loop */
+    t.dataset.sig=sig;
     t.innerHTML=`<tspan x="${x}" dy="-12">${esc2(name)}</tspan>
       <tspan class="b-sub" x="${x}" dy="13">${YI(g.amt)}</tspan>
       <tspan class="b-sub" x="${x}" dy="12">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
@@ -1040,7 +1121,9 @@ function enhanceTide(){
 }
 function applyTideZoom(){
   const svg=q("#bubbleCard svg");if(!svg)return;
-  svg.style.transform=`scale(${tideZoom})`;svg.style.transformOrigin="top left";
+  /* width-based zoom inside scrollable wrap: no transform overlap/clipping */
+  svg.style.transform="";svg.style.width=(100*tideZoom)+"%";
+  svg.style.maxWidth="none";svg.style.height="auto";
   const p=q("#tidePct");if(p)p.textContent=Math.round(tideZoom*100)+"%";
 }
 new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,350);})
@@ -1067,7 +1150,14 @@ new MutationObserver(async()=>{
     if(actual===0)continue;tot++;if((d>0)===(actual>0))hit++;if(actual>0)naive++;
   }
   const div=document.createElement("div");div.id="parityForecast";
-  div.innerHTML=`<h3 style="margin-top:14px">價格位置</h3>${priceBar(price,lv,false)}
+  const fin=finOf(detail.code),mc=mcapOf(detail.code,price);
+  div.innerHTML=`<h3 style="margin-top:14px">基本面（TWSE OpenAPI ${window.FIN.period||""}）</h3>
+    <div class="rows">
+      <div class="row"><span class="sub">EPS（累計）/ ROE（年化估）</span><b class="mono">${fin&&fin.eps!=null?F(fin.eps,2):"—"} / ${fin&&fin.roe!=null?F(fin.roe,1)+"%":"—"}</b></div>
+      <div class="row"><span class="sub">累計營收 YoY / 負債比</span><b class="mono">${fin&&fin.rev!=null?SF(fin.rev,1)+"%":"—"} / ${fin&&fin.debt!=null?F(fin.debt,1)+"%":"—"}</b></div>
+      <div class="row"><span class="sub">市值（收盤 × 已發行股數）</span><b class="mono">${mc?F(mc/1e8,0)+" 億":"—"}</b></div>
+    </div>
+    <h3 style="margin-top:14px">價格位置</h3>${priceBar(price,lv,false)}
     <h3 style="margin-top:14px">統計預測（啟發式，非 AI、非建議）</h3>
     <div class="rows">
       <div class="row"><span class="sub">未來 5 日區間</span><b class="mono">${fc(5)}</b></div>
@@ -1090,7 +1180,11 @@ function addDayBars(){
 
 /* boot / refresh loop */
 let extrasStarted=false;
+let lastFinVersion=0;
 setInterval(async()=>{
+  loadFinancials();
+  if(window.FIN.version!==lastFinVersion){lastFinVersion=window.FIN.version;
+    parityKey="";if(q("#tab-value").classList.contains("on"))renderValue();}
   if(!window.M||!M.date)return;
   if(!extrasStarted){extrasStarted=true;
     if(window.loadChip)loadChip();if(window.loadSectorHistory)loadSectorHistory();
