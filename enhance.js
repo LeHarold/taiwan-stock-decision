@@ -313,6 +313,25 @@ async function loadExtras(){
       tdcc=Object.values(by);
     }catch(e){tdcc=[];}
   }
+  /* Snapshot-first: index series + cross-asset are precomputed by the
+     schedule (scripts/update_snapshot.py) because Yahoo blocks browser
+     fetches, which blanked both bars. Yahoo direct/proxy is fallback
+     only when the snapshot lacks the piece. */
+  if(!indexSeries||!crossAsset){
+    let snap=(window.SNAP&&(SNAP.index_series||SNAP.cross_asset))?SNAP:null;
+    if(!snap){try{snap=await fetchJSON2("data/snapshot.json?ts="+Date.now(),8000);
+      if(window.SNAP){SNAP.index_series=snap.index_series||null;
+        SNAP.cross_asset=snap.cross_asset||null;}}catch(e){snap=null;}}
+    if(!indexSeries&&snap&&snap.index_series&&snap.index_series.closes
+        &&snap.index_series.closes.length>=60){
+      indexSeries=snap.index_series.closes.map(([d,c])=>({t:d,c}));
+    }
+    if(!crossAsset&&snap&&snap.cross_asset&&snap.cross_asset.items
+        &&snap.cross_asset.items.length){
+      crossAsset=snap.cross_asset.items.map(x=>({name:x.name,proxy:x.proxy,
+        sym:x.symbol,pct:x.pct,pctM:x.pctM==null?NaN:x.pctM}));
+    }
+  }
   if(!indexSeries){
     try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent("^TWII")}?range=1y&interval=1d`;
       const d=await fetchJSON2(u,10000).catch(()=>fetchViaProxy(u,12000));
@@ -556,7 +575,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22g。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22h。</p></footer>`;
   const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
     vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${x.composite}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
@@ -1134,7 +1153,7 @@ async function renderMap(){
 }
 
 /* ---------- Tide chart: in-bubble labels + zoom ---------- */
-let tideZoom=(window.innerWidth<640?1.6:1),tideBusy=false;
+let tideZoom=1,tideBusy=false; /* default fit whole chart, never cropped */
 function enhanceTide(){
   const card=q("#bubbleCard");if(!card||tideBusy)return;
   const svg=card.querySelector("svg");if(!svg)return;
@@ -1142,7 +1161,7 @@ function enhanceTide(){
     const ctl=document.createElement("div");ctl.id="tideZoomCtl";ctl.className="zoomctl";
     ctl.innerHTML=`<button type="button" class="btn" id="tideOut">－</button><b id="tidePct">100%</b>
       <button type="button" class="btn" id="tideIn">＋</button>
-      <span class="small muted">泡泡內：族群名＋法人金額＋漲跌%＋買超家數</span>`;
+      <span class="small muted">圖上只標主要族群（名＋法人金額＋漲跌%）；全部族群看下方排序清單</span>`;
     card.parentNode.insertBefore(ctl,card);
     q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();};
     q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();};
@@ -1150,41 +1169,70 @@ function enhanceTide(){
   applyTideZoom();
   const secs=(window.CHIP&&CHIP.sectors)||[];
   tideBusy=true;
-  /* Only large bubbles get in-chart labels; the sorted list below the
-     chart is the primary read for the rest. Greedy collision skip by
-     bubble size, leader line for name-only labels offset above bubble. */
+  /* Collision spread: bubbles sharing the centre are pushed apart with
+     a spring back to their data position, so labels have room. Base
+     positions come from the draw step; dataset.wx/wy remember what we
+     last wrote so a redraw/replay (new base) is not mistaken for drift. */
+  const vb=(svg.getAttribute("viewBox")||"0 0 560 520").split(/\s+/).map(Number);
+  const VW=vb[2]||560,VH=vb[3]||520;
+  const bubbles=[...svg.querySelectorAll("circle.bub")].map(c=>{
+    let cx=+c.getAttribute("cx"),cy=+c.getAttribute("cy");
+    if(c.dataset.wx===undefined||Math.abs(cx-+c.dataset.wx)>0.6
+        ||Math.abs(cy-+c.dataset.wy)>0.6){c.dataset.ox=cx;c.dataset.oy=cy;}
+    return{c,name:c.getAttribute("data-sector"),r:+c.getAttribute("r"),
+      x:+c.dataset.ox,y:+c.dataset.oy,ox:+c.dataset.ox,oy:+c.dataset.oy};
+  });
+  for(let it=0;it<90;it++){
+    for(let i=0;i<bubbles.length;i++)for(let j=i+1;j<bubbles.length;j++){
+      const a=bubbles[i],b=bubbles[j];
+      let dx=b.x-a.x,dy=b.y-a.y;const min=a.r+b.r+5;
+      let d=Math.hypot(dx,dy);
+      if(d<min){if(d<0.01){dx=(i-j)||1;dy=1;d=Math.hypot(dx,dy);}
+        const push=(min-d)/2/d;dx*=push;dy*=push;
+        a.x-=dx;a.y-=dy;b.x+=dx;b.y+=dy;}
+    }
+    bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.03;b.y+=(b.oy-b.y)*0.03;
+      b.x=Math.max(b.r+2,Math.min(VW-b.r-2,b.x));
+      b.y=Math.max(b.r+2,Math.min(VH-b.r-2,b.y));});
+  }
+  bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
+    b.c.setAttribute("cy",b.y.toFixed(1));
+    b.c.dataset.wx=b.x.toFixed(1);b.c.dataset.wy=b.y.toFixed(1);});
+  const posByName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
+  /* Label only the top sectors (by bubble size); the sorted list below
+     is the primary read for the rest. Greedy collision skip, leader
+     line for name-only labels offset above the bubble. */
   const items=[...svg.querySelectorAll("text.b-label")].map(t=>{
     const name=t.getAttribute("data-sector-label");
     const g=secs.find(x=>x.name===name);
-    const circ=svg.querySelector(`circle.bub[data-sector="${CSS.escape(name)}"]`);
-    const r=circ?+circ.getAttribute("r"):0;
-    const cx=circ?+circ.getAttribute("cx"):+t.getAttribute("x");
-    const cy=circ?+circ.getAttribute("cy"):+t.getAttribute("y");
-    return {t,name,g,r,cx,cy};
+    const b=posByName[name];
+    return {t,name,g,r:b?b.r:0,cx:b?b.x:+t.getAttribute("x"),
+      cy:b?b.y:+t.getAttribute("y")};
   }).filter(x=>x.g).sort((a,b)=>b.r-a.r);
-  const placed=[];const leaders=[];
+  const placed=[];const leaders=[];let labelled=0;
   items.forEach(({t,name,g,r,cx,cy})=>{
-    const tier=r>=34?3:r>=26?2:r>=20?1:0;
-    const w=Math.max(name.length*12,64),h=tier===3?40:tier===2?28:15;
-    const ly=tier===1?cy-r-8:cy; /* name-only sits above bubble */
+    const tier=r>=32?3:r>=24?2:r>=17?1:0;
+    const w=Math.max(name.length*17,80),h=tier===3?50:tier===2?36:20;
+    const ly=tier===1?cy-r-10:cy;
     const box={x1:cx-w/2,x2:cx+w/2,y1:ly-h/2,y2:ly+h/2};
-    const clash=tier===0||placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
+    const clash=tier===0||labelled>=10
+      ||placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
     const sig=[name,g.amt,g.pct,g.buy,cx.toFixed(0),cy.toFixed(0),tier,clash?0:1].join("|");
     if(t.dataset.sig!==sig){
       t.dataset.sig=sig;
       t.style.display=clash?"none":"";
       if(!clash){
         t.setAttribute("x",cx);t.setAttribute("y",ly);
-        t.innerHTML=tier===1?`<tspan x="${cx}" dy="3">${esc2(name)}</tspan>`
-          :tier===2?`<tspan x="${cx}" dy="-4">${esc2(name)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="12">${YI(g.amt)}</tspan>`
-          :`<tspan x="${cx}" dy="-12">${esc2(name)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="13">${YI(g.amt)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="12">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
+        t.innerHTML=tier===1?`<tspan x="${cx}" dy="4">${esc2(name)}</tspan>`
+          :tier===2?`<tspan x="${cx}" dy="-5">${esc2(name)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="15">${YI(g.amt)}</tspan>`
+          :`<tspan x="${cx}" dy="-14">${esc2(name)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="16">${YI(g.amt)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="14">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
       }
     }
-    if(!clash){placed.push(box);
-      if(tier===1)leaders.push(`<line class="b-leader" x1="${cx}" y1="${ly+5}" x2="${cx}" y2="${cy-r+2}"/>`);}
+    if(!clash){labelled++;placed.push(box);
+      if(tier===1)leaders.push(`<line class="b-leader" x1="${cx}" y1="${ly+6}" x2="${cx}" y2="${cy-r+2}"/>`);}
   });
   let lg=svg.querySelector("g.b-leaders");
   const leaderHtml=leaders.join("");

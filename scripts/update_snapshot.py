@@ -40,6 +40,15 @@ INTL_SYMBOLS = [
     ("^VIX", "VIX 恐慌指數"), ("ES=F", "S&P 500 期貨"),
     ("NQ=F", "Nasdaq 期貨"), ("TSM", "台積電 ADR"),
 ]
+# Cross-asset weekly flow ("本週錢去哪了"): same proxies/formula the
+# frontend used when it fetched Yahoo in the browser. Precomputed here
+# because Yahoo blocks/rate-limits browser fetches (no CORS), which left
+# the index-position and cross-asset bars blank on the public site.
+CROSS_SYMBOLS = [
+    ("^TWII", "台股加權指數", "^TWII"), ("SPY", "美股 SPY", "S&P 500 ETF"),
+    ("UUP", "美元 UUP", "美元指數 ETF"),
+    ("TLT", "美債 TLT", "20年期以上美債 ETF"), ("GLD", "黃金 GLD", "黃金 ETF"),
+]
 
 
 def fetch_json(url):
@@ -279,6 +288,84 @@ def fetch_intl():
             "items": items}
 
 
+def fetch_yahoo_closes(symbol, range_, append_meta=False):
+    """Daily closes [(yyyymmdd, close), ...] from Yahoo chart endpoint.
+
+    Yahoo daily bars lag one session for ^TWII (last bar was the prior
+    trading day while meta.regularMarketPrice already held the latest
+    close), so append the meta price as the final close when its
+    Taipei date is newer than the last bar. Returns [] on failure.
+    """
+    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+           + urllib.parse.quote(symbol) + f"?range={range_}&interval=1d")
+    data = fetch_json(url)
+    result = data["chart"]["result"][0]
+    closes = result["indicators"]["quote"][0]["close"]
+    pairs = []
+    for t, c in zip(result.get("timestamp") or [], closes):
+        if c is None:
+            continue
+        day = datetime.fromtimestamp(t, ZoneInfo("Asia/Taipei")).strftime("%Y%m%d")
+        pairs.append((day, round(float(c), 2)))
+    meta = result.get("meta") or {}
+    price, when = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if append_meta and price and when:
+        day = datetime.fromtimestamp(when, ZoneInfo("Asia/Taipei")).strftime("%Y%m%d")
+        if not pairs or day > pairs[-1][0]:
+            pairs.append((day, round(float(price), 2)))
+        elif day == pairs[-1][0]:
+            pairs[-1] = (day, round(float(price), 2))
+    return pairs
+
+
+def fetch_index_series():
+    """^TWII 1y daily closes for the index-position bar (120d hi/lo,
+    MA20/MA60, 52w hi/lo are derived in the frontend)."""
+    try:
+        pairs = fetch_yahoo_closes("^TWII", "1y", append_meta=True)
+    except Exception as exc:
+        print(f"Index series fetch failed: {exc}")
+        return None
+    if len(pairs) < 60:
+        print(f"Index series too short ({len(pairs)}); omitted")
+        return None
+    return {
+        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": "Yahoo Finance ^TWII 日線（收盤價基準，排程預抓）",
+        "closes": [[d, c] for d, c in pairs[-260:]],
+    }
+
+
+def fetch_cross_asset(index_series=None):
+    """Weekly (5-session) + monthly (20-session) % per cross-asset proxy,
+    same formula the frontend used: last vs close 5 / 20 sessions ago."""
+    items = []
+    for symbol, name, proxy in CROSS_SYMBOLS:
+        try:
+            if symbol == "^TWII" and index_series:
+                pairs = [(d, c) for d, c in index_series["closes"]]
+            else:
+                pairs = fetch_yahoo_closes(symbol, "1mo")
+            closes = [c for _, c in pairs]
+            if len(closes) < 6:
+                continue
+            last = closes[-1]
+            prev = closes[max(0, len(closes) - 6)]
+            prev_m = closes[max(0, len(closes) - 21)]
+            items.append({
+                "symbol": symbol, "name": name, "proxy": proxy,
+                "pct": round((last - prev) / prev * 100, 2),
+                "pctM": round((last - prev_m) / prev_m * 100, 2) if prev_m else None,
+                "last_date": pairs[-1][0],
+            })
+        except Exception as exc:
+            print(f"Cross-asset fetch failed for {symbol}: {exc}")
+    if not items:
+        return None
+    return {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "items": items}
+
+
 def main(argv):
     out_path = os.environ.get(
         "SNAPSHOT_PATH",
@@ -286,7 +373,7 @@ def main(argv):
     )
     out_path = os.path.normpath(out_path)
 
-    taifex = intl = market = financials = None
+    taifex = intl = market = financials = index_series = cross_asset = None
     if len(argv) >= 3:
         with open(argv[1], encoding="utf-8") as f:
             bfi = json.load(f)
@@ -300,6 +387,8 @@ def main(argv):
         intl = fetch_intl()
         market = fetch_market(date)
         financials = fetch_financials()
+        index_series = fetch_index_series()
+        cross_asset = fetch_cross_asset(index_series)
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available
@@ -319,6 +408,8 @@ def main(argv):
         except (OSError, ValueError):
             existing = {}
     prev_financials = existing.get("financials")
+    prev_index_series = existing.get("index_series")
+    prev_cross_asset = existing.get("cross_asset")
     if existing.get("date") != date:
         existing = {}
 
@@ -358,7 +449,19 @@ def main(argv):
     elif prev_financials:
         snapshot["financials"] = prev_financials
 
-    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials")):
+    # Index series / cross-asset carry their own dates and survive a
+    # date rollover (like financials): a failed fetch keeps the last
+    # good precompute instead of blanking the overview bars.
+    if index_series:
+        snapshot["index_series"] = index_series
+    elif prev_index_series:
+        snapshot["index_series"] = prev_index_series
+    if cross_asset:
+        snapshot["cross_asset"] = cross_asset
+    elif prev_cross_asset:
+        snapshot["cross_asset"] = prev_cross_asset
+
+    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset")):
         print(f"No valid chip data for {date} yet; snapshot left unchanged.")
         return 0
 
@@ -377,7 +480,7 @@ def main(argv):
         with open(fin_path, "w", encoding="utf-8") as f:
             json.dump(snapshot["financials"], f, ensure_ascii=False)
             f.write("\n")
-    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials") if k in snapshot]
+    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset") if k in snapshot]
     print(f"Wrote {out_path} for {date}: {', '.join(pieces)}")
     return 0
 

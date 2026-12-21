@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222g"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222h"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -496,7 +496,7 @@ function marketStateText(){
   return "已收盤";
 }
 
-var SNAP={taifex:null,intl:null,date:null,market:null,financials:null};
+var SNAP={taifex:null,intl:null,date:null,market:null,financials:null,index_series:null,cross_asset:null};
 var M={date:null,stocks:{},list:[],index:null,breadth:null,turnover:NaN,valuation:{},foreignNet:NaN,marginChg:NaN,marginBal:NaN,errors:[],chipSource:{foreign:"",margin:""}};
 var CHIP={loaded:false,loading:false,days:[],byCode:{},sectors:[],error:null};
 
@@ -585,7 +585,7 @@ function loadSnapshotChip(ds){
     return hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
   });
   return snapJob.then(function(s){
-    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market||null;SNAP.financials=s.financials||null;
+    if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market||null;SNAP.financials=s.financials||null;SNAP.index_series=s.index_series||null;SNAP.cross_asset=s.cross_asset||null;
       renderIntl();}
     if(s&&s.date===ds){
       if(s.bfi82u&&applyForeign(s.bfi82u)){got.foreign=true;M.chipSource.foreign=s.__backend?"後端快照":"快照"}
@@ -627,7 +627,7 @@ function loadMarket(){
   var snapMarketJob=backendSnapshot().catch(function(){
     return fetchJSON("data/snapshot.json?ts="+Date.now(),8000);
   }).then(function(s){
-    if(s&&s.market&&s.market.date){SNAP.date=s.date;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market;renderIntl();}
+    if(s&&s.market&&s.market.date){SNAP.date=s.date;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;SNAP.market=s.market;SNAP.index_series=s.index_series||SNAP.index_series;SNAP.cross_asset=s.cross_asset||SNAP.cross_asset;renderIntl();}
     return s;
   }).catch(function(){return null});
   var attempts=[];
@@ -1267,7 +1267,7 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,18);
-  var W=720,H=460,pad=54;
+  var W=560,H=520,pad=40;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動 */
   var pool=top;
   if(replay&&SECTOR_HIST.days.length){
@@ -1278,10 +1278,12 @@ function renderSectors(day){
   var maxX=Math.max.apply(null,pool.map(function(g){return Math.abs(g.amt)}).concat([1]));
   var maxY=Math.max.apply(null,pool.map(function(g){return Math.abs(g.pct)}).concat([1]));
   var maxA=Math.max.apply(null,pool.map(function(g){return g.amount}).concat([1]));
-  function X(v){return W/2+v/maxX*(W/2-pad)}
-  function Y(v){return H/2-v/maxY*(H/2-pad)}
+  /* 平方根刻度：半導體法人金額遠大於其他族群，線性軸會把其餘泡泡
+     全壓在中心重疊難讀；sqrt 保持正負/象限/排序不變，只把中心攤開。 */
+  function X(v){return W/2+Math.sign(v)*Math.sqrt(Math.abs(v)/maxX)*(W/2-pad)}
+  function Y(v){return H/2-Math.sign(v)*Math.sqrt(Math.abs(v)/maxY)*(H/2-pad)}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 18 大板塊"
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 18 大板塊 · 軸為平方根刻度（攤開中心泡泡）· 圖上只標主要族群，完整排序看下方清單"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1921,7 +1923,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222g",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222h",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2172,5 +2174,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222g"></script></body>
+<script src="enhance.js?v=20261222h"></script></body>
 </html>

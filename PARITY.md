@@ -107,3 +107,11 @@
 - 溫度 gauge：h10 空間漸層 #2c7a5c→#6f9a52 30%→#c79a2e 55%→#c14b5a，白刻度線。
 - compact 價格 bar 維持 22f 規格（四分區 exact 色/公式/膠囊 auto-grow）。
 - 資產版本 20261222g、SW cache v11。未 live 手機截圖複查。
+
+## 2026-12-22h 指數/跨資產快照預算＋潮汐手機重設計
+- 根因：指數位置 bar 與跨資產 bar 靠瀏覽器直抓 Yahoo（無 CORS/被擋），live 實開兩條 bar 都不渲染、只剩缺口文案。
+- scripts/update_snapshot.py 新增 fetch_index_series()（^TWII 1 年日線收盤，Yahoo 日線落後一根時以 meta regularMarketPrice 補最後一根）與 fetch_cross_asset()（^TWII/SPY/UUP/TLT/GLD 近 5/20 交易日%，同前端舊公式），嵌入 snapshot.index_series / snapshot.cross_asset；抓取失敗保留上一份預算（跨日期存活，同 financials），不造假。workflow 既有 commit 清單含 data/snapshot.json，排程自動更新。
+- 前端快照優先：SNAP 新增 index_series/cross_asset（兩條 snapshot 載入路徑都接），enhance loadExtras 先讀快照、缺件才直抓 snapshot.json、再缺才 Yahoo 直抓/代理備援。
+- 已實抓併入現有 snapshot（2026-12-21 定版）：index_series 241 根、最後 20261221=39,520.69；120 日高 49,823/低 36,033、月線 39,105、季線 43,145（與空間盤點值一致）；cross_asset 台股 +6.73%、SPY +4.88%、UUP -2.01%、TLT -2.87%、GLD -1.21%（各帶 last_date）。
+- 潮汐手機重設計：預設 100% 全圖（移除手機 160% 裁切）；畫布 720×460→560×520（手機有效標籤字級約 6.8→9.4px，標籤 15px/副標 12.5px）；軸改平方根刻度攤開中心（象限/排序不變，caption 明示）；enhance 碰撞分散（90 次迭代、彈簧回數據位置、邊界夾擠，dataset 記上次寫入位置防回放漂移）；圖上只標 top 族群（依泡泡大小、最多 10、貪婪碰撞略過、tier1 引線），下方排序清單為主要閱讀（caption 與縮放列文案明示）。本地以 sector-history 20261221 真資料模擬：泡泡重疊 11→0 對，標出 7 個主要族群。
+- 資產版本 20261222h、SW cache v12。未 live 手機截圖複查（需瀏覽器實開確認 bar 渲染與潮汐可讀性）。
