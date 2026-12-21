@@ -1,0 +1,17 @@
+name = "taiwan-stock-decision-api"
+main = "worker.js"
+compatibility_date = "2026-12-21"
+workers_dev = true
+
+# Cron Triggers are UTC. Asia/Taipei 08:35/15:15/16:45/17:10/21:15 weekdays
+# = UTC 00:35/07:15/08:45/09:10/13:15 (free plan: max 5 triggers/account).
+[triggers]
+crons = ["35 0 * * 1-5", "15 7 * * 1-5", "45 8 * * 1-5", "10 9 * * 1-5", "15 13 * * 1-5"]
+
+# Create with: npx wrangler kv namespace create RECORDS
+# then paste the returned id below (and preview_id if shown).
+[[kv_namespaces]]
+binding = "RECORDS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secret (never commit): npx wrangler secret put API_TOKEN

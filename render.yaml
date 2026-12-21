@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: taiwan-stock-decision-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: ./deploy/render
+    healthCheckPath: /api/health
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://leharold.github.io
+      - key: API_TOKEN
+        generateValue: true

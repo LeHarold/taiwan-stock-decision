@@ -1,0 +1,113 @@
+// Taiwan stock decision backend — Cloudflare Workers edition (free tier).
+// Snapshot/sector data are produced by GitHub Actions into the repo and
+// proxied/cached here; intraday prices proxy TWSE MIS; decision records
+// persist in Workers KV (binding: RECORDS). No secrets in code:
+// set API_TOKEN via `wrangler secret put API_TOKEN`.
+const RAW = "https://raw.githubusercontent.com/LeHarold/taiwan-stock-decision/main/data/";
+const CORS_ORIGINS = ["https://leharold.github.io"];
+
+function corsHeaders(req) {
+  const origin = req.headers.get("Origin") || "";
+  const h = { "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+              "Access-Control-Allow-Headers": "Content-Type,Authorization" };
+  if (CORS_ORIGINS.includes(origin)) h["Access-Control-Allow-Origin"] = origin;
+  return h;
+}
+function json(req, obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(req) } });
+}
+async function fetchData(env, name) {
+  if (env.RECORDS) {
+    const cached = await env.RECORDS.get("cache:" + name);
+    if (cached) return JSON.parse(cached);
+  }
+  const r = await fetch(RAW + name, { cf: { cacheTtl: 300 } });
+  if (!r.ok) return null;
+  const data = await r.json();
+  if (env.RECORDS) await env.RECORDS.put("cache:" + name, JSON.stringify(data),
+    { expirationTtl: 900 });
+  return data;
+}
+async function intraday(symbols) {
+  const ex = symbols.map(s => `tse_${s}.tw`).join("|");
+  const url = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" +
+    encodeURIComponent(ex) + "&json=1&delay=0&_=" + Date.now();
+  const r = await fetch(url, { headers: {
+    "User-Agent": "Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)",
+    "Referer": "https://mis.twse.com.tw/stock/index.jsp" } });
+  const raw = await r.json();
+  const num = (o, k) => { const v = parseFloat(String(o[k] ?? "").replace(/,/g, ""));
+    return Number.isFinite(v) ? v : null; };
+  return { source: "TWSE MIS (mis.twse.com.tw)",
+    note: "公開資訊約有數十秒至1分鐘延遲，非零延遲即時行情",
+    fetched_at: new Date().toISOString(), cache_seconds: 45,
+    items: (raw.msgArray || []).map(o => ({ symbol: o.c, name: o.n,
+      price: num(o, "z"), open: num(o, "o"), high: num(o, "h"), low: num(o, "l"),
+      prev_close: num(o, "y"), volume_lots: num(o, "v"), time: o.t, date: o.d })) };
+}
+
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
+    try {
+      if (u.pathname === "/api/health") {
+        const snap = await fetchData(env, "snapshot.json");
+        return json(req, { ok: true, platform: "cloudflare-workers",
+          time: new Date().toISOString(), snapshot_date: snap?.date ?? null,
+          records_enabled: !!env.RECORDS,
+          push: { send_enabled: false, note: "Web Push 未在 Workers 版啟用" } });
+      }
+      if (u.pathname === "/api/snapshot" || u.pathname === "/api/sector-history") {
+        const name = u.pathname.endsWith("snapshot") ? "snapshot.json" : "sector-history.json";
+        const data = await fetchData(env, name);
+        return data ? json(req, data) : json(req, { error: "no data yet" }, 404);
+      }
+      if (u.pathname === "/api/bootstrap") {
+        const [snapshot, sector_history] = await Promise.all([
+          fetchData(env, "snapshot.json"), fetchData(env, "sector-history.json")]);
+        return json(req, { snapshot, sector_history });
+      }
+      if (u.pathname === "/api/intraday") {
+        const symbols = (u.searchParams.get("symbols") || "").split(",")
+          .map(s => s.trim()).filter(s => /^[0-9A-Za-z]{4,6}$/.test(s)).slice(0, 50);
+        if (!symbols.length) return json(req, { error: "symbols required, e.g. ?symbols=2330,2308" }, 400);
+        return json(req, await intraday(symbols));
+      }
+      if (u.pathname === "/api/records" && req.method === "GET") {
+        if (!env.RECORDS) return json(req, { error: "KV binding RECORDS not configured" }, 501);
+        const raw = await env.RECORDS.get("records");
+        return json(req, { records: raw ? JSON.parse(raw) : [] });
+      }
+      if (u.pathname === "/api/records" && req.method === "POST") {
+        if (!env.RECORDS) return json(req, { error: "KV binding RECORDS not configured" }, 501);
+        if (env.API_TOKEN && req.headers.get("Authorization") !== `Bearer ${env.API_TOKEN}`)
+          return json(req, { error: "unauthorized" }, 401);
+        const body = await req.json();
+        const raw = await env.RECORDS.get("records");
+        const records = raw ? JSON.parse(raw) : [];
+        const rec = { id: Date.now(), created_at: body.created_at || new Date().toISOString(),
+          symbol: body.symbol ?? null, name: body.name ?? null, action: body.action ?? null,
+          price: body.price ?? null, qty: body.qty ?? null, reason: body.reason ?? null,
+          temperature: body.temperature ?? null, note: body.note ?? null };
+        records.unshift(rec);
+        await env.RECORDS.put("records", JSON.stringify(records.slice(0, 500)));
+        return json(req, { id: rec.id }, 201);
+      }
+      if (u.pathname === "/api/push/vapid-public-key")
+        return json(req, { publicKey: null, enabled: false });
+      return json(req, { error: "not found" }, 404);
+    } catch (e) { return json(req, { error: String(e) }, 502); }
+  },
+  // Cron: warm KV cache after GitHub Actions snapshot runs (UTC crons in wrangler.toml).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      for (const name of ["snapshot.json", "sector-history.json"]) {
+        const r = await fetch(RAW + name);
+        if (r.ok && env.RECORDS)
+          await env.RECORDS.put("cache:" + name, await r.text(), { expirationTtl: 900 });
+      }
+    })());
+  }
+};
