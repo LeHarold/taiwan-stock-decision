@@ -8,15 +8,13 @@ html[data-theme=light] .notice{background:#fff7dd}html[data-theme=light] .err{ba
 header.top,nav.bottom{transition:transform .28s ease}
 body.bars-hidden header.top{transform:translateY(-110%)}
 body.bars-hidden nav.bottom{transform:translateY(110%)}
-nav.bottom .in{grid-template-columns:repeat(8,1fr)!important}
-nav.bottom button{font-size:.68rem!important;padding:8px 1px 6px!important}
+nav.bottom .in{grid-template-columns:repeat(6,1fr)!important}
+nav.bottom button{font-size:.78rem!important;padding:8px 1px 6px!important;white-space:nowrap}
 mark.hl-bull{background:var(--hl-bull);color:inherit;padding:0 3px;border-radius:3px;font-weight:800}
 mark.hl-bear{background:var(--hl-bear);color:inherit;padding:0 3px;border-radius:3px;font-weight:800}
 mark.hl-warn{background:var(--hl-warn);color:inherit;padding:0 3px;border-radius:3px;font-weight:800}
 .gloss{border-bottom:2px dotted var(--amber);cursor:pointer}
-#enh-bar{position:fixed;right:10px;bottom:76px;z-index:55;display:flex;gap:6px;align-items:center;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:6px 8px;border-radius:999px;font-size:12px;box-shadow:0 6px 20px #0004;transition:transform .28s}
-#enh-bar button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 10px;min-height:32px}
-body.bars-hidden #enh-bar{transform:translateY(180%)}
+#enh-bar{display:inline-flex;gap:6px;align-items:center}
 .act{margin-top:26px}.act-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .act-head .no{background:var(--amber);color:#171200;font-weight:900;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;flex:none}
 .act-head h2{margin:0;font-size:1.15rem}.bridge{color:var(--muted);text-align:center;margin:18px 0 0;font-size:.9rem}
@@ -66,3 +64,15 @@ html[data-theme=light] .map-node{fill:#17202b}
 text.b-label{font-size:11px}
 text.b-sub{font-size:9.5px;fill:#fff;pointer-events:none;font-weight:700}
 .fresh{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+/* Space alignment: light-first, single column, readable dropdowns */
+.wrap,.topin,.statusbar,nav.bottom .in{max-width:980px}
+.controls label{flex:1 1 168px;min-width:168px}
+.controls select{width:100%;text-overflow:clip;font-size:.92rem;padding-right:28px}
+.card{border-radius:16px}
+html[data-theme=light] .tag.buy{color:#b4233a;background:#ffe9ec;border-color:#f3b8c2}
+html[data-theme=light] .tag.sell{color:#0c6b4a;background:#e2f5ec;border-color:#a9ddc8}
+html[data-theme=light] .tag.hold{color:#7a5b00;background:#fff3cf;border-color:#ecd28a}
+html[data-theme=light] .b-label{fill:#17202b}
+html[data-theme=light] circle.bub{stroke:#fff}
+details#watchManage>summary{cursor:pointer;margin-bottom:12px}

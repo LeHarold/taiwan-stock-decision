@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a0d13">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f6fa">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,8 +21,8 @@ if(/(^|\.)github\.io$/.test(location.hostname)||location.hostname==="localhost"|
 }
 </script>
 <link rel="icon" href="data:,">
-<title>台股每日決策 · 公開版</title>
-<meta name="description" content="台股盤後決策工具：市場溫度、持股調節、價值候選、法人籌碼日報、板塊資金四象限。資料直抓證交所公開資料，持股只存你的瀏覽器。">
+<title>台股每日決策</title>
+<meta name="description" content="台股盤後決策工具：市場溫度、持股調節、價值候選、法人籌碼日報、族群潮汐圖。資料直抓證交所公開資料，持股只存你的瀏覽器。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -123,7 +123,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
   <div class="topin">
     <h1>台股每日決策</h1>
     <span class="pill" id="marketState">載入中…</span>
-    <span class="pill">公開版 · 資料存本機</span>
     <span class="pill" id="backendPill">後端：未設定</span>
     <span style="flex:1"></span>
     <button class="btn primary" id="installBtn" type="button" hidden>安裝 App</button>
@@ -146,7 +145,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
         </div>
         <div class="gauge"><i id="tempNeedle" style="left:50%"></i></div>
         <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
-        <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超、融資變化與外資台指期淨部位加權（公式見「說明」頁），不是預測。</p>
+        <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超、融資變化與外資台指期淨部位加權（公式見頁首「設定」），不是預測。</p>
       </div>
       <div class="card">
         <div class="kicker">加權指數 · 收盤定版</div>
@@ -173,7 +172,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </section>
 
   <section>
-    <div class="sec-head"><h2>觀察股</h2><span class="muted small">在「持股」頁新增 / 刪除</span></div>
+    <div class="sec-head"><h2>觀察股</h2><span class="muted small">在「觀察股」頁管理</span></div>
     <div class="card"><div class="rows" id="watchRows"><div class="muted">載入中…</div></div></div>
   </section>
 
@@ -220,7 +219,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <!-- 板塊 -->
 <div class="tab" id="tab-sector">
   <section style="margin-top:6px">
-    <div class="sec-head"><h2>板塊資金四象限</h2><span class="muted small">橫軸：法人買賣超金額（估算）· 縱軸：板塊平均漲跌 · 泡泡大小：成交金額。點泡泡下鑽成分股（最新一日）</span></div>
+    <div class="sec-head"><h2>族群潮汐圖</h2><span class="muted small">橫軸：法人買賣超金額（估算）· 縱軸：板塊平均漲跌 · 泡泡大小：成交金額。點泡泡下鑽成分股（最新一日）</span></div>
     <div class="card replay" id="replayBar">
       <button type="button" class="btn" id="replayPlay" disabled>▶ 回放</button>
       <input type="range" id="replayRange" min="0" max="0" step="1" value="0" disabled aria-label="回放日期滑桿">
@@ -236,7 +235,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     </div>
   </section>
   <section>
-    <div class="sec-head"><h2>板塊廣度</h2><span class="muted small">避免被單一權值股誤導：同時看「幾檔在買」與主要貢獻股</span></div>
+    <div class="sec-head"><h2>族群廣度</h2><span class="muted small">避免被單一權值股誤導：同時看「幾檔在買」與主要貢獻股</span></div>
     <div class="card"><div class="rows" id="sectorRows"><div class="muted">載入中…</div></div></div>
   </section>
 </div>
@@ -594,7 +593,7 @@ function loadMarket(){
   }).catch(function(e){
     $("statusBar").innerHTML='<b>抓取失敗</b>：無法連到證交所公開資料（'+esc(e.message)+'）。請檢查網路後按「立即更新」重試；你的持股資料仍保存在本機。';
     $("tempLabel").textContent="尚無資料";$("tempWhy").textContent="抓取失敗，尚無資料可計算溫度。按右上「立即更新」重試。";
-    $("holdingCards").innerHTML='<div class="card muted">抓取失敗，尚無行情可判斷。你的持股清單在「持股」頁，資料仍保存在本機。</div>';
+    $("holdingCards").innerHTML='<div class="card muted">抓取失敗，尚無行情可判斷。你的持股清單在「觀察股」頁，資料仍保存在本機。</div>';
     $("watchRows").innerHTML='<div class="muted">抓取失敗，尚無行情。</div>';
     $("candidateRows").innerHTML='<div class="muted">抓取失敗，尚無資料可篩選。</div>';
     renderPortfolio();
@@ -834,11 +833,11 @@ function renderWatch(){
     var intra=BACKEND.intraday[w.code];
     return stockRow(intra?{code:s.code,name:s.name,close:intra.price,diff:intra.price-intra.prev_close,pct:intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:0,vol:(intra.volume_lots||0)*1000}:s,
       (w.sample?' <span class="tag sample">範例</span>':"")+(intra?' <span class="tag hold">盤中 '+esc(intra.time||"")+"</span>":"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
-  }).join(""):'<div class="muted">尚無觀察股，到「持股」頁新增。</div>';
+  }).join(""):'<div class="muted">尚無觀察股，到「觀察股」頁新增。</div>';
 }
 function renderHoldings(){
   var box=$("holdingCards");
-  if(!state.holdings.length){box.innerHTML='<div class="card muted">尚無持股。到「持股」頁新增後，這裡會依買入區 / 停損 / 目標給調節提示。</div>';return}
+  if(!state.holdings.length){box.innerHTML='<div class="card muted">尚無持股。到「觀察股」頁新增後，這裡會依買入區 / 停損 / 目標給調節提示。</div>';return}
   box.innerHTML=state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
     var intra=BACKEND.intraday[h.code];
@@ -1225,7 +1224,7 @@ function renderSectors(day){
     });
     $("bubbleCaption").textContent=caption;
   }else{
-    var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="板塊資金四象限泡泡圖">'
+    var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖">'
       +'<rect x="'+(W/2)+'" y="0" width="'+(W/2)+'" height="'+(H/2)+'" fill="#f6465d" opacity="0.05"/>'
       +'<rect x="0" y="'+(H/2)+'" width="'+(W/2)+'" height="'+(H/2)+'" fill="#2ebd85" opacity="0.05"/>'
       +'<line x1="'+(W/2)+'" y1="0" x2="'+(W/2)+'" y2="'+H+'" stroke="#2a3247"/>'
@@ -1482,7 +1481,7 @@ function renderDetail(){
     +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":"")
     +'<h3 style="margin-top:14px">法人籌碼</h3><div>'+chipHtml+"</div>"
     +'<div class="chips" style="margin-top:16px"><button type="button" id="addWatchBtn">加入觀察股</button><button type="button" id="addHoldingBtn">加入持股（1 張）</button></div>'
-    +'<p class="small muted">加入後可在「持股」頁改股數 / 成本；資料只存本機。</p>';
+    +'<p class="small muted">加入後可在「觀察股」頁改股數 / 成本；資料只存本機。</p>';
   $("detailBody").querySelectorAll("[data-mode]").forEach(function(b){b.onclick=function(){detail.mode=b.dataset.mode;renderDetail()}});
   $("detailBody").querySelectorAll("[data-range]").forEach(function(b){b.onclick=function(){detail.range=+b.dataset.range;renderDetail()}});
   var bb=$("detailBody").querySelector("[data-bb]");if(bb)bb.onclick=function(){detail.bb=!detail.bb;renderDetail()};
@@ -1888,7 +1887,7 @@ function promptInstall(){
     if(hint)hint.textContent=isIOS()
       ?"iPhone/iPad：用 Safari 開公開版網址，按分享按鈕 →「加入主畫面」。"
       :"瀏覽器尚未提供一鍵安裝（可能已安裝過，或需先互動/停留一會）。也可從瀏覽器選單選「安裝應用程式／加入主畫面」。";
-    var t=document.querySelector('[data-tab="about"]');if(t)t.click();
+    var t=document.getElementById("enh-settings");if(t)t.click();
     return;
   }
   deferredInstall["prompt"]();

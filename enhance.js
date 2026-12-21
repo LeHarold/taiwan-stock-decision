@@ -13,10 +13,12 @@ const CL=n=>n>0?"up":n<0?"down":"muted";
 const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
 
 /* theme + auto-hide bars */
-const savedTheme=localStorage.getItem("theme");if(savedTheme)document.documentElement.dataset.theme=savedTheme;
-const bar=document.createElement("div");bar.id="enh-bar";
-bar.innerHTML=`<button id="enh-theme" type="button">淺色/深色</button><span id="enh-fresh">靜態模式</span>`;
-document.body.appendChild(bar);
+document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
+const bar=document.createElement("span");bar.id="enh-bar";
+bar.innerHTML=`<button class="btn" id="enh-theme" type="button">淺色/深色</button> <button class="btn" id="enh-settings" type="button">設定</button><span id="enh-fresh" hidden></span>`;
+q(".topin").appendChild(bar);
+q("#enh-settings").onclick=()=>{qa("nav.bottom button").forEach(x=>x.classList.remove("on"));
+  qa(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-about"));window.scrollTo({top:0});scheduleGloss();};
 q("#enh-theme").onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=t;localStorage.setItem("theme",t);};
 let lastY=scrollY;addEventListener("scroll",()=>{const y=scrollY;
@@ -30,7 +32,7 @@ addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值
   <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted">載入行情後計算…</div></div></div>
   <p class="small muted" style="line-height:1.7">靜態版缺財報品質欄位（營益率/負債比/營收），品質分以估值推估 ROE（PB÷PE）、成交金額與量價代理，公式揭露於每列；與空間版財報門檻不完全相同，不假裝。</p></section>`);
 addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察名單</h2>
-  <span class="muted small">價格位置 bar＋距買入區；新增/刪除在「持股」頁，資料只存本機</span></div>
+  <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
   <div class="controls"><label>排序<select id="watchSort">
     <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
@@ -46,18 +48,32 @@ addTab("map",`<section style="margin-top:6px"><div class="sec-head"><h2>產業�
   <div class="card"><div class="rows" id="mapRows"></div></div></section></section>`);
 
 const nav=q("nav.bottom .in");
-const labels={decision:"總覽",chip:"策略",sector:"族群",portfolio:"持股",about:"說明"};
-qa("nav.bottom button").forEach(b=>{const t=labels[b.dataset.tab];if(t)b.childNodes[1].textContent=t;});
-[["value","◆","價值"],["watch","☆","觀察"],["map","◎","地圖"]].forEach(([id,icon,label],i)=>{
-  const b=document.createElement("button");b.type="button";b.dataset.tab=id;
-  b.innerHTML=`<span>${icon}</span>${label}`;
-  nav.insertBefore(b,nav.children[1+i]);
+/* Space parity: exactly 6 tabs, same order/names; 持股/說明 folded out of nav */
+const SPACE_TABS=[["decision","◎","總覽"],["value","◆","價值候選"],["watch","☆","觀察股"],
+ ["sector","◐","族群潮汐"],["chip","◍","策略"],["map","◎","產業地圖"]];
+const origBtns={};qa("nav.bottom button").forEach(b=>origBtns[b.dataset.tab]=b);
+nav.innerHTML="";
+SPACE_TABS.forEach(([id,icon,label])=>{
+  let b=origBtns[id];
+  if(!b){b=document.createElement("button");b.type="button";b.dataset.tab=id;}
+  b.innerHTML=`<span>${icon}</span>${label}`;b.classList.toggle("on",id==="decision");
+  nav.appendChild(b);
   b.onclick=()=>{qa("nav.bottom button").forEach(x=>x.classList.toggle("on",x===b));
     qa(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-"+id));window.scrollTo({top:0});
-    if(id==="value")renderValue();if(id==="watch")renderWatchParity();if(id==="map")renderMap();};
+    if(id==="value")renderValue();if(id==="watch")renderWatchParity();if(id==="map")renderMap();
+    scheduleGloss();enhanceTide();};
 });
+/* fold portfolio management into watch tab (Space has no 持股 tab) */
+(function(){const pf=q("#tab-portfolio"),wt=q("#tab-watch");if(!pf||!wt)return;
+  const det=document.createElement("details");det.id="watchManage";det.style.marginTop="18px";
+  det.innerHTML=`<summary class="btn" style="display:inline-block">管理觀察名單 / 備份 / 紀錄</summary>`;
+  while(pf.firstChild)det.appendChild(pf.firstChild);
+  wt.appendChild(det);pf.remove();})();
 /* existing nav buttons must also deactivate parity tabs (their handler toggles all .tab) — ok */
 
+/* strategy tab order: boards first like Space */
+(function(){const chip=q("#tab-chip");if(!chip)return;const secs=[...chip.querySelectorAll(":scope > section")];
+  if(secs.length>=3){chip.appendChild(secs[0]);chip.appendChild(secs[1]);}})();
 /* glossary: dotted underline, first occurrence per tab view */
 const G={"本益比":"股價÷每股盈餘。越低通常越便宜，但獲利在高峰時會失真。","殖利率":"股利÷股價。越高領息越多，要確認股利來源穩定。","淨值比":"股價÷每股淨值。低於 1 代表股價低於帳面價值。","月線":"近 20 日平均價。站上偏強、跌破偏弱。","季線":"近 60 日平均價，中期趨勢分界。","法人":"外資、投信、自營商等機構。連買代表機構持續進場。","融資":"向券商借錢買股。融資暴增代表散戶槓桿高，跌時易多殺多。","融資維持率":"擔保品價值÷融資借款。太低會被追繳補錢。","追繳":"融資維持率不足，券商要求補繳保證金。","籌碼":"股票在誰手上、買賣力道如何。","停損":"跌到預設價就出場，先控制虧損。","停利":"漲到目標分批出場，鎖定獲利。","買入區":"評估後價格合理、可分批買的區間。","追價上限":"超過就不追，避免買在情緒高點。","風險報酬比":"潛在獲利÷潛在虧損。越高代表賠小賺大。","ROE":"股東權益報酬率。用股東的錢賺錢的效率。","ETF":"一籃子股票的基金，可像股票買賣。","大戶":"持股比例高的大股東，集保每週公布。","連買":"法人連續多日買超。","P/C":"選擇權賣權/買權未平倉比。偏高代表避險需求高。","VIX":"美股恐慌指數。越高市場越害怕。","處置股":"交易異常被證交所處置，撮合變慢、可能要預收款。","除息":"發股利當天股價扣除股利金額。","正2":"兩倍槓桿 ETF，每日重置，長期持有會耗損。","蓄勢待發":"量價與籌碼轉強但尚未突破的狀態整理，非買賣建議。","市值":"股價×股數，公司總價值。","週轉率":"成交量÷流通股數，代表交易熱度。"};
 let glossTimer=null;
@@ -101,6 +117,7 @@ async function levelsFor(code){
 const decision=q("#tab-decision");
 const parity=document.createElement("div");parity.id="parityOverview";
 decision.insertBefore(parity,decision.firstChild);
+decision.querySelectorAll(":scope > section").forEach(s=>{s.hidden=true;});
 let sectorHist=null,marginRows=null,tdcc=null,crossAsset=null,parityKey="";
 
 async function fetchJSON2(url,timeout=15000){
@@ -273,8 +290,24 @@ function renderParity(){
   </div>
   <p class="bridge">錢流看完了，最後看個股訊號 ↓</p>
   <div class="act"><div class="act-head"><span class="no">3</span><h2>那我該看哪幾檔？</h2></div>
+    <div class="card" style="margin-bottom:12px"><h3>追蹤提醒摘要</h3><div class="rows">
+      ${state.watch.map(w=>{const s=M.stocks[w.code];const st=CHIP.loaded?streak(w.code):0;
+        return `<button type="button" class="row" data-stock="${w.code}"><span>${w.code} ${esc2(s?s.name:(w.name||""))}
+        ${st>=2?`<span class="tag buy">法人連買 ${st} 日</span>`:st<=-2?`<span class="tag sell">法人連賣 ${-st} 日</span>`:""}</span>
+        <b class="mono ${s?CL(s.pct):""}">${s?F(s.close,2)+"（"+SF(s.pct)+"%）":"查無收盤"}</b></button>`;}).join("")
+        ||'<div class="muted">尚無觀察股，在「觀察股」頁管理區新增。</div>'}
+    </div></div>
     ${signalCards()}
+    <div class="card" style="margin-top:12px"><h3>今日行動清單</h3>
+      <ul style="margin:6px 0;padding-left:18px;line-height:1.8">
+        <li>先看結論：今日結構 ${hl(verdict,vk)}，溫度 ${temp.score}/100${temp.score>=80?"，過熱不追價":temp.score<=35?"，冰點分批觀察":""}</li>
+        <li>觀察股有連買/接近買入區者，點開看價格 bar 與停損再決定</li>
+        <li>價值候選先看前三名與便宜原因，不因便宜直接買</li>
+      </ul>
+      <button type="button" class="btn primary" id="goValue">看價值候選前三名 →</button>
+    </div>
   </div>`;
+  const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   const bw=q("#batchWatch");
   if(bw)bw.onclick=()=>{bigTop.forEach(x=>{if(!state.watch.some(w=>w.code===x.code))
     state.watch.push({code:x.code,name:M.stocks[x.code].name,note:"大戶Top5"});});
@@ -363,7 +396,7 @@ function renderValueRows(){
 /* ---------- Watch parity ---------- */
 async function renderWatchParity(){
   const box=q("#watchParityRows");if(!box||!window.M||!M.date)return;
-  if(!state.watch.length){box.innerHTML='<div class="muted">尚無觀察股，到「持股」頁新增。</div>';return;}
+  if(!state.watch.length){box.innerHTML='<div class="muted">尚無觀察股，在下方管理區新增。</div>';return;}
   const items=[];
   for(const w of state.watch){
     const s=M.stocks[w.code];const lv=s?await levelsFor(w.code):null;
