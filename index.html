@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222e"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222f"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -131,7 +131,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </div>
   <div class="statusbar" id="statusBar">判斷依據：載入中…（今日收盤定版）</div>
   <div class="searchwrap">
-    <input id="globalSearch" type="search" autocomplete="off" placeholder="搜尋代號 / 名稱 / 產業（例：2330）">
+    <input id="globalSearch" type="search" autocomplete="off" placeholder="搜尋代號 / 名稱">
     <div id="searchResults" class="search-results" hidden></div>
   </div>
 </header>
@@ -287,7 +287,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <div class="tab" id="tab-map"><section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
   <span class="muted small">開源地圖 Leaflet＋OpenStreetMap 圖磚（載不到自動退回內建地圖）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
   <div class="controls">
-    <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：NVIDIA、台積電、2330"></label>
+    <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：台積電、2330"></label>
     <label>產業篩選<select id="mapIndustry"><option value="">全部產業</option></select></label>
   </div>
   <div id="mapBox"></div><div class="card" id="mapInfo" style="margin-top:12px">點任一圓圈顯示公司身分與箭頭。</div>
@@ -1921,7 +1921,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222e",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222f",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2172,5 +2172,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222e"></script></body>
+<script src="enhance.js?v=20261222f"></script></body>
 </html>

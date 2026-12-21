@@ -64,7 +64,7 @@ addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察
 addTab("map",`<section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
   <span class="muted small">內建海岸線地圖（零外部圖磚依賴）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
   <div class="controls">
-    <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：NVIDIA、台積電、2330"></label>
+    <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：台積電、2330"></label>
     <label>產業篩選<select id="mapIndustry"><option value="">全部產業</option></select></label>
   </div>
   <div id="mapBox"></div><div class="card" id="mapInfo" style="margin-top:12px">點任一圓圈顯示公司身分與箭頭。</div>
@@ -219,11 +219,11 @@ function priceBar(price,lv,compact=true){
   const state=price<=lv.stop?"已跌破停損":price<lv.buyLo?"低於買入區（接近停損，謹慎）":price<=lv.buyHi?"在買入區":price>lv.chase?"高於追價上限（不追價）":"買入區上方、未過追價上限";
   const tone=price<=lv.stop?"bear":price<lv.buyLo?"warn":price<=lv.buyHi?"bull":price>lv.chase?"warn":"warn";
   return `<span class="pbar block" role="img" aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；距買入區上緣 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
-    <span class="pbar-price mono" style="left:${Math.max(7,Math.min(93,pos(price)))}%">${F(price,2)}</span>
+    <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
     <span class="pbar-track block">${seg(lo,lv.buyLo,"rgba(58,169,126,.50)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.60)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.55)")}${seg(lv.chase,hi,"rgba(224,90,107,.20)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
     ${compact?"":`<span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>停利2/目標 ${F(lv.tp2,2)}</span></span>`}
-    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark> 距買入區上緣 ${SF(distBuy,1)}% · 距目標 ${SF(distTarget,1)}%</span></span>`;
+    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}% · 距目標 ${SF(distTarget,1)}%</span></span></span>`;
 }
 function adviceFor(price,lv){
   if(!lv||!isFinite(price))return"資料不足";
@@ -540,7 +540,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22e。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22f。</p></footer>`;
   const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
     vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${x.composite}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
@@ -929,7 +929,7 @@ function renderMapSvg(){
     const r=c.curated?13:8;
     return `<g class="map-dot" data-map="${c.code}" transform="translate(${x},${y})">
       <circle r="${r}" fill="${IND_COLOR[c.industry]||"#94a3b8"}" fill-opacity="${mapSel===c.code?1:.75}"/>
-      <text y="3">${esc2(c.name.slice(0,4))}</text><title>${c.code} ${esc2(c.name)}</title></g>`;
+      <text y="3">${esc2(c.name)}</text><title>${c.code} ${esc2(c.name)}</title></g>`;
   }).join("");
   let arrows="";
   const sel=all.find(c=>c.code===mapSel);
@@ -1077,6 +1077,16 @@ async function renderMap(){
       arrow(selLL,ll,"#ea580c",x[0]+"（"+x[1]+"）");});
   }
   const placedLabels=[];
+  const labelOrder=list.slice().sort((a,b)=>
+    ((mapSel===b.code)-(mapSel===a.code))||((b.curated?1:0)-(a.curated?1:0))||
+    (((b.s&&b.s.amount)||0)-((a.s&&a.s.amount)||0)));
+  const labelOk=new Set();
+  labelOrder.forEach(c=>{
+    if(!(c.curated||mapSel===c.code))return;
+    const ll=jitterLL(c,all.indexOf(c));
+    const clash=placedLabels.some(p=>Math.abs(p[0]-ll[0])<0.20&&Math.abs(p[1]-ll[1])<0.30);
+    if(!clash||mapSel===c.code){placedLabels.push(ll);labelOk.add(c.code);}
+  });
   list.forEach((c,i)=>{
     const ll=jitterLL(c,all.indexOf(c));
     const r=c.curated?8:5;
@@ -1085,11 +1095,9 @@ async function renderMap(){
       fillOpacity:mapSel===c.code?1:.78}).addTo(leafletLayer);
     m.bindTooltip(`${c.code} ${c.name} · ${c.industry}`,{direction:"top"});
     m.on("click",()=>{selectMap(c.code,all);});
-    if(c.curated||mapSel===c.code){
-      const clash=placedLabels.some(p=>Math.abs(p[0]-ll[0])<0.11&&Math.abs(p[1]-ll[1])<0.16);
-      if(!clash||mapSel===c.code){placedLabels.push(ll);
-        L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
-          html:esc2(c.name.slice(0,4)),iconSize:null,iconAnchor:[-8,7]})}).addTo(leafletLayer);}
+    if(labelOk.has(c.code)){
+      L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
+        html:esc2(c.name),iconSize:null,iconAnchor:[-8,7]})}).addTo(leafletLayer);
     }
   });
   setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
@@ -1110,7 +1118,7 @@ async function renderMap(){
 }
 
 /* ---------- Tide chart: in-bubble labels + zoom ---------- */
-let tideZoom=1,tideBusy=false;
+let tideZoom=(window.innerWidth<640?1.6:1),tideBusy=false;
 function enhanceTide(){
   const card=q("#bubbleCard");if(!card||tideBusy)return;
   const svg=card.querySelector("svg");if(!svg)return;
@@ -1126,23 +1134,47 @@ function enhanceTide(){
   applyTideZoom();
   const secs=(window.CHIP&&CHIP.sectors)||[];
   tideBusy=true;
-  svg.querySelectorAll("text.b-label").forEach(t=>{
+  /* Only large bubbles get in-chart labels; the sorted list below the
+     chart is the primary read for the rest. Greedy collision skip by
+     bubble size, leader line for name-only labels offset above bubble. */
+  const items=[...svg.querySelectorAll("text.b-label")].map(t=>{
     const name=t.getAttribute("data-sector-label");
-    const g=secs.find(x=>x.name===name);if(!g)return;
+    const g=secs.find(x=>x.name===name);
     const circ=svg.querySelector(`circle.bub[data-sector="${CSS.escape(name)}"]`);
-    const r=circ?+circ.getAttribute("r"):20;
-    const x=t.getAttribute("x"),y=+t.getAttribute("y");
-    const tier=r>=30?3:r>=21?2:1; /* small bubbles: name only, no overlap mush */
-    const sig=[name,g.amt,g.pct,g.buy,x,y,tier].join("|");
-    if(t.dataset.sig===sig)return; /* avoid MutationObserver rewrite loop */
-    t.dataset.sig=sig;
-    t.innerHTML=tier===1?`<tspan x="${x}" dy="3">${esc2(name)}</tspan>`
-      :tier===2?`<tspan x="${x}" dy="-4">${esc2(name)}</tspan>
-        <tspan class="b-sub" x="${x}" dy="12">${YI(g.amt)}</tspan>`
-      :`<tspan x="${x}" dy="-12">${esc2(name)}</tspan>
-        <tspan class="b-sub" x="${x}" dy="13">${YI(g.amt)}</tspan>
-        <tspan class="b-sub" x="${x}" dy="12">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
+    const r=circ?+circ.getAttribute("r"):0;
+    const cx=circ?+circ.getAttribute("cx"):+t.getAttribute("x");
+    const cy=circ?+circ.getAttribute("cy"):+t.getAttribute("y");
+    return {t,name,g,r,cx,cy};
+  }).filter(x=>x.g).sort((a,b)=>b.r-a.r);
+  const placed=[];const leaders=[];
+  items.forEach(({t,name,g,r,cx,cy})=>{
+    const tier=r>=34?3:r>=26?2:r>=20?1:0;
+    const w=Math.max(name.length*12,64),h=tier===3?40:tier===2?28:15;
+    const ly=tier===1?cy-r-8:cy; /* name-only sits above bubble */
+    const box={x1:cx-w/2,x2:cx+w/2,y1:ly-h/2,y2:ly+h/2};
+    const clash=tier===0||placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
+    const sig=[name,g.amt,g.pct,g.buy,cx.toFixed(0),cy.toFixed(0),tier,clash?0:1].join("|");
+    if(t.dataset.sig!==sig){
+      t.dataset.sig=sig;
+      t.style.display=clash?"none":"";
+      if(!clash){
+        t.setAttribute("x",cx);t.setAttribute("y",ly);
+        t.innerHTML=tier===1?`<tspan x="${cx}" dy="3">${esc2(name)}</tspan>`
+          :tier===2?`<tspan x="${cx}" dy="-4">${esc2(name)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="12">${YI(g.amt)}</tspan>`
+          :`<tspan x="${cx}" dy="-12">${esc2(name)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="13">${YI(g.amt)}</tspan>
+            <tspan class="b-sub" x="${cx}" dy="12">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
+      }
+    }
+    if(!clash){placed.push(box);
+      if(tier===1)leaders.push(`<line class="b-leader" x1="${cx}" y1="${ly+5}" x2="${cx}" y2="${cy-r+2}"/>`);}
   });
+  let lg=svg.querySelector("g.b-leaders");
+  const leaderHtml=leaders.join("");
+  if(!lg){lg=document.createElementNS("http://www.w3.org/2000/svg","g");
+    lg.setAttribute("class","b-leaders");svg.appendChild(lg);}
+  if(lg.dataset.html!==leaderHtml){lg.dataset.html=leaderHtml;lg.innerHTML=leaderHtml;}
   tideBusy=false;
 }
 function applyTideZoom(){
