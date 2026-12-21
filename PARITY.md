@@ -83,3 +83,12 @@
 - 族群潮汐：泡泡標籤加 sig 防 MutationObserver 無限重寫（位置跳動）；縮放改寬度＋捲動容器，不再 transform 重疊裁切。
 - 資產版本 20261222d、SW cache v8。未 live 手機截圖驗證（需瀏覽器實開）。
 - 注意：data/financials.json 已隨本次 push 上線；之後由排程 snapshot 內嵌 financials 自動更新（既有 workflow 即可），standalone 檔需 workflow commit 清單加入 data/financials.json 才會同步更新（workflow 檔需手動改）。
+
+## 2026-12-22e live 實開 bug 修正
+- 價格 bar 狀態列被裁切/重疊下一卡：row 內 span 為 inline＋.cand-row overflow:hidden 裁掉狀態膠囊。改 .row>span display:block、cand-row overflow visible、.pbar 預留 56px（含現價標籤 padding-top 16＋狀態行 min-height）、slot/wrap min-height 64px。
+- 策略頁 price bar 重複 append ≥7 次：addDayBars 檢查 .price-bar 但 markup 是 .pbar-slot，每 1.2 秒重複插入。改檢查 .pbar-slot 並清除既有重複、插入後 hydrate。
+- 總覽骨架位移：移除 #parityOverview/結論卡任意 min-height（520/430/500），骨架與最終卡同結構，結論/紀律/情境預留行高。Async bar 加速：levels 3 個月先抓（不足才第 4 個月）、同股 pending 去重、localStorage 以資料日快取 levels、hydrate 並發 3→6。
+- 頁首截斷：statusbar 改換行不 ellipsis；搜尋 placeholder 縮短；控制 label nowrap；tag nowrap、名稱 keep-all 防孤字斷行。
+- 潮汐泡泡標籤重疊：依半徑分級（r<21 只族群名、21–29 名＋金額、≥30 三行），標籤加描邊光暈；族群頁 padding-bottom 96px＋圖例 margin，圖例不被底欄遮。地圖北部標籤貪婪碰撞略過（0.11°/0.16° 內只留一個，選中必顯示），標籤加底色 pill＋偏移錨點。
+- 螢光過量：結論卡 7 處→3 處（立場/溫度/提醒，空間規格），訊號卡 2→1、籌碼卡 2→1；螢光透明度降至 .20/.26。
+- 資產版本 20261222e、SW cache v9。未 live 手機截圖驗證（需瀏覽器實開複查）。

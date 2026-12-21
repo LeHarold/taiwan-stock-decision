@@ -361,3 +361,46 @@ footer{font-size:.75rem;line-height:1.55;margin-top:20px}
   .leaflet-map{height:48vh;min-height:300px}
   #mapBox{min-height:320px}
 }
+
+/* ===== 2026-12-22e: live-check bug fixes ===== */
+/* 1. Price bar state row clipped/overlapping: row inner span was inline,
+   .cand-row overflow:hidden clipped the state capsule. Make row content
+   block, reserve bar height incl. price label + state line, no clipping. */
+.row>span{display:block;min-width:0}
+.row{align-items:flex-start;height:auto}
+.cand-row{overflow:visible}
+.pbar{display:block;min-height:56px;margin-top:6px;padding:16px 0 2px;overflow:visible}
+.pbar-price{top:0}
+.pbar-state{margin-top:8px;min-height:1.45em}
+.pbar-slot{display:block;min-height:64px}
+.pbar-wrap{display:block;min-height:64px;margin-top:6px}
+.pb-labels{margin-top:6px;line-height:1.5}
+/* 3. Skeleton matches final conclusion card; no arbitrary min-height jump */
+#parityOverview{min-height:0}
+.conclusion-card{min-height:0}
+.conclusion-card .conclusion{min-height:2.6em}
+.conclusion-card .discipline{min-height:3.2em}
+.conclusion-card .notice{min-height:3.4em}
+@media(max-width:640px){#parityOverview{min-height:0}.conclusion-card{min-height:0}}
+/* 4. Header: status wraps instead of ellipsis; labels/badges never orphan */
+.statusbar{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5}
+#globalSearch::placeholder{font-size:.88rem}
+.controls label,.value-controls label,.vc-label{white-space:nowrap}
+.controls select,.value-controls select{min-width:0}
+.tag{white-space:nowrap;flex:none}
+.cand-title .name{white-space:nowrap}
+.row .name{overflow-wrap:normal;word-break:keep-all}
+.sec-head>span{white-space:normal}
+/* 5. Tide/map labels readable; legend clear of bottom nav */
+text.b-label{font-size:10.5px;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:3px;stroke-linejoin:round}
+html[data-theme=dark] text.b-label{stroke:rgba(10,13,19,.75)}
+text.b-sub{font-size:9px;paint-order:stroke;stroke:rgba(255,255,255,.7);stroke-width:2.5px;stroke-linejoin:round}
+html[data-theme=dark] text.b-sub{stroke:rgba(10,13,19,.7)}
+#tab-sector{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+#tab-sector .legend{margin-bottom:18px;scroll-margin-bottom:110px}
+.map-label{background:rgba(255,255,255,.82);border-radius:6px;padding:1px 5px;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+html[data-theme=dark] .map-label{background:rgba(18,22,31,.85)}
+.map-dot text{font-size:9px}
+/* 6. Highlights softer, Space-like (max ~3/card enforced in JS) */
+:root{--hl-bull:rgba(246,70,93,.20);--hl-bear:rgba(46,189,133,.20);--hl-warn:rgba(240,185,11,.26)}
+mark.hl-bull,mark.hl-bear,mark.hl-warn{padding:0 2px;font-weight:700}

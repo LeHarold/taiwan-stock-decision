@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222d"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222e"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -131,7 +131,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </div>
   <div class="statusbar" id="statusBar">判斷依據：載入中…（今日收盤定版）</div>
   <div class="searchwrap">
-    <input id="globalSearch" type="search" autocomplete="off" placeholder="搜尋股票代號 / 名稱 / 產業（例：2330、台積電、半導體）— 點選">
+    <input id="globalSearch" type="search" autocomplete="off" placeholder="搜尋代號 / 名稱 / 產業（例：2330）">
     <div id="searchResults" class="search-results" hidden></div>
   </div>
 </header>
@@ -1921,7 +1921,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222c",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222e",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2172,5 +2172,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222d"></script></body>
+<script src="enhance.js?v=20261222e"></script></body>
 </html>
