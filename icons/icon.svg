@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0a0d13"/>
+  <g stroke="#1c2433" stroke-width="2">
+    <path d="M128 64v384M256 64v384M384 64v384M64 128h384M64 256h384M64 384h384"/>
+  </g>
+  <circle cx="368" cy="150" r="72" fill="#12294d" stroke="#4d8dff" stroke-width="10"/>
+  <circle cx="150" cy="362" r="62" fill="#0b2e25" stroke="#2fbf8f" stroke-width="10"/>
+  <g>
+    <rect x="104" y="196" width="72" height="108" rx="14" fill="#f24d63"/>
+    <rect x="133" y="168" width="14" height="28" fill="#f24d63"/>
+    <rect x="133" y="304" width="14" height="36" fill="#f24d63"/>
+    <rect x="220" y="256" width="72" height="84" rx="14" fill="#2fbf8f"/>
+    <rect x="249" y="216" width="14" height="40" fill="#2fbf8f"/>
+    <rect x="249" y="340" width="14" height="36" fill="#2fbf8f"/>
+    <rect x="316" y="176" width="76" height="140" rx="14" fill="#f24d63"/>
+    <rect x="347" y="136" width="14" height="40" fill="#f24d63"/>
+    <rect x="347" y="316" width="14" height="36" fill="#f24d63"/>
+  </g>
+  <polyline points="82,330 140,216 256,332 354,196 448,128" fill="none" stroke="#ffc400" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#ffc400" stroke="#0a0d13" stroke-width="7">
+    <circle cx="140" cy="216" r="15"/>
+    <circle cx="256" cy="332" r="15"/>
+    <circle cx="354" cy="196" r="15"/>
+  </g>
+</svg>

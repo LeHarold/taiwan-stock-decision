@@ -5,20 +5,24 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v1";
+var CACHE = "tw-decision-shell-v2";
 var SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/icon.svg"
 ];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(SHELL); })
+      .then(function (cache) {
+        /* 逐檔加入並容忍單檔失敗：cache.addAll 任一 404 就會讓整個
+           service worker 安裝失敗、離線功能全滅。 */
+        return Promise.all(SHELL.map(function (url) {
+          return cache.add(url).catch(function () { return null; });
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
