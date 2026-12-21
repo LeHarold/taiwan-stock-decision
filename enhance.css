@@ -147,3 +147,36 @@ html[data-theme=dark] .conclusion-card{border-color:#7a2b38!important}
  .conclusion{font-size:1.28rem}
  .act-hero h2{font-size:1.38rem}
 }
+
+/* ===== Space parity 2026-12-21d: bars, price zones, Leaflet ===== */
+.space-top{gap:6px}
+.space-top .btn{white-space:nowrap}
+#installBtn{display:none!important}
+.settings-link{display:block;margin:22px auto 4px}
+.pbar-wrap{margin:10px 0 4px;min-width:200px}
+.pbar{position:relative;height:12px;border-radius:99px;background:var(--panel2);overflow:visible;border:1px solid var(--line)}
+.pbar .pz{position:absolute;top:0;bottom:0}
+.pbar .pz-stop{background:rgba(46,189,133,.28);border-radius:99px 0 0 99px}
+.pbar .pz-buy{background:rgba(46,189,133,.75);box-shadow:inset 0 0 0 1.5px #2ebd85}
+.pbar .pz-chase{background:rgba(240,185,11,.55)}
+.pbar .pz-target{background:rgba(246,70,93,.32);border-radius:0 99px 99px 0}
+.pbar .ptick{position:absolute;top:-3px;width:2px;height:16px;background:var(--muted);opacity:.7}
+.pbar .pmark{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;background:var(--text);border-radius:2px;box-shadow:0 0 0 2px var(--panel)}
+.pbar-loading{background:repeating-linear-gradient(45deg,var(--panel2) 0 10px,var(--line) 10px 20px);opacity:.6}
+.pb-labels{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:.68rem;color:var(--muted);gap:2px 8px;margin-top:5px;line-height:1.5}
+.pb-buy{color:#0c6b4a;font-weight:800}html[data-theme=dark] .pb-buy{color:#2ebd85}
+.pb-now{color:var(--text);font-weight:800}
+.warn-line{color:#b45309;font-weight:700}html[data-theme=dark] .warn-line{color:#f0b90b}
+.leaflet-map{height:min(62vh,560px);min-height:380px;border:1px solid var(--line);border-radius:14px;z-index:1}
+.map-label{background:transparent;border:0;color:#17202b;font-size:10px;font-weight:800;text-shadow:0 1px 2px #fff,0 -1px 2px #fff;white-space:nowrap;pointer-events:none}
+html[data-theme=dark] .map-label{color:#fff;text-shadow:0 1px 2px #000}
+.map-region{background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11px;font-weight:800;color:#17202b;white-space:nowrap;pointer-events:none}
+.map-arrow{background:transparent;border:0;font-size:16px;line-height:18px;text-align:center;pointer-events:none}
+.map-arrow span{display:inline-block}
+.strat-select{width:100%}
+@media(max-width:640px){
+ .space-top .btn{padding:8px 8px;font-size:.86rem}
+ .pbar-wrap{min-width:0}
+ .pb-labels{font-size:.64rem}
+ .leaflet-map{height:52vh;min-height:340px}
+}

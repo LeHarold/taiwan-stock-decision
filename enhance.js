@@ -15,10 +15,10 @@ const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
 /* theme + auto-hide bars */
 document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
 const bar=q("#enh-bar")||document.createElement("span");bar.id="enh-bar";
-bar.innerHTML=`<button class="btn iconbtn" id="enh-theme" type="button"></button><button class="btn iconbtn" id="enh-settings" type="button" aria-label="設定">⚙</button><span id="enh-fresh" hidden></span>`;
+bar.innerHTML=`<button class="btn iconbtn" id="enh-theme" type="button"></button><span id="enh-fresh" hidden></span>`;
 const themeBtn=()=>{q("#enh-theme").textContent=document.documentElement.dataset.theme==="light"?"☾ 深色":"☀ 淺色";};themeBtn();
 if(!bar.parentNode)q(".topin").appendChild(bar);
-q("#enh-settings").onclick=()=>{qa("nav.bottom button").forEach(x=>x.classList.remove("on"));
+window.openSettings=()=>{qa("nav.bottom button").forEach(x=>x.classList.remove("on"));
   qa(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-about"));window.scrollTo({top:0});scheduleGloss();};
 const nh=q("#notifyHeaderBtn");if(nh)nh.onclick=()=>{const b=q("#notifyBtn");if(b)b.click();};
 q("#enh-theme").onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";
@@ -85,6 +85,31 @@ SPACE_TABS.forEach(([id,icon,label])=>{
   wt.appendChild(det);pf.remove();})();
 /* existing nav buttons must also deactivate parity tabs (their handler toggles all .tab) — ok */
 
+/* strategy controls as dropdowns like Space */
+(function(){const conv=(id,label)=>{const box=q(id);if(!box||box.tagName==="SELECT")return;
+  const btns=[...box.querySelectorAll("button")];if(!btns.length)return;
+  const sel=document.createElement("select");sel.id=box.id;sel.className="strat-select";
+  sel.setAttribute("aria-label",label);
+  btns.forEach(b=>{const o=document.createElement("option");
+    o.value=b.dataset.period||b.dataset.screen;o.textContent=b.textContent;
+    o.selected=b.classList.contains("on");sel.appendChild(o);});
+  sel.onchange=()=>{const b=btns.find(x=>(x.dataset.period||x.dataset.screen)===sel.value);
+    if(b)b.click();};
+  box.replaceWith(sel);};
+  const wrap=document.createElement("div");wrap.className="controls";
+  const chip=q("#tab-chip");if(!chip)return;
+  const sec=[...chip.querySelectorAll(":scope > section")].find(x=>x.querySelector("#screenRows"));
+  if(sec){const c1=q("#screenPeriod"),c2=q("#screenTabs");
+    const l1=document.createElement("label");l1.textContent="期間";
+    const l2=document.createElement("label");l2.textContent="策略榜";
+    if(c1){c1.replaceWith(wrap);wrap.appendChild(l1);l1.appendChild(c1);}
+    if(c2){wrap.appendChild(l2);l2.appendChild(c2);}
+    conv("#screenPeriod","策略榜期間");conv("#screenTabs","策略榜種類");}})();
+/* settings entry without crowding header: discreet button at overview end */
+(function(){const d=q("#tab-decision");if(!d)return;
+  const b=document.createElement("button");b.type="button";b.className="btn settings-link";
+  b.textContent="設定 · 後端串聯 · 安裝 App";b.onclick=()=>window.openSettings();
+  d.appendChild(b);})();
 /* strategy tab order: boards first like Space */
 (function(){const chip=q("#tab-chip");if(!chip)return;const secs=[...chip.querySelectorAll(":scope > section")];
   if(secs.length>=3){chip.appendChild(secs[0]);chip.appendChild(secs[1]);}})();
@@ -120,24 +145,59 @@ function showGloss(term){
 }
 function scheduleGloss(){clearTimeout(glossTimer);glossTimer=setTimeout(gloss,600);}
 
-/* price position bar */
-function priceBar(price,lv,labels){
-  if(!isFinite(price)||!lv)return"";
-  const lo=Math.min(lv.stop,price)*0.99,hi=Math.max(lv.target,price)*1.01;
+/* price position bar: Space style 停損—買入區—現價—停利1—停利2 zones */
+function priceBar(price,lv){
+  if(!isFinite(price))return"";
+  if(!lv)return `<div class="pbar-wrap"><div class="pbar pbar-loading"></div>
+    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,1)}</span><span>停利 —</span></div></div>`;
+  const tp1=lv.buyHi+(lv.target-lv.buyHi)*0.5,tp2=lv.target;
+  const lo=Math.min(lv.stop,price)*0.995,hi=Math.max(tp2,price)*1.005;
   const pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
-  return `<div class="price-bar" role="img" aria-label="現價位置"><span class="zone" style="left:${pos(lv.buyLo)}%;width:${Math.max(2,pos(lv.buyHi)-pos(lv.buyLo))}%"></span><i style="left:${pos(price)}%"></i></div>
-  <div class="pb-labels"><span>停損 ${F(lv.stop,1)}</span><span>買入區 ${F(lv.buyLo,1)}–${F(lv.buyHi,1)}</span><span>現價 ${F(price,1)}</span><span>目標 ${F(lv.target,1)}</span></div>`;
+  const dist=(price-lv.buyHi)/lv.buyHi*100;
+  const zone=(a,b,cls)=>`<span class="pz ${cls}" style="left:${pos(a)}%;width:${Math.max(1.5,pos(b)-pos(a))}%"></span>`;
+  const tick=(v,cls)=>`<span class="ptick ${cls}" style="left:${pos(v)}%"></span>`;
+  return `<div class="pbar-wrap" role="img" aria-label="價格位置：停損 ${F(lv.stop,1)}，買入區 ${F(lv.buyLo,1)} 到 ${F(lv.buyHi,1)}，現價 ${F(price,1)}，停利一 ${F(tp1,1)}，停利二 ${F(tp2,1)}">
+    <div class="pbar">${zone(lo,lv.buyLo,"pz-stop")}${zone(lv.buyLo,lv.buyHi,"pz-buy")}${zone(lv.buyHi,lv.chase||lv.buyHi*1.03,"pz-chase")}${zone(lv.chase||lv.buyHi*1.03,hi,"pz-target")}
+    ${tick(lv.stop,"t-stop")}${tick(tp1,"t-tp")}${tick(tp2,"t-tp")}<i class="pmark" style="left:${pos(price)}%"></i></div>
+    <div class="pb-labels"><span>停損 ${F(lv.stop,1)}</span><span class="pb-buy">買入區 ${F(lv.buyLo,1)}–${F(lv.buyHi,1)}</span>
+    <span class="pb-now">現價 ${F(price,1)}（${dist<=0?"買入區內":"距買入區 +"+F(dist,1)+"%" }）</span>
+    <span>停利1 ${F(tp1,1)}</span><span>停利2 ${F(tp2,1)}</span></div></div>`;
 }
-function dayBar(s){
-  if(!s||!(s.high>s.low))return"";
-  const pos=Math.max(0,Math.min(100,(s.close-s.low)/(s.high-s.low)*100));
-  return `<div class="price-bar" role="img" aria-label="日內價格位置"><i style="left:${pos}%"></i></div>
-  <div class="pb-labels"><span>低 ${F(s.low,1)}</span><span>現價位置（日內）</span><span>高 ${F(s.high,1)}</span></div>`;
+function dayBar(s){ /* kept name: now Space price bar placeholder, hydrated with real levels */
+  if(!s)return"";
+  return `<span class="pbar-slot" data-pbar="${s.code}" data-price="${s.close}">${priceBar(s.close,null)}</span>`;
 }
-const lvCache={};
+const lvCache={},lvQueue=[];let lvActive=0;
 async function levelsFor(code){
   if(lvCache[code])return lvCache[code];
-  try{const bars=await loadHistory(code);const lv=levels(bars);lvCache[code]=lv;return lv;}catch(e){return null;}
+  /* fast levels: last 4 months only (levels() needs 60 bars), not 13-month history */
+  const months=[];const now=taipeiNow();
+  for(let i=3;i>=0;i--)months.push(ymd(new Date(now.getFullYear(),now.getMonth()-i,1)));
+  try{
+    const results=await Promise.all(months.map(m=>
+      twse(`/rwd/zh/afterTrading/STOCK_DAY?date=${m}&stockNo=${code}&response=json`).catch(()=>null)));
+    let bars=[];
+    results.forEach(d=>{if(!d||d.stat!=="OK")return;
+      (d.data||[]).forEach(r=>{const pt=String(r[0]).split("/");
+        bars.push({date:(+pt[0]+1911)+"-"+pt[1]+"-"+pt[2],vol:num(r[1])/1000,
+          open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});});});
+    bars=bars.filter(b=>isFinite(b.close)).sort((a,b)=>a.date<b.date?-1:1);
+    const lv=bars.length>=60?levels(bars):null;
+    if(lv)lvCache[code]=lv;
+    return lv;
+  }catch(e){return null;}
+}
+function hydratePriceBars(root){
+  (root||document).querySelectorAll("[data-pbar]:not([data-done])").forEach(el=>{
+    el.dataset.done="1";
+    const job=async()=>{const lv=await levelsFor(el.dataset.pbar);
+      if(el.isConnected)el.innerHTML=priceBar(+el.dataset.price,lv||
+        null).replace("買入區 計算中…","買入區 資料不足");};
+    lvQueue.push(job);
+  });
+  const pump=()=>{while(lvActive<3&&lvQueue.length){lvActive++;
+    lvQueue.shift()().finally(()=>{lvActive--;pump();});}};
+  pump();
 }
 
 /* ---------- Overview parity: three acts ---------- */
@@ -345,6 +405,7 @@ function renderParity(){
     </div>
   </div>`;
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
+  hydratePriceBars(parity);
   const bw=q("#batchWatch");
   if(bw)bw.onclick=()=>{bigTop.forEach(x=>{if(!state.watch.some(w=>w.code===x.code))
     state.watch.push({code:x.code,name:M.stocks[x.code].name,note:"大戶Top5"});});
@@ -381,14 +442,14 @@ function renderValue(){
     <label>篩選<select id="vpFilter">
       ${[["all","全部"],["buy","僅接近買入區"],["fin","金融"],["nonfin","非金融"]].map(([k,n])=>
         `<option value="${k}" ${vp.filter===k?"selected":""}>${n}</option>`).join("")}</select></label>
-    <div class="multi" id="vpMulti"><button type="button">產業別多選（已選 ${vp.industries.length}）▾</button>
+    <div class="multi" id="vpMulti"><button type="button">產業別（已選 ${vp.industries.length} 個）▾</button>
       <div class="panel"><div class="chips" style="margin-bottom:6px">
         <button type="button" id="vpAll">全選</button><button type="button" id="vpClear">清除</button></div>
       ${industries.map(n=>`<label><input type="checkbox" value="${esc2(n)}" ${vp.industries.includes(n)?"checked":""}>${esc2(n)}</label>`).join("")}
       </div></div>
-    <label>本益比上限<select id="vpPe">${[8,10,12,15,20].map(n=>`<option ${vp.pe===n?"selected":""}>${n}</option>`).join("")}</select></label>
-    <label>殖利率下限 %<select id="vpYield">${[3,4,5,6].map(n=>`<option ${vp.yield===n?"selected":""}>${n}</option>`).join("")}</select></label>
-    <label>淨值比上限<select id="vpPb">${[1,1.5,2,3].map(n=>`<option ${vp.pb===n?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label>本益比上限 PE≤<select id="vpPe">${[8,10,12,15,20].map(n=>`<option ${vp.pe===n?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label>殖利率下限 ≥<select id="vpYield">${[3,4,5,6].map(n=>`<option ${vp.yield===n?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label>淨值比上限 PB≤<select id="vpPb">${[1,1.5,2,3].map(n=>`<option ${vp.pb===n?"selected":""}>${n}</option>`).join("")}</select></label>
   </div>`;
   const saveVp=()=>{localStorage.setItem(VP_KEY,JSON.stringify(vp));renderValue();};
   q("#vpSort").onchange=e=>{vp.sort=e.target.value;saveVp();};
@@ -402,7 +463,7 @@ function renderValue(){
   multi.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=()=>{
     vp.industries=[...multi.querySelectorAll("input:checked")].map(x=>x.value);
     localStorage.setItem(VP_KEY,JSON.stringify(vp));
-    multi.querySelector("button").textContent=`產業別多選（已選 ${vp.industries.length}）▾`;renderValueRows();});
+    multi.querySelector("button").textContent=`產業別（已選 ${vp.industries.length} 個）▾`;renderValueRows();});
   q("#vpAll").onclick=()=>{vp.industries=industries;saveVp();};
   q("#vpClear").onclick=()=>{vp.industries=[];saveVp();};
   renderValueRows();
@@ -420,14 +481,17 @@ function renderValueRows(){
   rows.innerHTML=(pool.length?pool.map(x=>`<button type="button" class="row" data-stock="${x.s.code}">
     <span style="flex:1;min-width:200px"><span class="name">${x.s.code} ${esc2(x.s.name)}</span>
     <span class="tag">${esc2(x.industry)}</span>${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:""}
-    <div class="sub">PE ${F(x.pe,1)} · 殖利率 ${F(x.yield,1)}% · PB ${F(x.pb,2)} · ROE推估 ${F(x.roe,1)}% · 品質 ${x.quality}</div>
+    <div class="sub">本益比 ${F(x.pe,1)} · 殖利率 ${F(x.yield,1)}% · 淨值比 ${F(x.pb,2)} · ROE（推估） ${F(x.roe,1)}% · 品質分 ${x.quality} · 風險報酬比 ${F(x.rr,2)}</div>
     ${dayBar(x.s)}
-    <div class="sub">便宜原因：${x.pe<=8?"本益比低":x.yield>=6?"殖利率高":"估值在門檻內"}${x.s.pct<-3?"；注意今日跌幅大，便宜可能有原因":""}</div></span>
+    <div class="sub">便宜原因：${x.pe<=8?"本益比低":x.yield>=6?"殖利率高":"估值在門檻內"}</div>
+    ${(()=>{const w=[];if(x.s.pct<-3)w.push("今日跌幅大，便宜可能有原因");if(x.streak<=-2)w.push("法人連賣 "+(-x.streak)+" 日");
+      if(x.roe<5)w.push("ROE 推估偏低");if(x.s.pct>5)w.push("今日漲幅大，留意追高");
+      return w.length?`<div class="sub warn-line">品質警告：${w.join("；")}</div>`:"";})()}</span>
     <span style="text-align:right"><b class="mono">${F(x.s.close,2)}</b>
-    <div class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</div><span class="score">${x.score}</span></span></button>`).join("")
+    <div class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</div><span class="score" title="綜合評分">${x.score}</span><div class="sub">綜合評分</div></span></button>`).join("")
     :'<div class="muted">目前門檻/篩選下無候選，放寬門檻試試。</div>')
     +`<p class="small muted">共 ${total} 檔符合，顯示前 ${pool.length} 檔。評分＝便宜程度＋品質代理＋量價，追高扣分；非買進建議。</p>`;
-  scheduleGloss();
+  scheduleGloss();hydratePriceBars(rows);
 }
 
 /* ---------- Watch parity ---------- */
@@ -519,14 +583,12 @@ function mapCompanies(){
     .map(s=>({code:s.code,name:s.name,industry:sectorOf(s.code),city:"其他",sup:[],cus:[],curated:false,s}));
   return cur.concat(fill);
 }
-function renderMap(){
+function renderMapSvg(){
   const box=q("#mapBox");if(!box||!window.M||!M.date)return;
   const all=mapCompanies();
-  const indSel=q("#mapIndustry");
-  if(indSel.options.length<=1)[...new Set(all.map(c=>c.industry))].sort()
-    .forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;indSel.appendChild(o);});
+  ensureMapMulti(all);
   const kw=q("#mapSearch").value.trim().toLowerCase();
-  let list=all.filter(c=>(!indSel.value||c.industry===indSel.value)&&
+  let list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&
     (!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)||
      c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw))));
   const jitter={};
@@ -585,7 +647,126 @@ function showMapInfo(c){
 function selectMap(code,all){mapSel=code;renderMap();
   const c=(all||mapCompanies()).find(x=>x.code===code);if(c)showMapInfo(c);}
 q("#mapSearch").addEventListener("input",()=>renderMap());
-q("#mapIndustry").addEventListener("change",()=>renderMap());
+
+
+/* ---------- Industry map: open-source Leaflet + OSM (public site) ---------- */
+const CITY_LL={"台北":[25.033,121.565],"新北":[25.012,121.465],"基隆":[25.128,121.742],
+ "桃園":[24.993,121.301],"新竹":[24.813,120.968],"苗栗":[24.560,120.821],"台中":[24.137,120.687],
+ "雲林":[23.709,120.431],"台南":[22.999,120.227],"高雄":[22.627,120.301],"其他":[23.8,120.9]};
+const REGION_LL={"美國":[39,-98],"荷蘭":[52.1,5.1],"日本":[36.2,138.25],"韓國":[36.5,127.9],
+ "中國":[35,105],"台灣":[23.8,120.9],"芬蘭":[61.9,25.7],"中東":[27,45],"澳洲":[-25,134],
+ "法國":[46.6,2.5]};
+let mapIndustries=new Set(),leafletMap=null,leafletLayer=null,leafletFailed=false,leafletLoading=null;
+function ensureMapMulti(all){
+  let host=q("#mapIndustryMulti");
+  const inds=[...new Set(all.map(c=>c.industry))].sort();
+  if(!host){
+    const sel=q("#mapIndustry");if(!sel)return;
+    host=document.createElement("div");host.className="multi";host.id="mapIndustryMulti";
+    sel.replaceWith(host);
+  }
+  if(host.dataset.built===inds.join("|"))return;
+  host.dataset.built=inds.join("|");
+  host.innerHTML=`<button type="button">產業別（已選 ${mapIndustries.size} 個）▾</button>
+    <div class="panel"><div class="chips" style="margin-bottom:6px">
+    <button type="button" data-mall>全選</button><button type="button" data-mclear>清除</button></div>
+    ${inds.map(n=>`<label><input type="checkbox" value="${esc2(n)}" ${mapIndustries.has(n)?"checked":""}>${esc2(n)}</label>`).join("")}</div>`;
+  const btn=host.querySelector("button");
+  btn.onclick=()=>host.classList.toggle("open");
+  const sync=()=>{btn.textContent=`產業別（已選 ${mapIndustries.size} 個）▾`;renderMap();};
+  host.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=()=>{
+    c.checked?mapIndustries.add(c.value):mapIndustries.delete(c.value);sync();});
+  host.querySelector("[data-mall]").onclick=()=>{mapIndustries=new Set(inds);
+    host.querySelectorAll("input").forEach(c=>c.checked=true);sync();};
+  host.querySelector("[data-mclear]").onclick=()=>{mapIndustries.clear();
+    host.querySelectorAll("input").forEach(c=>c.checked=false);sync();};
+}
+function loadLeaflet(){
+  if(window.L)return Promise.resolve(true);
+  if(leafletFailed)return Promise.resolve(false);
+  if(leafletLoading)return leafletLoading;
+  leafletLoading=new Promise(res=>{
+    const css=document.createElement("link");css.rel="stylesheet";
+    css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(css);
+    const js=document.createElement("script");
+    js.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    js.onload=()=>res(!!window.L);
+    js.onerror=()=>{leafletFailed=true;res(false);};
+    document.head.appendChild(js);
+    setTimeout(()=>{if(!window.L){leafletFailed=true;res(false);}},8000);
+  });
+  return leafletLoading;
+}
+function jitterLL(c,i){const b=CITY_LL[c.city]||CITY_LL["其他"];
+  return [b[0]+(((i*37)%50)-25)/220,b[1]+(((i*53)%50)-25)/220];}
+async function renderMap(){
+  const box=q("#mapBox");if(!box||!window.M||!M.date)return;
+  const all=mapCompanies();ensureMapMulti(all);
+  const kw=q("#mapSearch").value.trim().toLowerCase();
+  const list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&
+    (!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)||
+     c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw))));
+  const ok=await loadLeaflet();
+  if(!ok){renderMapSvg();return;}
+  if(!q("#leafletMap")){
+    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理，其餘標資料不足</span></div>
+      <div id="leafletMap" class="leaflet-map" role="application" aria-label="產業地圖"></div>`;
+    leafletMap=null;
+  }
+  const dark=document.documentElement.dataset.theme==="dark";
+  if(!leafletMap){
+    leafletMap=L.map("leafletMap",{scrollWheelZoom:true}).setView([23.8,120.9],7);
+    const tiles=L.tileLayer(dark
+      ?"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      :"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',maxZoom:18});
+    let tileErrors=0;
+    tiles.on("tileerror",()=>{if(++tileErrors>=6&&!leafletFailed){
+      leafletFailed=true;leafletMap.remove();leafletMap=null;renderMapSvg();}});
+    tiles.addTo(leafletMap);
+    leafletLayer=L.layerGroup().addTo(leafletMap);
+  }
+  leafletLayer.clearLayers();
+  const sel=all.find(c=>c.code===mapSel);
+  const selLL=sel?jitterLL(sel,all.indexOf(sel)):null;
+  const arrow=(from,to,color,label)=>{
+    L.polyline([from,to],{color,weight:2.5,dashArray:"6 4"}).addTo(leafletLayer);
+    const ang=Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI;
+    L.marker(to,{interactive:false,icon:L.divIcon({className:"map-arrow",
+      html:`<span style="color:${color};transform:rotate(${-ang}deg)">➤</span>`,
+      iconSize:[18,18],iconAnchor:[9,9]})}).addTo(leafletLayer);
+    L.marker(from,{interactive:false,icon:L.divIcon({className:"map-region",
+      html:esc2(label),iconSize:null})}).addTo(leafletLayer);
+  };
+  if(sel&&selLL){
+    sel.sup.forEach(x=>{const ll=REGION_LL[x[1]]||REGION_LL["台灣"];
+      arrow(ll,selLL,"#0284c7",x[0]+"（"+x[1]+"）");});
+    sel.cus.forEach(x=>{const ll=REGION_LL[x[1]]||REGION_LL["台灣"];
+      arrow(selLL,ll,"#ea580c",x[0]+"（"+x[1]+"）");});
+  }
+  list.forEach((c,i)=>{
+    const ll=jitterLL(c,all.indexOf(c));
+    const r=c.curated?11:7;
+    const m=L.circleMarker(ll,{radius:r,color:"#fff",weight:1.5,
+      fillColor:IND_COLOR[c.industry]||"#94a3b8",
+      fillOpacity:mapSel===c.code?1:.78}).addTo(leafletLayer);
+    m.bindTooltip(`${c.code} ${c.name} · ${c.industry}`,{direction:"top"});
+    m.on("click",()=>{selectMap(c.code,all);
+      leafletMap.flyTo(ll,Math.max(leafletMap.getZoom(),8));});
+    if(c.curated)L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
+      html:esc2(c.name.slice(0,4)),iconSize:null})}).addTo(leafletLayer);
+  });
+  setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
+  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋成交金額補齊至 100；靜態版無股本，市值排序以成交金額代理）`;
+  q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
+    <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
+    <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
+    <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
+  q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
+  if(sel)showMapInfo(sel);
+  scheduleGloss();
+}
 
 /* ---------- Tide chart: in-bubble labels + zoom ---------- */
 let tideZoom=1,tideBusy=false;
@@ -674,7 +855,7 @@ setInterval(async()=>{
   renderParity();addDayBars();
   q("#enh-fresh").textContent="資料 "+dateLabel(M.date);
   if(q("#tab-value").classList.contains("on")&&!q("#valueRows .row"))renderValue();
-  if(q("#tab-map").classList.contains("on")&&!q("#mapBox svg"))renderMap();
+  if(q("#tab-map").classList.contains("on")&&!q("#leafletMap")&&!q("#mapBox svg"))renderMap();
 },1200);
 document.addEventListener("click",e=>{
   if(e.target.closest("nav.bottom button"))setTimeout(()=>{scheduleGloss();enhanceTide();},300);

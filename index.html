@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261221c"></head>
+<link rel="stylesheet" href="enhance.css?v=20261221d"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -128,7 +128,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <span id="enh-bar"></span>
     <button class="btn iconbtn" id="notifyHeaderBtn" type="button">通知</button>
     <button class="btn primary refresh-brown" id="refreshBtn" type="button">↻ 立即更新</button>
-    <button class="btn primary" id="installBtn" type="button" hidden>安裝 App</button>
   </div>
   <div class="statusbar" id="statusBar">判斷依據：載入中…（今日收盤定版）</div>
   <div class="searchwrap">
@@ -281,7 +280,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
   <div class="card"><div class="rows" id="watchParityRows"><div class="muted">載入中…</div></div></div></section></div>
 <div class="tab" id="tab-map"><section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
-  <span class="muted small">內建海岸線地圖（零外部圖磚依賴）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
+  <span class="muted small">開源地圖 Leaflet＋OpenStreetMap 圖磚（載不到自動退回內建地圖）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
   <div class="controls">
     <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：NVIDIA、台積電、2330"></label>
     <label>產業篩選<select id="mapIndustry"><option value="">全部產業</option></select></label>
@@ -1908,19 +1907,19 @@ function renderInstallUI(){
   if(!hint)return;
   if(isStandalone()){
     hint.textContent="已以 App 模式開啟（主畫面圖示進入）。";
-    b1.hidden=true;b2.hidden=true;return;
+    if(b1)b1.hidden=true;b2.hidden=true;return;
   }
   if(!pwaHost()){
     hint.textContent="安裝功能在公開版網站（github.io）提供；此預覽環境不支援安裝。";
-    b1.hidden=true;b2.hidden=true;return;
+    if(b1)b1.hidden=true;b2.hidden=true;return;
   }
   if(deferredInstall){
     hint.textContent="可安裝為 App：主畫面圖示、獨立視窗、離線可開（行情仍抓最新）。";
-    b1.hidden=false;b2.hidden=false;return;
+    if(b1)b1.hidden=false;b2.hidden=false;return;
   }
   /* 按鈕常駐顯示：beforeinstallprompt 未觸發（已安裝過/瀏覽器政策/需互動）
      時按下去給手動安裝路徑，不讓使用者以為沒有安裝功能。 */
-  b1.hidden=false;b2.hidden=false;
+  if(b1)b1.hidden=false;b2.hidden=false;
   hint.textContent=isIOS()
     ?"iPhone/iPad：用 Safari 開公開版網站，按分享按鈕 →「加入主畫面」。"
     :"若瀏覽器支援安裝，會在這裡出現安裝按鈕；也可從瀏覽器選單選「安裝應用程式／加入主畫面」。";
@@ -1946,7 +1945,7 @@ function promptInstall(){
     deferredInstall=null;window.__deferredInstall=null;renderInstallUI();
   });
 }
-$("installBtn").addEventListener("click",promptInstall);
+var _ib=$("installBtn");if(_ib)_ib.addEventListener("click",promptInstall);
 $("installBtn2").addEventListener("click",promptInstall);
 
 var NOTIFY_KEY="tw-decision-notify-v1";
@@ -2144,5 +2143,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261221c"></script></body>
+<script src="enhance.js?v=20261221d"></script></body>
 </html>
