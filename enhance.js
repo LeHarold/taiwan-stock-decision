@@ -314,7 +314,7 @@ async function loadExtras(){
     }catch(e){tdcc=[];}
   }
   if(!indexSeries){
-    try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent("^TWII")}?range=6mo&interval=1d`;
+    try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent("^TWII")}?range=1y&interval=1d`;
       const d=await fetchJSON2(u,10000).catch(()=>fetchViaProxy(u,12000));
       const r=d.chart.result[0],closes=r.indicators.quote[0].close;
       const pairs=(r.timestamp||[]).map((t,i)=>({t,c:closes[i]})).filter(x=>x.c!=null);
@@ -322,14 +322,17 @@ async function loadExtras(){
     }catch(e){indexSeries=[];}
   }
   if(!crossAsset){
-    const syms=[["SPY","美股"],["IEF","美債"],["UUP","美元"],["GLD","黃金"],["^TWII","台股"]];
+    const syms=[["^TWII","台股加權指數","^TWII"],["SPY","美股 SPY","S&P 500 ETF"],
+      ["UUP","美元 UUP","美元指數 ETF"],["TLT","美債 TLT","20年期以上美債 ETF"],["GLD","黃金 GLD","黃金 ETF"]];
     crossAsset=[];
-    for(const [sym,name] of syms){
+    for(const [sym,name,proxy] of syms){
       try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=1d`;
         const d=await fetchJSON2(u,10000).catch(()=>fetchViaProxy(u,12000));
         const closes=d.chart.result[0].indicators.quote[0].close.filter(v=>v!=null);
         const last=closes[closes.length-1],prev=closes[Math.max(0,closes.length-6)];
-        crossAsset.push({name,sym,pct:(last-prev)/prev*100});
+        const prevM=closes[Math.max(0,closes.length-21)];
+        crossAsset.push({name,proxy,sym,pct:(last-prev)/prev*100,
+          pctM:prevM?(last-prevM)/prevM*100:NaN});
       }catch(e){/* labelled gap below */}
     }
   }
@@ -377,8 +380,23 @@ function renderParity(){
   const iLo=iSer?Math.min(...iCloses.slice(-120)):NaN;
   const iMa20=iSer?iCloses.slice(-20).reduce((a,b)=>a+b,0)/20:NaN;
   const iMa60=iSer?iCloses.slice(-60).reduce((a,b)=>a+b,0)/60:NaN;
-  const posPct=iSer?Math.max(2,Math.min(98,(idx.value-iLo)/(iHi-iLo)*100))
-    :Math.max(2,Math.min(98,50+idx.pct*8));
+  const i52Hi=iSer?Math.max(...iCloses):NaN,i52Lo=iSer?Math.min(...iCloses):NaN;
+  const iPos=v=>Math.max(0,Math.min(100,(v-iLo)/(iHi-iLo)*100));
+  const distHi=iSer?(idx.value-iHi)/iHi*100:NaN,distLo=iSer?(idx.value-iLo)/iLo*100:NaN;
+  const zone=!iSer?"":distHi>=-3?"高點附近":distHi>=-10?"回檔區":distHi>=-20?"修正區":"空頭區（距高點逾 20%）";
+  const zoneTone=distHi>=-3?"bull":distHi>=-20?"warn":"bear";
+  const iz=(a,b,bg)=>`<span class="iz" style="left:${iPos(a)}%;width:${Math.max(0,iPos(b)-iPos(a))}%;background:${bg}"></span>`;
+  const idxBar=iSer?`
+    <div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span>
+      <span>距高點 ${SF(distHi,1)}% · 距低點 ${SF(distLo,1)}% · ${hl(zone,zoneTone)}</span></div>
+    <div class="idxbar" role="img" aria-label="指數位置：今日 ${F(idx.value,0)}，${zone}，距高點 ${SF(distHi,1)}%，距低點 ${SF(distLo,1)}%">
+      ${iz(iLo,iHi*0.8,"rgba(58,169,126,.50)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.45)")}
+      ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.35)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.65)")}
+      <span class="idxmark" style="left:min(max(${iPos(idx.value).toFixed(1)}%,34px),calc(100% - 34px))"><b>今日 ${F(idx.value,0)}</b></span></div>
+    <div class="poslabels"><span>空頭（距高點&gt;20%）/低點 ${F(iLo,0)}</span><span>修正 -20~-10%</span><span>回檔 -10~-3%</span><span>高點附近 ${F(iHi,0)}</span></div>
+    <p class="small muted">月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}（Yahoo ^TWII 日線（收盤價基準））</p>`
+    :`<div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span></div>
+      <p class="small muted">指數位置區間資料缺口（Yahoo ^TWII 抓取失敗），下次排程補齊。</p>`;
   const days=sectorDays(),lastDay=days[days.length-1];
   const topSectors=lastDay?lastDay.sectors.slice(0,5):[];
   const themes=themeGrades(),hasA=themes.some(t=>t.grade==="A");
@@ -408,12 +426,7 @@ function renderParity(){
     <p class="small muted">約 5 分鐘看完</p>
     <h2 class="conclusion">${temp.missing&&temp.missing.length?"暫定":""}${hl(verdict,vk)}（溫度 ${hl(temp.score+"/100",vk)}，${esc2(temp.label)}）：指數 <b class="${CL(idx.pct)}">${F(idx.value,0)}（${SF(idx.pct)}%）</b>，上漲 ${M.breadth?M.breadth.up+" 家":"—"}、下跌 ${M.breadth?M.breadth.down+" 家":"—"}；法人資金集中在<b>${esc2(topNames)}</b>；觀察名單有 ${hl(watchAlerts+" 則提醒","warn")}（法人連買/連賣）。</h2>
     <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+esc2(String(TAIFEX.futDate))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
-    <h3>指數位置</h3>
-    <div class="posbar"><i style="left:${posPct}%"></i></div>
-    <div class="poslabels"><span>空頭（距高點&gt;20%）</span><span>修正 −20~−10%</span><span>回檔 −10~−3%</span><span>高點附近</span></div>
-    <p class="small muted">${iSer
-      ?`今日 ${F(idx.value,0)} · 距 120 日高 ${SF((idx.value-iHi)/iHi*100,1)}%（高 ${F(iHi,0)}）· 距低 ${SF((idx.value-iLo)/iLo*100,1)}%（低 ${F(iLo,0)}）· 月線 ${F(iMa20,0)}（${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（${SF((idx.value-iMa60)/iMa60*100,1)}%）。來源 Yahoo ^TWII 日線。`
-      :`今日 ${F(idx.value,0)}。位置條以今日漲跌幅代理（Yahoo ^TWII 序列抓取失敗，不假裝距高點/月線/季線百分比）。`}</p>
+    ${idxBar}
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
       <div class="kpi"><div class="small muted">加權指數</div><div class="v mono ${CL(idx.pct)}">${F(idx.value,0)}</div><div class="small mono ${CL(idx.pct)}">${SF(idx.pct)}%</div></div>
@@ -433,11 +446,14 @@ function renderParity(){
   </div></section>
   <nav class="actnav" aria-label="三幕導覽"><a href="#act1">1 市場</a><a href="#act2">2 族群</a><a href="#act3">3 個股</a></nav>
   <div class="act" id="act1"><div class="act-head"><span class="no">1</span><h2>今天的盤面環境</h2></div>
-    <div class="card"><h3>本週錢去哪了（近 5 交易日，ETF 代理）</h3>
-    ${(crossAsset&&crossAsset.length)?crossAsset.map(x=>`<div class="flowbar"><span>${x.name}</span>
-      <span class="track"><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"var(--up)":"var(--down)"}"></span></span>
-      <b class="mono ${CL(x.pct)}">${SF(x.pct)}%</b></div>`).join(""):'<div class="muted">跨資產資料抓取失敗（Yahoo 代理缺口），不造假。</div>'}
-    <p class="small muted">美股 SPY、美債 IEF、美元 UUP、黃金 GLD、台股加權指數；價格漲跌非資金流量本身。</p></div>
+    <div class="card"><div class="sec-head"><h3 style="margin:0">本週錢去哪了</h3>
+      <span class="muted small">跨資產近 5 個交易日漲跌 · ETF 代理法</span></div>
+    ${(crossAsset&&crossAsset.length)?crossAsset.slice().sort((a,b)=>b.pct-a.pct).map(x=>`
+      <div class="flowrow"><div class="flowname">${esc2(x.name)}<div class="small muted">${esc2(x.proxy||"")}</div></div>
+      <span class="track"><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"rgba(224,90,107,.75)":"rgba(58,169,126,.75)"}"></span></span>
+      <span class="flowval mono"><b class="${CL(x.pct)}">${SF(x.pct)}%</b><div class="small muted">近月 ${isFinite(x.pctM)?SF(x.pctM)+"%":"—"}</div></span></div>`).join("")
+      +`<p class="small muted">方法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數，Yahoo Finance 日線近 5 個交易日漲跌（各市場交易日不同，僅看資金方向）。本週最強 ${esc2(crossAsset.slice().sort((a,b)=>b.pct-a.pct)[0].name)} ${SF(Math.max(...crossAsset.map(x=>x.pct)))}%、最弱 ${esc2(crossAsset.slice().sort((a,b)=>a.pct-b.pct)[0].name)} ${SF(Math.min(...crossAsset.map(x=>x.pct)))}%。</p>`
+      :'<div class="muted">跨資產資料缺口（Yahoo 抓取失敗），下次排程補齊，不造假。</div>'}</div>
   </div>
     <div class="grid g2" style="margin-top:12px">
       <div class="card"><div class="kicker">市場溫度</div>
@@ -540,7 +556,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22f。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22g。</p></footer>`;
   const vt=q("#valueTop3");if(vt&&typeof valuePoolRaw==="function"){try{const top=valuePoolRaw().slice(0,3);
     vt.innerHTML=top.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)}<div class="sub">PE ${F(x.v.pe,1)} · 殖利率 ${F(x.v.yield,1)}% · PB ${F(x.v.pb,2)}${x.roe!=null?` · ROE ${F(x.roe,1)}%`:""}${x.mcap!=null?` · 市值 ${F(x.mcap/1e8,0)} 億`:""}</div></span><b class="mono">${x.composite}</b></button>`).join("")||'<div class="muted small">候選載入中…</div>';}catch(e){vt.innerHTML='<div class="muted small">候選資料缺口。</div>';}}
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
