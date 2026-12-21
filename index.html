@@ -1095,7 +1095,7 @@ function renderInsights(){
   var flip=topBy(function(s){
     var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<2)return 0;
     var a=(c.foreign[0]||0)+(c.trust[0]||0),b=(c.foreign[1]||0)+(c.trust[1]||0);
-    return (a>0&&b<0)||(a<0&&b>0)?Math.abs(chipAmt(s.code,0)):0;
+    return ((a>0&&b<0)||(a<0&&b>0))&&Math.abs(chipAmt(s.code,0))>=1e7?Math.abs(chipAmt(s.code,0)):0;
   },5).map(function(x){return{s:x.s,v:x.v,sub:(chipAmt(x.s.code,0)>0?"昨日賣超、今日轉買超":"昨日買超、今日轉賣超")+"（換邊）",show:yi(chipAmt(x.s.code,0))}});
   $("insights").innerHTML=
     insightCard("連買連賣（回看上限 "+CHIP.days.length+" 日）",cont,"近 "+CHIP.days.length+" 日無連買/連賣 3 日以上者。")

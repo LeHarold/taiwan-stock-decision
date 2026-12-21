@@ -390,7 +390,7 @@ function signalCards(){
 }
 function renderParity(){
   if(!window.M||!M.date||!M.index)return;
-  const key=M.date+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1)+"|"+(indexSeries?indexSeries.length:-1)+"|fin"+window.FIN.version+"|"+(window.TAIFEX?TAIFEX.futStatus+TAIFEX.pcStatus:"");
+  const key=M.date+"|"+M.foreignNet+"|"+M.marginChg+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(CHIP.sectors?CHIP.sectors.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1)+"|"+(indexSeries?indexSeries.length:-1)+"|fin"+window.FIN.version+"|"+(window.TAIFEX?TAIFEX.futStatus+TAIFEX.pcStatus:"");
   if(key===parityKey)return;parityKey=key;
   const temp=tempCalc(),idx=M.index;
   const breadthPct=M.breadth?M.breadth.up/Math.max(1,M.breadth.up+M.breadth.down)*100:NaN;
@@ -439,7 +439,7 @@ function renderParity(){
   if(bigTop.length&&(!bigBase||bigBase.date!==bigTop[0].date))
     localStorage.setItem("tw-tdcc-baseline",JSON.stringify({date:bigTop[0].date,rows:Object.fromEntries((tdcc||[]).map(x=>[x.code,x.pct]))}));
   const quad={uu:[],ud:[],du:[],dd:[]};
-  (marginRows||[]).forEach(r=>{const s=M.stocks[r.code];if(!s||!(r.prev>0)||/^00/.test(r.code)||r.code.length!==4)return;
+  (marginRows||[]).forEach(r=>{const s=M.stocks[r.code];if(!s||!(r.prev>0)||/^0/.test(r.code)||r.code.length!==4)return;
     const chg=(r.now-r.prev)/r.prev*100;if(Math.abs(chg)<0.5)return;
     const k=(s.pct>=0?"u":"d")+(chg>=0?"u":"d");quad[k].push({s,chg});});
   Object.values(quad).forEach(a=>a.sort((x,y)=>Math.abs(y.chg)-Math.abs(x.chg)));
@@ -838,7 +838,7 @@ function renderValueRows(){
         ${candField("ROE（年化估）",x.roe!=null?F(x.roe,1)+"%":"—")}
         ${candField("累計營收 YoY",x.rev!=null?SF(x.rev,1)+"%":"—",x.rev!=null?CL(x.rev):"")}
         ${candField("市值",x.mcap!=null?F(x.mcap/1e8,0)+" 億":"—")}
-        ${candField("法人連買/連賣",x.streak>0?`連買 ${x.streak} 日`:x.streak<0?`連賣 ${-x.streak} 日`:"—",CL(x.streak))}
+        ${candField("法人連買/連賣",x.streak>=2?`連買 ${x.streak} 日`:x.streak<=-2?`連賣 ${-x.streak} 日`:x.streak===1?"買超 1 日":x.streak===-1?"賣超 1 日":"—",CL(x.streak))}
         ${candField("距買入區上緣",x.dist!=null?SF(x.dist,1)+"%":"—")}
         ${candField("風險報酬比",x.levels?.rr!=null?`${F(x.levels.rr,2)}${x.levels.rrCapped?"（截斷）":""}`:"—")}
         ${candField("EPS / 負債比",`${x.eps!=null?F(x.eps,2):"—"} / ${x.debt!=null?F(x.debt,0)+"%":"—"}`)}
@@ -886,7 +886,7 @@ async function renderWatchParity(){
     <span style="flex:1;min-width:0"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
     ${x.w.sample?'<span class="tag sample">範例</span>':""}
     ${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:x.streak<=-2?`<span class="tag sell">連賣 ${-x.streak} 日</span>`:""}
-    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl("已在買入區附近","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
+    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl(x.lv&&x.s.close<x.lv.buyLo?"低於買入區":"在買入區內","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
       const bits=[];if(v&&v.pe>0)bits.push("PE "+F(v.pe,1));if(v)bits.push("殖利率 "+F(v.yield,1)+"%");
       if(f&&f.roe!=null)bits.push("ROE "+F(f.roe,1)+"%");if(mc)bits.push("市值 "+F(mc/1e8,0)+" 億");
       return bits.length?" · "+bits.join(" · "):"";})()}</div>
