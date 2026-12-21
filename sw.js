@@ -96,3 +96,19 @@ self.addEventListener("notificationclick", function (event) {
       })
   );
 });
+
+/* Web Push（後端推播）：payload 為 JSON {title, body, url}，非 JSON 就當純文字 */
+self.addEventListener("push", function (event) {
+  var title = "台股每日決策";
+  var opts = { body: "", icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
+  try {
+    var d = event.data ? event.data.json() : {};
+    if (d.title) title = d.title;
+    opts.body = d.body || "";
+    if (d.url) opts.data = { url: d.url };
+    if (d.tag) opts.tag = d.tag;
+  } catch (e) {
+    opts.body = event.data ? event.data.text() : "";
+  }
+  event.waitUntil(self.registration.showNotification(title, opts));
+});

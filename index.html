@@ -124,6 +124,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <h1>台股每日決策</h1>
     <span class="pill" id="marketState">載入中…</span>
     <span class="pill">公開版 · 資料存本機</span>
+    <span class="pill" id="backendPill">後端：未設定</span>
     <span style="flex:1"></span>
     <button class="btn primary" id="installBtn" type="button" hidden>安裝 App</button>
     <button class="btn" id="refreshBtn" type="button">↻ 立即更新</button>
@@ -304,6 +305,21 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <!-- 說明 -->
 <div class="tab" id="tab-about">
   <section style="margin-top:6px">
+    <div class="sec-head"><h2>後端串聯</h2><span class="muted small">接上自架後端（Docker 版）後啟用盤中行情、紀錄同步與 Web Push；沒接維持現況</span></div>
+    <div class="card">
+      <div class="rows"><div class="row"><span><span class="name">後端狀態</span>
+        <div class="sub" id="backendStatus">尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。</div></span></div></div>
+      <form class="inline" id="backendForm" style="margin-top:10px">
+        <label style="grid-column:span 2">API base URL<input name="apiBase" inputmode="url" placeholder="例：https://api.example.com 或 http://localhost:8080"></label>
+        <label>API Token（後端有設才填）<input name="apiToken" type="password" autocomplete="off" placeholder="選填"></label>
+        <span></span>
+        <button class="btn primary" type="submit" style="align-self:end">儲存並測試連線</button>
+      </form>
+      <div class="chips" style="margin-top:10px"><button type="button" id="backendClear">清除後端設定</button></div>
+      <p class="small muted" style="line-height:1.7;margin:10px 0 0">設定存這台裝置的 localStorage（<span class="mono">apiBase</span>）；網址參數 <span class="mono">?api=https://…</span> 只會預填表單，必須由你在這裡按「儲存並測試連線」確認後才連線（避免惡意連結把資料送到陌生主機）。啟動時先打 <span class="mono">/api/health</span>，成功才啟用：盤中每 45 秒抓持股／觀察股現價（MIS，數十秒至 1 分鐘延遲）並檢查觸價、快照與板塊回放改讀後端、決策紀錄同步到後端資料庫、通知走 Web Push 訂閱。連不上就自動退回原本的靜態模式並在頁首標示，不會空白。</p>
+    </div>
+  </section>
+  <section>
     <div class="sec-head"><h2>安裝與通知</h2><span class="muted small">公開版網站可安裝為 App，離線可開（行情仍需網路抓最新）</span></div>
     <div class="card">
       <div class="rows">
@@ -314,17 +330,17 @@ text.b-label{transition:x .5s ease,y .5s ease}
           <div class="sub" id="notifyStatus">檢查通知支援中…</div></span>
           <button type="button" class="btn" id="notifyBtn">開啟通知</button></div>
       </div>
-      <p class="small muted" style="line-height:1.7;margin:10px 0 0">開啟後：盤後排程快照日期更新時、或你的持股（不含範例）觸及買入區／停損／目標時，發本機通知（同股同日同類型只通知一次）。<b>限制要講清楚</b>：這是純靜態站、沒有推播伺服器，通知只在網站開啟或背景分頁還在時觸發（每 15 分鐘檢查一次快照、開啟與更新時檢查持股）；瀏覽器完全關閉後不會推播。真正的關閉推播需要後端 Web Push 服務，列在落差清單。</p>
+      <p class="small muted" style="line-height:1.7;margin:10px 0 0">開啟後：盤後排程快照日期更新時、或你的持股（不含範例）觸及買入區／停損／目標時，發本機通知（同股同日同類型只通知一次）。<b>限制要講清楚</b>：未接後端時這是純靜態站、沒有推播伺服器，通知只在網站開啟或背景分頁還在時觸發（每 15 分鐘檢查一次快照、開啟與更新時檢查持股），瀏覽器完全關閉後不會推播。接上自架後端且後端已啟用 VAPID 時，開啟通知會改走 Web Push 訂閱，瀏覽器關閉也能收到後端推播；後端未啟用 VAPID 則維持本機通知，狀態會在上方「後端串聯」明示。</p>
     </div>
   </section>
   <section>
     <div class="sec-head"><h2>資料與公式</h2></div>
     <div class="card" style="line-height:1.75">
-      <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤存 localStorage 並自動對照最新收盤。</p>
+      <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤存 localStorage（連上自架後端時同步到後端資料庫）並自動對照最新收盤。</p>
       <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。本頁是盤後決策工具，不是即時行情；盤中打開看到的是上一交易日定版。</p>
       <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4、外資台指期淨部位（每 1 萬口 ±1，上限 ±5），加總後夾在 0–100。任一分項缺資料時，溫度組成會明說「缺失、未計入」，與籌碼卡共用同一份狀態，不會靜默消失；外資現貨、融資與期貨同資料日曾成功抓取過時，重新整理暫時抓不到會沿用本機同日快取並標示，避免抓取成敗讓分數跳動；不同日期不沿用。</p>
       <p><b>買入區 / 停損 / 目標</b>：買入區＝近 20 日低點群與 MA20 下方的支撐帶；停損＝支撐下緣 ×0.97；目標＝近 60 日高點群壓力帶；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
-      <p style="margin-bottom:0"><b>隱私</b>：持股、觀察股、決策紀錄與設定只寫入你瀏覽器的 localStorage，各裝置互不相通、不上傳任何伺服器。分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。</p>
+      <p style="margin-bottom:0"><b>隱私</b>：未設定後端（或連不上）時，持股、觀察股、決策紀錄與設定只寫入你瀏覽器的 localStorage，不上傳任何伺服器，分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。<b>連上你自己架的後端後</b>：決策紀錄會同步到該後端的資料庫、持股／觀察股代號會送去查盤中行情、開啟通知時 Web Push 訂閱會存在該後端——資料只去你填的那台後端，不去其他地方；清除後端設定即回到純本機模式。</p>
     </div>
   </section>
   <section>
@@ -510,13 +526,15 @@ function loadSnapshotChip(ds){
   M.chipSource={foreign:"",margin:""};
   var host=location.hostname||"";
   var hasSnapshot=/(^|\.)github\.io$/.test(host)||host==="localhost"||host==="127.0.0.1";
-  var snapJob=hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
+  var snapJob=backendSnapshot().catch(function(){
+    return hasSnapshot?fetchJSON("data/snapshot.json?ts="+Date.now(),8000):Promise.reject(new Error("no snapshot host"));
+  });
   return snapJob.then(function(s){
     if(s){SNAP.date=s.date||null;SNAP.taifex=s.taifex||null;SNAP.intl=s.intl||null;
       renderIntl();}
     if(s&&s.date===ds){
-      if(s.bfi82u&&applyForeign(s.bfi82u)){got.foreign=true;M.chipSource.foreign="快照"}
-      if(s.mi_margn&&applyMargin(s.mi_margn)){got.margin=true;M.chipSource.margin="快照"}
+      if(s.bfi82u&&applyForeign(s.bfi82u)){got.foreign=true;M.chipSource.foreign=s.__backend?"後端快照":"快照"}
+      if(s.mi_margn&&applyMargin(s.mi_margn)){got.margin=true;M.chipSource.margin=s.__backend?"後端快照":"快照"}
     }
   }).catch(function(){}).then(function(){
     var jobs=[];
@@ -812,7 +830,9 @@ function renderWatch(){
   $("watchRows").innerHTML=state.watch.length?state.watch.map(function(w){
     var s=M.stocks[w.code];
     if(!s)return '<div class="row"><span><span class="name">'+esc(w.code)+" "+esc(w.name||"")+'</span>'+(w.sample?' <span class="tag sample">範例</span>':"")+'<div class="sub">上市收盤檔查無此代號（可能為上櫃股，點個股頁試抓櫃買資料）</div></span><button type="button" class="btn" data-stock="'+esc(w.code)+'">查看</button></div>';
-    return stockRow(s,(w.sample?' <span class="tag sample">範例</span>':"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
+    var intra=BACKEND.intraday[w.code];
+    return stockRow(intra?{code:s.code,name:s.name,close:intra.price,diff:intra.price-intra.prev_close,pct:intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:0,vol:(intra.volume_lots||0)*1000}:s,
+      (w.sample?' <span class="tag sample">範例</span>':"")+(intra?' <span class="tag hold">盤中 '+esc(intra.time||"")+"</span>":"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
   }).join(""):'<div class="muted">尚無觀察股，到「持股」頁新增。</div>';
 }
 function renderHoldings(){
@@ -820,12 +840,14 @@ function renderHoldings(){
   if(!state.holdings.length){box.innerHTML='<div class="card muted">尚無持股。到「持股」頁新增後，這裡會依買入區 / 停損 / 目標給調節提示。</div>';return}
   box.innerHTML=state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
-    var mv=s?s.close*h.shares:NaN;
-    var pnl=(s&&h.cost>0)?(s.close-h.cost)*h.shares:NaN;
+    var intra=BACKEND.intraday[h.code];
+    var px=intra?intra.price:(s?s.close:NaN);
+    var mv=isFinite(px)?px*h.shares:NaN;
+    var pnl=(isFinite(px)&&h.cost>0)?(px-h.cost)*h.shares:NaN;
     return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'
       +'<div><b style="font-size:1.05rem">'+esc(h.code)+" "+esc((s&&s.name)||h.name||"")+"</b>"+(h.sample?' <span class="tag sample">範例，可刪除</span>':"")
       +'<div class="small muted">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):"")+(h.note?" · "+esc(h.note):"")+"</div></div>"
-      +(s?'<div style="text-align:right"><b class="mono" style="font-size:1.2rem">'+fmt2(s.close)+'</b><div class="mono small '+cls(s.diff)+'">'+signFmt(s.pct,2)+"%</div></div>":'<span class="muted small">收盤檔查無</span>')
+      +(isFinite(px)?'<div style="text-align:right"><b class="mono" style="font-size:1.2rem">'+fmt2(px)+'</b><div class="mono small '+cls(intra?px-intra.prev_close:(s?s.diff:0))+'">'+(intra?"盤中 "+esc(intra.time||"")+" · "+signFmt(intra.prev_close?(px-intra.prev_close)/intra.prev_close*100:0,2)+"%":signFmt(s.pct,2)+"%")+"</div></div>":'<span class="muted small">收盤檔查無</span>')
       +"</div>"
       +'<div class="rows" style="margin-top:6px"><div class="row"><span class="sub">市值</span><b class="mono">'+(isFinite(mv)?fmt(mv)+" 元":"—")+"</b></div>"
       +(isFinite(pnl)?'<div class="row"><span class="sub">未實現損益</span><b class="mono '+cls(pnl)+'">'+signFmt(pnl)+" 元</b></div>":"")
@@ -837,9 +859,11 @@ function renderHoldings(){
       var el=$("advice-"+i);if(!el)return;
       var lv=levels(bars),s=M.stocks[h.code];
       if(!lv||!s){el.textContent="歷史資料不足，無法計算";return}
-      var a=adviceFor(s.close,lv);
-      el.innerHTML='<span class="tag '+a.kind+'">'+a.text+"</span> <span class='muted'>買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" · 停損 "+fmt2(lv.stop)+" · 目標 "+fmt2(lv.target)+"</span>";
-      maybeNotifyHolding(h,s,lv);
+      BACKEND.levels[h.code]=lv;
+      var intra=BACKEND.intraday[h.code],px=intra?intra.price:s.close;
+      var a=adviceFor(px,lv);
+      el.innerHTML='<span class="tag '+a.kind+'">'+a.text+"</span> <span class='muted'>買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" · 停損 "+fmt2(lv.stop)+" · 目標 "+fmt2(lv.target)+(intra?" · 依盤中價 "+fmt2(px):"")+"</span>";
+      maybeNotifyHolding(h,s,lv,px,intra?(intra.date||"")+"-intra":null);
     }).catch(function(){var el=$("advice-"+i);if(el)el.textContent="歷史資料抓取失敗"});
   });
 }
@@ -1070,12 +1094,15 @@ function sectorStaticFresh(){
 function sectorReplayCount(){return SECTOR_HIST.days.length+(sectorStaticFresh()?1:0)}
 function loadSectorHistory(force){
   if(SECTOR_HIST.loading||(SECTOR_HIST.loaded&&!force))return;
-  if(!sectorHistHost()){
-    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）提供；此處顯示最新一日靜態圖。";
+  if(!sectorHistHost()&&!BACKEND.base){
+    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）或接上後端時提供；此處顯示最新一日靜態圖。";
     renderReplayBar();return;
   }
   SECTOR_HIST.loading=true;SECTOR_HIST.note="載入回放歷史…";renderReplayBar();
-  fetchJSON("data/sector-history.json?ts="+Date.now(),10000).then(function(data){
+  backendSectorHistory().catch(function(){
+    if(!sectorHistHost())throw new Error("no sector host");
+    return fetchJSON("data/sector-history.json?ts="+Date.now(),10000);
+  }).then(function(data){
     var seen={},days=[];
     (data.days||[]).forEach(function(d){
       var n=normalizeSectorDay(d);
@@ -1511,10 +1538,11 @@ $("recordForm").addEventListener("submit",function(e){
   var s=M.stocks[code];
   var price=+f.price.value||(s?s.close:0);
   var temp=null;try{if(M.date)temp=tempCalc().score}catch(err){}
-  state.records.unshift({code:code,name:(s&&s.name)||"",action:f.action.value,
+  var rec={code:code,name:(s&&s.name)||"",action:f.action.value,
     price:price,reason:f.reason.value.trim(),
-    date:M.date?dateLabel(M.date):dateLabel(ymd(taipeiNow())),temp:temp});
-  save();f.reset();renderRecords();
+    date:M.date?dateLabel(M.date):dateLabel(ymd(taipeiNow())),temp:temp};
+  state.records.unshift(rec);
+  save();f.reset();renderRecords();pushRecordToBackend(rec);
 });
 
 /* ---------- 持股頁 CRUD / 備份 ---------- */
@@ -1577,6 +1605,225 @@ $("clearBtn").addEventListener("click",function(){
   $("clearBtn").dataset.confirm="";$("clearBtn").textContent="清除本機資料";
   $("backupMsg").textContent="本機資料已清除。";
 });
+
+
+/* ---------- 後端串聯（自架 Docker 後端） ----------
+   設定：localStorage apiBase / apiToken，或網址參數 ?api=（存回 localStorage）。
+   啟動先打 /api/health，成功才啟用盤中輪詢、紀錄同步與 Web Push；
+   快照/板塊歷史在有設定時優先讀後端、失敗退回 GitHub 排程檔。
+   無設定或連不上：維持原本靜態模式，頁首與說明頁明示狀態。 */
+var BACKEND={base:"",token:"",online:false,health:null,intraday:{},levels:{},timer:null,pushNote:"",pendingApi:""};
+function backendNormalize(u){
+  u=String(u||"").trim().replace(/\/+$/,"");
+  return /^https?:\/\/[^\s]+$/i.test(u)?u:"";
+}
+(function initBackendConfig(){
+  var q=null;
+  try{q=new URLSearchParams(location.search).get("api")}catch(e){}
+  var fromQ=backendNormalize(q);
+  try{
+    BACKEND.base=backendNormalize(localStorage.getItem("apiBase"));
+    BACKEND.token=String(localStorage.getItem("apiToken")||"");
+  }catch(e){}
+  /* 安全：?api= 參數不自動儲存/連線（避免惡意連結把你的 token、持股代號與
+     決策紀錄送到陌生主機）。只預填表單，使用者在說明頁按「儲存並測試連線」
+     確認後才生效；確認前完全不連該主機、也不送 token。 */
+  if(fromQ&&fromQ!==BACKEND.base)BACKEND.pendingApi=fromQ;
+})();
+function apiFetch(path,opts,timeout){
+  if(!BACKEND.base)return Promise.reject(new Error("no backend"));
+  opts=opts||{};
+  var headers={"Accept":"application/json"};
+  if(opts.body)headers["Content-Type"]="application/json";
+  if(BACKEND.token)headers["Authorization"]="Bearer "+BACKEND.token;
+  var ctrl=("AbortController" in window)?new AbortController():null;
+  var t=setTimeout(function(){if(ctrl)ctrl.abort()},timeout||10000);
+  return fetch(BACKEND.base+path,{method:opts.method||"GET",headers:headers,
+    body:opts.body?JSON.stringify(opts.body):undefined,
+    signal:ctrl?ctrl.signal:undefined}).then(function(r){
+      clearTimeout(t);
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.json();
+    },function(e){clearTimeout(t);throw e});
+}
+function backendSnapshot(){
+  return apiFetch("/api/snapshot",null,8000).then(function(s){
+    if(s&&typeof s==="object")s.__backend=true;return s;
+  });
+}
+function backendSectorHistory(){
+  return apiFetch("/api/sector-history",null,10000);
+}
+function renderBackendUI(msg){
+  var pill=$("backendPill"),status=$("backendStatus"),form=$("backendForm");
+  if(form&&document.activeElement!==form.apiBase)form.apiBase.value=BACKEND.pendingApi||BACKEND.base;
+  if(form&&document.activeElement!==form.apiToken)form.apiToken.value=BACKEND.token;
+  if(BACKEND.pendingApi){
+    if(pill)pill.textContent="後端：待確認";
+    if(status)status.textContent="網址參數帶入了後端 "+BACKEND.pendingApi+"，尚未連線、也未儲存。確認這是你自己的後端後，按下方「儲存並測試連線」才會啟用；不是你的就忽略，維持原本模式。";
+    return;
+  }
+  if(!BACKEND.base){
+    if(pill)pill.textContent="後端：未設定";
+    if(status)status.textContent="尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。到「說明」頁填 API base URL 即可串聯。";
+    return;
+  }
+  if(pill)pill.textContent=BACKEND.online?"後端：已連線":"後端：連不上";
+  if(status&&msg)status.textContent=msg;
+}
+function probeBackend(){
+  if(!BACKEND.base){renderBackendUI();return Promise.resolve(false)}
+  renderBackendUI("連線測試中："+BACKEND.base+" …");
+  return apiFetch("/api/health",null,6000).then(function(h){
+    BACKEND.online=true;BACKEND.health=h;
+    var push=h&&h.push;
+    renderBackendUI("已連線 "+BACKEND.base+" · 後端快照日 "+(h.snapshot_date?dateLabel(h.snapshot_date):"—")
+      +(h.next_scheduled_run?" · 下次排程 "+String(h.next_scheduled_run).replace("T"," ").slice(0,16):"")
+      +" · Web Push "+(push&&push.send_enabled?"已啟用（訂閱數 "+(push.subscriptions||0)+"）":"未啟用（VAPID 未設定，通知維持本機模式）")
+      +"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端，決策紀錄同步後端。");
+    startIntradayPolling();
+    syncRecordsFromBackend();
+    if(SECTOR_HIST.loaded)loadSectorHistory(true);
+    if(notifyReady())subscribePush();
+    return true;
+  }).catch(function(e){
+    BACKEND.online=false;
+    renderBackendUI("連不上後端 "+BACKEND.base+"（"+e.message+"）：維持 GitHub Actions 快照＋證交所直抓＋本機紀錄，45 秒後自動重試。");
+    ensureBackendTimer(); /* 只排程重試，不立即再打，避免失敗迴圈 */
+    return false;
+  });
+}
+function inTradingWindow(){
+  var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
+  return day>=1&&day<=5&&mins>=510&&mins<=825; /* 08:30–13:45 */
+}
+function pollIntraday(){
+  if(!BACKEND.base)return;
+  if(!BACKEND.online){probeBackend();return}
+  if(!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
+  var codes={};
+  state.holdings.forEach(function(h){codes[h.code]=1});
+  state.watch.forEach(function(w){codes[w.code]=1});
+  var list=Object.keys(codes);
+  if(!list.length)return;
+  apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,15000).then(function(d){
+    (d.items||[]).forEach(function(it){
+      if(it&&it.symbol&&isFinite(it.price))BACKEND.intraday[it.symbol]=it;
+    });
+    if(M.date){renderHoldings();renderWatch();renderPortfolio()}
+  }).catch(function(){
+    BACKEND.online=false;
+    renderBackendUI("後端連線中斷（盤中行情抓取失敗）：退回收盤定版顯示，45 秒後自動重試。");
+  });
+}
+function ensureBackendTimer(){
+  if(BACKEND.timer)clearInterval(BACKEND.timer);
+  BACKEND.timer=setInterval(pollIntraday,45000);
+}
+function startIntradayPolling(){
+  pollIntraday();
+  ensureBackendTimer();
+}
+/* 決策紀錄同步：後端為準合併，本機未同步的先上傳；離線時只存本機，下次連線補傳 */
+function recordFromBackend(r){
+  return {backendId:r.id,code:String(r.symbol||""),name:r.name||"",action:r.action||"watch",
+    price:+r.price||0,reason:r.reason||"",temp:(r.temperature==null?null:+r.temperature),
+    date:r.created_at?String(r.created_at).slice(0,10):""};
+}
+function pushRecordToBackend(rec){
+  if(!BACKEND.online||!rec||rec.backendId)return Promise.resolve();
+  return apiFetch("/api/records",{method:"POST",body:{
+    symbol:rec.code,name:rec.name,action:rec.action,price:rec.price,
+    reason:rec.reason,temperature:rec.temp}},10000).then(function(d){
+      if(d&&d.id){rec.backendId=d.id;save()}
+    }).catch(function(){});
+}
+function deleteRecordFromBackend(rec){
+  if(!BACKEND.online||!rec||!rec.backendId)return;
+  apiFetch("/api/records/"+rec.backendId,{method:"DELETE"},10000).catch(function(){});
+}
+function syncRecordsFromBackend(){
+  if(!BACKEND.online)return;
+  apiFetch("/api/records",null,10000).then(function(d){
+    var remote=(d.records||[]).map(recordFromBackend);
+    var remoteIds={};remote.forEach(function(r){remoteIds[r.backendId]=1});
+    var localOnly=state.records.filter(function(r){return !r.backendId});
+    state.records=remote.concat(localOnly);
+    save();renderRecords();
+    localOnly.forEach(function(r){pushRecordToBackend(r)});
+  }).catch(function(){});
+}
+/* Web Push：後端 VAPID 啟用才訂閱；未啟用或不支援就維持本機通知並明示 */
+function urlB64ToUint8(base64){
+  var pad="=".repeat((4-base64.length%4)%4);
+  var raw=atob((base64+pad).replace(/-/g,"+").replace(/_/g,"/"));
+  var out=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+function subscribePush(){
+  if(!BACKEND.online||!("serviceWorker" in navigator)||!("PushManager" in window))return;
+  apiFetch("/api/push/vapid-public-key",null,8000).then(function(d){
+    if(!d||!d.enabled||!d.publicKey){
+      BACKEND.pushNote="後端 Web Push 未啟用（VAPID 未設定），通知維持本機模式。";
+      return null;
+    }
+    return navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription().then(function(sub){
+        return sub||reg.pushManager.subscribe({userVisibleOnly:true,
+          applicationServerKey:urlB64ToUint8(d.publicKey)});
+      });
+    }).then(function(sub){
+      if(!sub)return;
+      return apiFetch("/api/push/subscribe",{method:"POST",body:sub.toJSON()},10000)
+        .then(function(){BACKEND.pushNote="Web Push 已訂閱，瀏覽器關閉也能收到後端推播。"});
+    });
+  }).catch(function(){
+    BACKEND.pushNote="Web Push 訂閱失敗，通知維持本機模式。";
+  }).then(function(){
+    var cur=($("backendStatus")||{}).textContent||"";
+    if(BACKEND.pushNote&&cur.indexOf(BACKEND.pushNote)<0)renderBackendUI(cur+" "+BACKEND.pushNote);
+  });
+}
+function unsubscribePush(){
+  if(!("serviceWorker" in navigator))return;
+  navigator.serviceWorker.ready.then(function(reg){
+    return reg.pushManager.getSubscription();
+  }).then(function(sub){
+    if(!sub)return;
+    var ep=sub.endpoint;
+    return sub.unsubscribe().then(function(){
+      if(BACKEND.base)apiFetch("/api/push/subscribe?endpoint="+encodeURIComponent(ep),
+        {method:"DELETE"},8000).catch(function(){});
+    });
+  }).catch(function(){});
+}
+$("backendForm").addEventListener("submit",function(e){
+  e.preventDefault();var f=e.target;
+  var rawBase=String(f.apiBase.value||"").trim();
+  BACKEND.base=backendNormalize(rawBase);
+  BACKEND.token=String(f.apiToken.value||"").trim();
+  try{
+    if(BACKEND.base)localStorage.setItem("apiBase",BACKEND.base);
+    else localStorage.removeItem("apiBase");
+    if(BACKEND.token)localStorage.setItem("apiToken",BACKEND.token);
+    else localStorage.removeItem("apiToken");
+  }catch(err){}
+  BACKEND.online=false;BACKEND.intraday={};BACKEND.pendingApi="";
+  if(rawBase&&!BACKEND.base)
+    renderBackendUI("網址格式不正確，請填 http(s):// 開頭的 API base URL。");
+  probeBackend().then(function(ok){
+    if(ok){loadMarket();loadSectorHistory(true)}
+  });
+});
+$("backendClear").addEventListener("click",function(){
+  BACKEND.base="";BACKEND.token="";BACKEND.online=false;BACKEND.intraday={};BACKEND.pendingApi="";
+  if(BACKEND.timer){clearInterval(BACKEND.timer);BACKEND.timer=null}
+  try{localStorage.removeItem("apiBase");localStorage.removeItem("apiToken")}catch(e){}
+  renderBackendUI();
+  if(M.date){renderHoldings();renderWatch()}
+});
+renderBackendUI();
 
 /* ---------- PWA 安裝 + 本機通知 ----------
    純靜態站沒有推播伺服器：通知是頁面在開啟/背景分頁時觸發的本機通知，
@@ -1695,8 +1942,10 @@ function showLocalNotification(title,body,tag){
 }
 /* 盤後快照日期變化 -> 通知。prime=true 只記錄目前日期不通知（剛開啟通知時）。 */
 function checkSnapshotNotification(prime){
-  if(!pwaHost())return;
-  fetchJSON("data/snapshot.json?ts="+Date.now(),8000).then(function(s){
+  if(!pwaHost()&&!BACKEND.base)return;
+  backendSnapshot().catch(function(){
+    return fetchJSON("data/snapshot.json?ts="+Date.now(),8000);
+  }).then(function(s){
     if(!s||!/^\d{8}$/.test(String(s.date||"")))return;
     var st=notifyState(),prev=st.lastSnapshotDate;
     if(prev&&s.date>prev&&!prime){
@@ -1707,27 +1956,28 @@ function checkSnapshotNotification(prime){
     if(s.date!==prev){st.lastSnapshotDate=s.date;saveNotifyState(st)}
   }).catch(function(){});
 }
-function maybeNotifyHolding(h,s,lv){
+function maybeNotifyHolding(h,s,lv,px,dateKey){
   if(!h||h.sample||!s||!lv||!M.date||!notifyReady())return;
+  var price=isFinite(px)?px:s.close;
   var type=null,text=null;
-  if(s.close<=lv.stop){type="stop";text="觸及停損 "+fmt2(lv.stop)+"，依紀律出場／減碼"}
-  else if(s.close>=lv.target){type="target";text="達目標區 "+fmt2(lv.target)+"，考慮停利"}
-  else if(s.close<=lv.buyHi){type="buy";text="進入買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+"，可依計畫分批"}
+  if(price<=lv.stop){type="stop";text="觸及停損 "+fmt2(lv.stop)+"，依紀律出場／減碼"}
+  else if(price>=lv.target){type="target";text="達目標區 "+fmt2(lv.target)+"，考慮停利"}
+  else if(price<=lv.buyHi){type="buy";text="進入買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+"，可依計畫分批"}
   if(!type)return;
-  var st=notifyState(),key=h.code+"|"+M.date+"|"+type;
+  var st=notifyState(),key=h.code+"|"+(dateKey||M.date)+"|"+type;
   if(st.sent[key])return; /* 同股同日同類型只通知一次 */
   st.sent[key]=1;
   var keys=Object.keys(st.sent);
   if(keys.length>80)keys.slice(0,keys.length-80).forEach(function(k){delete st.sent[k]});
   saveNotifyState(st);
   showLocalNotification("持股提醒 · "+h.code+" "+(s.name||h.name||""),
-    "收盤 "+fmt2(s.close)+"（"+dateLabel(M.date)+"）："+text+"。","holding-"+key);
+    (dateKey?"盤中價 ":"收盤 ")+fmt2(price)+"（"+dateLabel(M.date)+"）："+text+"。","holding-"+key);
 }
 $("notifyBtn").addEventListener("click",function(){
   if(!("Notification" in window))return;
   var st=notifyState();
   if(st.enabled&&Notification.permission==="granted"){
-    st.enabled=false;saveNotifyState(st);renderNotifyUI();return;
+    st.enabled=false;saveNotifyState(st);renderNotifyUI();unsubscribePush();return;
   }
   Notification.requestPermission().then(function(perm){
     var st2=notifyState();
@@ -1738,6 +1988,7 @@ $("notifyBtn").addEventListener("click",function(){
         "盤後資料更新或持股觸及買入區／停損／目標時通知你（網站開啟或背景分頁時）。",
         "notify-enabled");
       if(M.date)renderHoldings(); /* 立即檢查持股是否已觸價 */
+      subscribePush(); /* 後端已連線且 VAPID 啟用時改走 Web Push，否則維持本機通知 */
     }
   }).catch(function(){renderNotifyUI()});
 });
@@ -1805,7 +2056,8 @@ document.addEventListener("click",function(e){
       },8000);
       return;
     }
-    state.records.splice(+delR.dataset.delRecord,1);save();renderRecords();return;
+    var gone=state.records.splice(+delR.dataset.delRecord,1)[0];
+    save();renderRecords();deleteRecordFromBackend(gone);return;
   }
   var replayLatest=e.target.closest("[data-replay-latest]");
   if(replayLatest){
@@ -1831,6 +2083,7 @@ $("refreshBtn").addEventListener("click",function(){
 });
 $("marketState").textContent=marketStateText();
 renderPortfolio();renderRecords();renderIntl();
+probeBackend();
 loadMarket();
 </script>
 </body>
