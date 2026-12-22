@@ -599,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22t。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22u。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1232,12 +1232,12 @@ function enhanceTide(){
       <button type="button" class="btn" id="tideOut" aria-label="縮小">－</button><b id="tidePct">100%</b>
       <button type="button" class="btn" id="tideIn" aria-label="放大">＋</button>
       <span id="tideResetSlot"></span>
-      <span class="small muted" id="tidePanHint" hidden>可左右滑動圖面</span></div>
+      <span class="small muted" id="tidePanHint">拖曳平移 · 雙指縮放 · 雙擊放大</span></div>
       <div class="tide-ctl-row" id="tideReplayRow"><span class="tide-ctl-label">回放</span>
       </div>`;
     card.parentNode.insertBefore(ctl,card);
-    q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();enhanceTide();};
-    q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();enhanceTide();};
+    q("#tideIn").onclick=()=>tideZoomAt(tideZoom+0.5);
+    q("#tideOut").onclick=()=>tideZoomAt(tideZoom-0.5);
   }
   applyTideZoom();
   const secs=(window.CHIP&&CHIP.sectors)||[];
@@ -1248,12 +1248,6 @@ function enhanceTide(){
   const CX=+(svg.dataset.cx||VW/2),CY=+(svg.dataset.cy||VH/2);
   const plot=(svg.dataset.plot||"0,0,"+VW+","+VH).split(",").map(Number);
   const [PL,PT,PR,PB]=plot;
-  /* Font sizes in SVG units, scaled so the rendered label stays readable
-     on a phone (svg ~350px wide) without ballooning on desktop. */
-  const renderW=svg.clientWidth||Math.min(card.clientWidth||560,760);
-  const scale=Math.max(0.4,renderW/VW);
-  const nameFs=Math.min(17,Math.max(13,11/scale));
-  const subFs=nameFs*0.84;
   const bubbles=[...svg.querySelectorAll("circle.bub")].map(c=>{
     let cx=+c.getAttribute("cx"),cy=+c.getAttribute("cy");
     if(c.dataset.wx===undefined||Math.abs(cx-+c.dataset.wx)>0.6
@@ -1263,139 +1257,207 @@ function enhanceTide(){
     return{c,name,g,r:+c.getAttribute("r"),
       x:+c.dataset.ox,y:+c.dataset.oy,ox:+c.dataset.ox,oy:+c.dataset.oy};
   }).filter(b=>b.g);
-  /* Major sectors = top 8 by bubble size (成交金額), same rule on every
-     screen and in caption/controls/legend text. Every major
-     bubble carries name + 法人金額 (signed 億) + 漲跌%; the rest get a
-     name-only label only where it fits without clashing. */
-  const majorN=8; /* one rule everywhere: top 8 by 成交金額 */
-  const major=new Set(bubbles.slice().sort((a,b)=>b.r-a.r).slice(0,majorN).map(b=>b.name));
-  bubbles.forEach(b=>{b.major=major.has(b.name);});
-  /* Bubbles: mild circle collision spread, spring to data position,
-     centres stay in their data quadrant. */
-  for(let it=0;it<90;it++){
+  /* Space style: big solid bubbles that fill the chart and overlap.
+     Only a mild spread (centres may come to 62% of touching distance)
+     with a strong spring back to the data position; centres stay in
+     their data quadrant, edges may bleed past the plot like Space. */
+  for(let it=0;it<70;it++){
     for(let i=0;i<bubbles.length;i++)for(let j=i+1;j<bubbles.length;j++){
       const a=bubbles[i],b=bubbles[j];
-      let dx=b.x-a.x,dy=b.y-a.y;const min=a.r+b.r+5;
+      let dx=b.x-a.x,dy=b.y-a.y;const min=(a.r+b.r)*0.62;
       let d=Math.hypot(dx,dy);
       if(d<min){if(d<0.01){dx=(i-j)||1;dy=1;d=Math.hypot(dx,dy);}
         const push=(min-d)/2/d;dx*=push;dy*=push;
         a.x-=dx;a.y-=dy;b.x+=dx;b.y+=dy;}
     }
-    bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.03;b.y+=(b.oy-b.y)*0.03;
-      b.x=Math.max(PL+b.r+1,Math.min(PR-b.r-1,b.x));
-      b.y=Math.max(PT+b.r+1,Math.min(PB-b.r-1,b.y));
-      if(b.ox>=CX)b.x=Math.max(CX+2,b.x);else b.x=Math.min(CX-2,b.x);
-      if(b.oy>=CY)b.y=Math.max(CY+2,b.y);else b.y=Math.min(CY-2,b.y);});
+    bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.07;b.y+=(b.oy-b.y)*0.07;
+      b.x=Math.max(PL+b.r*0.42,Math.min(PR-b.r*0.42,b.x));
+      b.y=Math.max(PT+b.r*0.42,Math.min(PB-b.r*0.42,b.y));
+      if(b.ox>=CX)b.x=Math.max(CX+1,b.x);else b.x=Math.min(CX-1,b.x);
+      if(b.oy>=CY)b.y=Math.max(CY+1,b.y);else b.y=Math.min(CY-1,b.y);});
   }
+  /* Largest bubbles first so smaller ones (and every label) sit on top. */
+  bubbles.slice().sort((a,b)=>b.r-a.r).forEach(b=>svg.appendChild(b.c));
   bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
     b.c.setAttribute("cy",b.y.toFixed(1));
     b.c.dataset.wx=b.x.toFixed(1);b.c.dataset.wy=b.y.toFixed(1);});
-  /* Major labels: two lines (name / amount+pct) placed by deterministic
-     simulated annealing — overlap area is heavily penalised, distance
-     from the bubble lightly, quadrant pills are obstacles, and the box
-     never crosses an axis. Force layout alone left centre labels
-     overlapping; annealing with a fixed seed is stable across renders
-     and replay frames. Leader line + anchor dot when offset. */
-  const subText=b=>YI(b.g.amt)+" "+SF(b.g.pct,1)+"%";
-  const textW=(t,fs)=>[...t].reduce((a,ch)=>a+fs*(ch==="億"?1:ch==="%"?0.8:
-    ch===" "?0.32:/[0-9+.\-]/.test(ch)?0.56:1.04),0);
-  const labels=bubbles.filter(b=>b.major).map(b=>{
-    const w=Math.max(textW(b.name,nameFs),textW(subText(b),subFs))+12;
-    return{b,x:b.x,y:b.y,hw:w/2+3,hh:(nameFs+subFs+10)/2};});
-  const pillBoxes=[[PL+6,PT+6],[PR-72,PT+6],[PL+6,PB-36],[PR-72,PB-36]]
-    .map(([x,y])=>({x1:x,x2:x+66,y1:y,y2:y+30}));
-  const clampLabel=l=>{
-    l.x=Math.max(PL+l.hw,Math.min(PR-l.hw,l.x));
-    l.y=Math.max(PT+l.hh,Math.min(PB-l.hh,l.y));
-    if(l.b.ox>=CX)l.x=Math.max(CX+3+l.hw,l.x);else l.x=Math.min(CX-3-l.hw,l.x);
-    if(l.b.oy>=CY)l.y=Math.max(CY+3+l.hh,l.y);else l.y=Math.min(CY-3-l.hh,l.y);};
-  const labelCost=()=>{let c=0;
-    labels.forEach((l,i)=>{
-      c+=Math.hypot(l.x-l.b.x,l.y-l.b.y)*1.2;
-      pillBoxes.forEach(p=>{const ox=Math.min(l.x+l.hw,p.x2)-Math.max(l.x-l.hw,p.x1),
-        oy=Math.min(l.y+l.hh,p.y2)-Math.max(l.y-l.hh,p.y1);
-        if(ox>0&&oy>0)c+=ox*oy*20;});
-      for(let j=i+1;j<labels.length;j++){const m=labels[j];
-        const ox=Math.min(l.x+l.hw,m.x+m.hw)-Math.max(l.x-l.hw,m.x-m.hw),
-          oy=Math.min(l.y+l.hh,m.y+m.hh)-Math.max(l.y-l.hh,m.y-m.hh);
-        if(ox>0&&oy>0)c+=ox*oy*20;}
-    });return c;};
-  labels.forEach(clampLabel);
-  let seed=20261222;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;
-    return seed/2147483648;};
-  let curCost=labelCost();
-  for(let it=0;it<24000;it++){
-    const l=labels[Math.floor(rnd()*labels.length)];
-    const ox=l.x,oy=l.y,step=26*(1-it/24000)+2;
-    l.x+=(rnd()+rnd()-1)*step;l.y+=(rnd()+rnd()-1)*step;clampLabel(l);
-    const c=labelCost();
-    if(c<curCost||rnd()<Math.exp(-(c-curCost)/(30*(1-it/24000)+0.5)))curCost=c;
-    else{l.x=ox;l.y=oy;}
-  }
-  const labelPos=Object.fromEntries(labels.map(l=>[l.b.name,l]));
+  /* Labels INSIDE the bubble, white bold, Space style:
+     name / 法人金額 / 漲跌% (pct dropped only if it would shrink
+     the name below readability). No external pills, no leader lines. */
   const byName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
-  const placed=labels.map(l=>({x1:l.x-l.hw,x2:l.x+l.hw,y1:l.y-l.hh,y2:l.y+l.hh}));
-  [[PL+6,PT+6],[PR-72,PT+6],[PL+6,PB-36],[PR-72,PB-36]]
-    .forEach(([x,y])=>placed.push({x1:x,x2:x+66,y1:y,y2:y+30}));
-  const leaders=[];
-  [...svg.querySelectorAll("text.b-label")]
-    .sort((a,b2)=>{const A=byName[a.getAttribute("data-sector-label")],
-      B=byName[b2.getAttribute("data-sector-label")];
-      return ((B&&B.major?1:0)-(A&&A.major?1:0))||((B?B.r:0)-(A?A.r:0));})
-    .forEach(t=>{
+  svg.querySelectorAll("text.b-label").forEach(t=>{
     const name=t.getAttribute("data-sector-label");
     const b=byName[name];if(!b)return;
-    const g=b.g;let show=true,html="",lx=b.x,ly=b.y;
-    if(b.major){
-      const l=labelPos[name];lx=l.x;ly=l.y;
-      html=`<tspan x="${lx.toFixed(1)}" dy="${(-subFs*0.30).toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
-        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(nameFs*0.98).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${YI(g.amt)} ${SF(g.pct,1)}%</tspan>`;
-      if(Math.hypot(lx-b.x,ly-b.y)>Math.max(16,b.r*0.7))
-        leaders.push(`<line class="b-leader" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/><circle class="b-anchor" cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="2.6"/>`);
-    }else{
-      const w=name.length*subFs*1.04+6,h=subFs+6;
-      ly=b.r>=16?b.y+subFs*0.35:b.y-b.r-7;
-      const box={x1:b.x-w/2,x2:b.x+w/2,y1:ly-h/2,y2:ly+h/2};
-      show=box.x1>PL+2&&box.x2<PR-2&&box.y1>PT+2&&box.y2<PB-2
-        &&(b.ox>=CX?box.x1>=CX+2:box.x2<=CX-2)
-        &&(b.oy>=CY?box.y1>=CY+2:box.y2<=CY-2)
-        &&!placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
-      if(show){placed.push(box);
-        html=`<tspan x="${b.x.toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${esc2(name)}</tspan>`;
-        if(b.r<16)leaders.push(`<line class="b-leader" x1="${b.x.toFixed(1)}" y1="${(ly+4).toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${(b.y-b.r+2).toFixed(1)}"/>`);}
-    }
-    const sig=[name,g.amt,g.pct,lx.toFixed(0),ly.toFixed(0),
-      nameFs.toFixed(1),b.major?1:0,show?1:0].join("|");
+    const g=b.g;
+    let nameFs=Math.min(20,b.r*0.44,1.72*b.r/Math.max(2,name.length));
+    let lines=nameFs>=11?3:2;
+    if(lines===2)nameFs=Math.min(17,b.r*0.42,1.8*b.r/Math.max(2,name.length));
+    nameFs=Math.max(10.5,nameFs);
+    const subFs=nameFs*0.8;
+    const amt=YI(g.amt).replace(" 億","億");
+    const pct=SF(g.pct,1)+"%";
+    const dy1=lines===3?-(subFs*1.18)-nameFs*0.32:-(subFs*0.55)-nameFs*0.32;
+    let html=`<tspan x="${b.x.toFixed(1)}" dy="${dy1.toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
+      +`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(nameFs*0.98).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${amt}</tspan>`;
+    if(lines===3)html+=`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${pct}</tspan>`;
+    const sig=[name,g.amt,g.pct,b.x.toFixed(0),b.y.toFixed(0),
+      nameFs.toFixed(1),lines].join("|");
     if(t.dataset.sig!==sig){
       t.dataset.sig=sig;
-      t.style.display=show?"":"none";
-      if(show){t.setAttribute("x",lx.toFixed(1));t.setAttribute("y",ly.toFixed(1));
-        t.innerHTML=html;}
+      t.style.display="";t.style.fill="#fff";
+      t.setAttribute("x",b.x.toFixed(1));
+      t.setAttribute("y",(b.y+nameFs*0.36).toFixed(1));
+      t.innerHTML=html;
     }
+    svg.appendChild(t);
   });
-  let bg=svg.querySelector("g.b-label-bgs");
-  if(!bg){bg=document.createElementNS("http://www.w3.org/2000/svg","g");
-    bg.setAttribute("class","b-label-bgs");svg.appendChild(bg);}
-  const bgHtml=labels.map(l=>`<rect x="${(l.x-l.hw).toFixed(1)}" y="${(l.y-l.hh).toFixed(1)}" width="${(l.hw*2).toFixed(1)}" height="${(l.hh*2).toFixed(1)}" rx="8" stroke="${l.b.c.getAttribute("fill")}"/>`).join("");
-  if(bg.dataset.html!==bgHtml){bg.dataset.html=bgHtml;bg.innerHTML=bgHtml;}
-  svg.querySelectorAll("text.b-label").forEach(t=>svg.appendChild(t));
+  /* Remove leftovers from the old external-pill design. */
+  svg.querySelectorAll("g.b-label-bgs,g.b-leaders").forEach(n=>n.remove());
   /* axis ticks on top of bubbles (halo in CSS), never buried */
   svg.querySelectorAll("text.axis-tick").forEach(t=>svg.appendChild(t));
-  let lg=svg.querySelector("g.b-leaders");
-  const leaderHtml=leaders.join("");
-  if(!lg){lg=document.createElementNS("http://www.w3.org/2000/svg","g");
-    lg.setAttribute("class","b-leaders");svg.appendChild(lg);}
-  if(lg.dataset.html!==leaderHtml){lg.dataset.html=leaderHtml;lg.innerHTML=leaderHtml;}
   tideBusy=false;
 }
 function applyTideZoom(){
   const svg=q("#bubbleCard svg");if(!svg)return;
-  /* width-based zoom inside scrollable wrap: no transform overlap/clipping */
+  const sc=svg.closest(".tide-scroll");
+  /* Fixed-height viewport when zoomed: pan inside it (drag/pinch),
+     page layout does not grow. overflow hidden + programmatic scroll
+     so wheel/touch never trap the page; we drive scroll ourselves. */
+  if(sc){
+    const vb=(svg.getAttribute("viewBox")||"0 0 560 520").split(/\s+/).map(Number);
+    const baseH=sc.clientWidth*(vb[3]/vb[2]);
+    sc.style.height=tideZoom>1?Math.round(baseH)+"px":"";
+    sc.style.overflow="hidden";
+  }
   svg.style.transform="";svg.style.width=(100*tideZoom)+"%";
   svg.style.maxWidth="none";svg.style.height="auto";
   const p=q("#tidePct");if(p)p.textContent=Math.round(tideZoom*100)+"%";
-  const hint=q("#tidePanHint");if(hint)hint.hidden=tideZoom<=1;
 }
+/* Anchored zoom: keep the content point under (ax,ay) — viewport px
+   relative to the scroll box, centre by default — under the anchor. */
+function tideZoomAt(newZoom,ax,ay){
+  const sc=q("#bubbleCard .tide-scroll");if(!sc){tideZoom=Math.max(1,Math.min(4,newZoom));applyTideZoom();return;}
+  if(ax===undefined){ax=sc.clientWidth/2;ay=sc.clientHeight/2;}
+  const cx=(sc.scrollLeft+ax)/tideZoom,cy=(sc.scrollTop+ay)/tideZoom;
+  tideZoom=Math.max(1,Math.min(4,newZoom));
+  applyTideZoom();
+  sc.scrollLeft=cx*tideZoom-ax;sc.scrollTop=cy*tideZoom-ay;
+  if(tideZoom===1){sc.scrollLeft=0;sc.scrollTop=0;}
+}
+/* Touch/mouse pan + pinch + inertia + double-tap, Space style.
+   Delegated on the card so full re-renders (new .tide-scroll) keep it. */
+let tidePanBound=false;
+function bindTidePan(){
+  const card=q("#bubbleCard");if(!card||tidePanBound)return;
+  tidePanBound=true;
+  const pointers=new Map();
+  let mode=null,lastX=0,lastY=0,velX=0,velY=0,lastT=0,moved=0;
+  let pinch=null,inertiaId=0,suppressClickUntil=0,lastTap={t:0,x:0,y:0};
+  const stopInertia=()=>{if(inertiaId)cancelAnimationFrame(inertiaId);inertiaId=0;};
+  const scOf=e=>e.target.closest?e.target.closest(".tide-scroll"):null;
+  card.addEventListener("pointerdown",e=>{
+    const sc=scOf(e);if(!sc)return;
+    stopInertia();
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{sc.setPointerCapture(e.pointerId);}catch(_){}
+    moved=0;velX=velY=0;lastT=performance.now();
+    if(pointers.size===2){
+      const pts=[...pointers.values()];
+      const rect=sc.getBoundingClientRect();
+      pinch={dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1,
+        zoom:tideZoom,sl:sc.scrollLeft,st:sc.scrollTop,
+        mx:(pts[0].x+pts[1].x)/2-rect.left,my:(pts[0].y+pts[1].y)/2-rect.top};
+      mode="pinch";
+    }else{mode="drag";lastX=e.clientX;lastY=e.clientY;}
+    sc.classList.add("panning");
+  });
+  card.addEventListener("pointermove",e=>{
+    if(!pointers.has(e.pointerId))return;
+    const sc=q("#bubbleCard .tide-scroll");if(!sc)return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const now=performance.now(),dt=Math.max(1,now-lastT);lastT=now;
+    if(mode==="pinch"&&pinch&&pointers.size>=2){
+      const pts=[...pointers.values()];
+      const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1;
+      const rect=sc.getBoundingClientRect();
+      const mx=(pts[0].x+pts[1].x)/2-rect.left,my=(pts[0].y+pts[1].y)/2-rect.top;
+      const cx=(pinch.sl+pinch.mx)/pinch.zoom,cy=(pinch.st+pinch.my)/pinch.zoom;
+      tideZoom=Math.max(1,Math.min(4,pinch.zoom*dist/pinch.dist));
+      applyTideZoom();
+      sc.scrollLeft=cx*tideZoom-mx;sc.scrollTop=cy*tideZoom-my;
+      if(tideZoom===1){sc.scrollLeft=0;sc.scrollTop=0;}
+      moved=Math.max(moved,10);
+      e.preventDefault();
+    }else if(mode==="drag"){
+      const dx=e.clientX-lastX,dy=e.clientY-lastY;
+      lastX=e.clientX;lastY=e.clientY;
+      moved+=Math.abs(dx)+Math.abs(dy);
+      if(tideZoom>1){
+        sc.scrollLeft-=dx;sc.scrollTop-=dy;
+        velX=velX*0.7+(-dx/dt)*0.3;velY=velY*0.7+(-dy/dt)*0.3;
+        e.preventDefault();
+      }
+    }
+  },{passive:false});
+  const endPointer=e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.delete(e.pointerId);
+    const sc=q("#bubbleCard .tide-scroll");
+    if(pointers.size===1){ /* pinch -> drag handoff, no jump */
+      const pt=[...pointers.values()][0];
+      mode="drag";lastX=pt.x;lastY=pt.y;velX=velY=0;pinch=null;return;
+    }
+    if(pointers.size>0)return;
+    const wasMode=mode;mode=null;pinch=null;
+    if(sc)sc.classList.remove("panning");
+    if(moved>7)suppressClickUntil=performance.now()+350;
+    /* double-tap / double-click: toggle 100% <-> 200% at the tap */
+    if(wasMode==="drag"&&moved<=7&&sc){
+      const now=performance.now();
+      if(now-lastTap.t<320&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<44){
+        const rect=sc.getBoundingClientRect();
+        tideZoomAt(tideZoom>1?1:2,e.clientX-rect.left,e.clientY-rect.top);
+        suppressClickUntil=now+400;lastTap={t:0,x:0,y:0};
+        return;
+      }
+      lastTap={t:now,x:e.clientX,y:e.clientY};
+    }
+    /* inertia: glide with friction until slow or at an edge */
+    if(wasMode==="drag"&&tideZoom>1&&sc
+        &&Math.hypot(velX,velY)>0.08){
+      let vx=velX*16,vy=velY*16,prev=performance.now();
+      const step=now=>{
+        const dt=Math.min(32,now-prev);prev=now;
+        const f=Math.pow(0.94,dt/16);
+        vx*=f;vy*=f;
+        const sl0=sc.scrollLeft,st0=sc.scrollTop;
+        sc.scrollLeft+=vx*dt/16;sc.scrollTop+=vy*dt/16;
+        if(Math.abs(sc.scrollLeft-sl0)<0.1)vx=0;
+        if(Math.abs(sc.scrollTop-st0)<0.1)vy=0;
+        inertiaId=(Math.abs(vx)>0.4||Math.abs(vy)>0.4)
+          ?requestAnimationFrame(step):0;
+      };
+      inertiaId=requestAnimationFrame(step);
+    }
+  };
+  card.addEventListener("pointerup",endPointer);
+  card.addEventListener("pointercancel",endPointer);
+  /* a drag/pinch/double-tap must not also open the sector under it */
+  card.addEventListener("click",e=>{
+    if(performance.now()<suppressClickUntil){
+      e.preventDefault();e.stopPropagation();suppressClickUntil=0;}
+  },true);
+  /* ctrl/cmd + wheel zoom at cursor; plain wheel scrolls the page */
+  card.addEventListener("wheel",e=>{
+    if(!(e.ctrlKey||e.metaKey))return;
+    const sc=scOf(e);if(!sc)return;
+    e.preventDefault();stopInertia();
+    const rect=sc.getBoundingClientRect();
+    tideZoomAt(tideZoom*(e.deltaY<0?1.12:0.89),
+      e.clientX-rect.left,e.clientY-rect.top);
+  },{passive:false});
+}
+bindTidePan();
 new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,350);})
   .observe(q("#bubbleCard"),{childList:true,subtree:true,attributes:true,attributeFilter:["x","y"]});
 addEventListener("resize",()=>{clearTimeout(window._tideR);
@@ -1779,11 +1841,6 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
     if(step)step.disabled=idx>=count-1;
     if(latest)latest.disabled=idx>=count-1;};
   setInterval(()=>{addCtl();syncReplayCtl();},600);
-  /* zoom keeps centre: scroll to middle of enlarged chart */
-  const origApply=applyTideZoom;
-  applyTideZoom=function(){origApply();
-    if(tideZoom>1)requestAnimationFrame(()=>{const sc=q(".tide-scroll");
-      if(sc)sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;});};
   /* back-to-top must not cover the chart while it is on screen */
   const topBtn=q("#backTop");
   if(topBtn&&"IntersectionObserver" in window){

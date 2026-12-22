@@ -891,3 +891,18 @@ label.tide-speed select{height:36px;min-height:36px;width:auto;max-width:76px;
  #tideReplayRow .btn{padding:5px 7px;font-size:.8125rem}
  label.tide-speed{gap:3px}label.tide-speed select{max-width:64px;padding-right:18px}
  #tideDateCount{font-size:.75rem}}
+
+/* ===== 2026-12-22u tide Space style: big bubbles, in-bubble labels, pan ===== */
+circle.bub{stroke:rgba(255,255,255,.85);stroke-width:1.2}
+html[data-theme=light] text.b-label,html[data-theme=dark] text.b-label,
+text.b-label{fill:#fff;font-weight:700;pointer-events:none;
+  paint-order:stroke;stroke:rgba(0,0,0,.22);stroke-width:2.5px;
+  stroke-linejoin:round}
+text.b-label .b-sub{fill:#fff;font-weight:700}
+g.b-label-bgs,line.b-leader,circle.b-anchor{display:none}
+.tide-scroll{touch-action:none;overscroll-behavior:contain;
+  -webkit-user-select:none;user-select:none;cursor:grab;
+  scrollbar-width:none}
+.tide-scroll::-webkit-scrollbar{display:none}
+.tide-scroll.panning{cursor:grabbing}
+.tide-scroll svg{touch-action:none;-webkit-user-drag:none;display:block}
