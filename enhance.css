@@ -906,3 +906,17 @@ g.b-label-bgs,line.b-leader,circle.b-anchor{display:none}
 .tide-scroll::-webkit-scrollbar{display:none}
 .tide-scroll.panning{cursor:grabbing}
 .tide-scroll svg{touch-action:none;-webkit-user-drag:none;display:block}
+
+/* ===== 2026-12-22v tide residual vs Space ===== */
+/* Quadrant labels: plain coloured text (no white pill), halo so they
+   stay readable on top of bubbles; axis titles get the same halo. */
+text.q-label{font-size:15px;font-weight:700;pointer-events:none;
+  paint-order:stroke;stroke:var(--panel);stroke-width:4px;
+  stroke-linejoin:round}
+text.axis-title{paint-order:stroke;stroke:var(--panel);
+  stroke-width:3.5px;stroke-linejoin:round}
+.q-pill{display:none}
+/* In-bubble labels: thinner halo so small fitted fonts stay crisp. */
+html[data-theme=light] text.b-label,html[data-theme=dark] text.b-label,
+text.b-label{stroke:rgba(0,0,0,.18);stroke-width:1.6px}
+circle.bub{stroke-width:1.4}

@@ -599,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22u。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22v。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1257,49 +1257,71 @@ function enhanceTide(){
     return{c,name,g,r:+c.getAttribute("r"),
       x:+c.dataset.ox,y:+c.dataset.oy,ox:+c.dataset.ox,oy:+c.dataset.oy};
   }).filter(b=>b.g);
-  /* Space style: big solid bubbles that fill the chart and overlap.
-     Only a mild spread (centres may come to 62% of touching distance)
-     with a strong spring back to the data position; centres stay in
-     their data quadrant, edges may bleed past the plot like Space. */
-  for(let it=0;it<70;it++){
+  /* Skip re-packing identical data (our own label appendChild mutations
+     retrigger the observer; without this it repacks forever). */
+  const tideSig=bubbles.map(b=>[b.name,b.g.amt,b.g.pct,b.r.toFixed(1),
+    b.ox.toFixed(1),b.oy.toFixed(1)].join(":")).join("|");
+  if(svg.dataset.tideSig===tideSig){tideBusy=false;return;}
+  svg.dataset.tideSig=tideSig;
+  /* Space packing: big solid bubbles, but centres separated to 92% of
+     touching distance (22u used 62% + strong spring = unreadable centre
+     pile-up). Small bubbles yield more than big ones, spring back to the
+     data position is weak so the cluster spreads and fills the chart.
+     Centres may cross an axis by <=10 units while packing (colour still
+     encodes the quadrant); final clamp keeps every bubble fully inside
+     the viewBox (semiconductor right edge / digital-cloud top never
+     clipped) while still bleeding past the plot frame like Space. */
+  for(let it=0;it<240;it++){
     for(let i=0;i<bubbles.length;i++)for(let j=i+1;j<bubbles.length;j++){
       const a=bubbles[i],b=bubbles[j];
-      let dx=b.x-a.x,dy=b.y-a.y;const min=(a.r+b.r)*0.62;
+      let dx=b.x-a.x,dy=b.y-a.y;const min=(a.r+b.r)*0.92;
       let d=Math.hypot(dx,dy);
       if(d<min){if(d<0.01){dx=(i-j)||1;dy=1;d=Math.hypot(dx,dy);}
-        const push=(min-d)/2/d;dx*=push;dy*=push;
-        a.x-=dx;a.y-=dy;b.x+=dx;b.y+=dy;}
+        const push=(min-d)/d;
+        const wa=b.r/(a.r+b.r),wb=a.r/(a.r+b.r);
+        a.x-=dx*push*wa;a.y-=dy*push*wa;
+        b.x+=dx*push*wb;b.y+=dy*push*wb;}
     }
-    bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.07;b.y+=(b.oy-b.y)*0.07;
-      b.x=Math.max(PL+b.r*0.42,Math.min(PR-b.r*0.42,b.x));
-      b.y=Math.max(PT+b.r*0.42,Math.min(PB-b.r*0.42,b.y));
-      if(b.ox>=CX)b.x=Math.max(CX+1,b.x);else b.x=Math.min(CX-1,b.x);
-      if(b.oy>=CY)b.y=Math.max(CY+1,b.y);else b.y=Math.min(CY-1,b.y);});
+    bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.018;b.y+=(b.oy-b.y)*0.018;
+      if(b.ox>=CX)b.x=Math.max(CX-10,b.x);else b.x=Math.min(CX+10,b.x);
+      if(b.oy>=CY)b.y=Math.max(CY-10,b.y);else b.y=Math.min(CY+10,b.y);
+      b.x=Math.max(Math.max(b.r+3,PL+b.r*0.3),
+        Math.min(Math.min(VW-b.r-3,PR-b.r*0.3),b.x));
+      b.y=Math.max(Math.max(b.r+3,PT+b.r*0.55),
+        Math.min(Math.min(VH-b.r-3,PB-b.r*0.3),b.y));});
   }
   /* Largest bubbles first so smaller ones (and every label) sit on top. */
   bubbles.slice().sort((a,b)=>b.r-a.r).forEach(b=>svg.appendChild(b.c));
   bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
     b.c.setAttribute("cy",b.y.toFixed(1));
     b.c.dataset.wx=b.x.toFixed(1);b.c.dataset.wy=b.y.toFixed(1);});
-  /* Labels INSIDE the bubble, white bold, Space style:
-     name / 法人金額 / 漲跌% (pct dropped only if it would shrink
-     the name below readability). No external pills, no leader lines. */
+  /* Labels INSIDE the bubble, white bold, Space style. Font size is
+     fitted to the chord width at each line (never a fixed floor that
+     overflows the circle): r>=37 name/amt/pct, 29<=r<37 name/amt,
+     r<29 name only at a smaller size (amount is in the list below).
+     No external pills, no leader lines. */
   const byName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
+  const textUnits=str=>[...str].reduce((a,ch)=>
+    a+(ch.charCodeAt(0)>0x2e7f?1:0.58),0);
   svg.querySelectorAll("text.b-label").forEach(t=>{
     const name=t.getAttribute("data-sector-label");
     const b=byName[name];if(!b)return;
     const g=b.g;
-    let nameFs=Math.min(20,b.r*0.44,1.72*b.r/Math.max(2,name.length));
-    let lines=nameFs>=11?3:2;
-    if(lines===2)nameFs=Math.min(17,b.r*0.42,1.8*b.r/Math.max(2,name.length));
-    nameFs=Math.max(10.5,nameFs);
-    const subFs=nameFs*0.8;
+    const lines=b.r>=37?3:(b.r>=29?2:1);
+    const cap=lines===3?19:(lines===2?16.5:12.5);
+    const fitW=lines===3?1.58:(lines===2?1.66:1.72);
+    let nameFs=Math.min(cap,b.r*0.44,fitW*b.r/Math.max(2,name.length));
+    nameFs=Math.max(8.5,nameFs);
     const amt=YI(g.amt).replace(" 億","億");
     const pct=SF(g.pct,1)+"%";
-    const dy1=lines===3?-(subFs*1.18)-nameFs*0.32:-(subFs*0.55)-nameFs*0.32;
-    let html=`<tspan x="${b.x.toFixed(1)}" dy="${dy1.toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
-      +`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(nameFs*0.98).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${amt}</tspan>`;
-    if(lines===3)html+=`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${pct}</tspan>`;
+    let subFs=nameFs*0.78;
+    subFs=Math.min(subFs,1.72*b.r/Math.max(3,textUnits(amt)),
+      1.72*b.r/Math.max(3,textUnits(pct)));
+    const dy1=lines===3?-(subFs*1.15)-nameFs*0.32
+      :(lines===2?-(subFs*0.55)-nameFs*0.32:0);
+    let html=`<tspan x="${b.x.toFixed(1)}" dy="${dy1.toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`;
+    if(lines>=2)html+=`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(nameFs*0.98).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${amt}</tspan>`;
+    if(lines===3)html+=`<tspan class="b-sub" x="${b.x.toFixed(1)}" dy="${(subFs*1.15).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${pct}</tspan>`;
     const sig=[name,g.amt,g.pct,b.x.toFixed(0),b.y.toFixed(0),
       nameFs.toFixed(1),lines].join("|");
     if(t.dataset.sig!==sig){
@@ -1313,8 +1335,10 @@ function enhanceTide(){
   });
   /* Remove leftovers from the old external-pill design. */
   svg.querySelectorAll("g.b-label-bgs,g.b-leaders").forEach(n=>n.remove());
-  /* axis ticks on top of bubbles (halo in CSS), never buried */
-  svg.querySelectorAll("text.axis-tick").forEach(t=>svg.appendChild(t));
+  /* Quadrant labels (plain text), axis ticks and titles on top of the
+     bubbles with a halo (CSS), never covered or buried. */
+  svg.querySelectorAll("text.q-label,text.axis-tick,text.axis-title")
+    .forEach(t=>svg.appendChild(t));
   tideBusy=false;
 }
 function applyTideZoom(){
@@ -1338,10 +1362,23 @@ function applyTideZoom(){
 function tideZoomAt(newZoom,ax,ay){
   const sc=q("#bubbleCard .tide-scroll");if(!sc){tideZoom=Math.max(1,Math.min(4,newZoom));applyTideZoom();return;}
   if(ax===undefined){ax=sc.clientWidth/2;ay=sc.clientHeight/2;}
+  /* Anchor by fraction of the svg's actual rendered rect (accounts for
+     margins/borders), then force reflow before setting scroll so the
+     browser does not clamp to the pre-zoom scroll range — that clamp
+     was why double-tap landed off the tapped bubble. */
+  const svg=sc.querySelector("svg");
+  let fracX=null,fracY=null;
+  if(svg){const sr=svg.getBoundingClientRect(),cr=sc.getBoundingClientRect();
+    if(sr.width>0&&sr.height>0){
+      fracX=(ax-(sr.left-cr.left))/sr.width;
+      fracY=(ay-(sr.top-cr.top))/sr.height;}}
   const cx=(sc.scrollLeft+ax)/tideZoom,cy=(sc.scrollTop+ay)/tideZoom;
   tideZoom=Math.max(1,Math.min(4,newZoom));
   applyTideZoom();
-  sc.scrollLeft=cx*tideZoom-ax;sc.scrollTop=cy*tideZoom-ay;
+  void sc.scrollWidth;void sc.scrollHeight;
+  if(fracX!==null&&svg){const sr=svg.getBoundingClientRect();
+    sc.scrollLeft=fracX*sr.width-ax;sc.scrollTop=fracY*sr.height-ay;}
+  else{sc.scrollLeft=cx*tideZoom-ax;sc.scrollTop=cy*tideZoom-ay;}
   if(tideZoom===1){sc.scrollLeft=0;sc.scrollTop=0;}
 }
 /* Touch/mouse pan + pinch + inertia + double-tap, Space style.
@@ -1384,6 +1421,7 @@ function bindTidePan(){
       const cx=(pinch.sl+pinch.mx)/pinch.zoom,cy=(pinch.st+pinch.my)/pinch.zoom;
       tideZoom=Math.max(1,Math.min(4,pinch.zoom*dist/pinch.dist));
       applyTideZoom();
+      void sc.scrollWidth;void sc.scrollHeight;
       sc.scrollLeft=cx*tideZoom-mx;sc.scrollTop=cy*tideZoom-my;
       if(tideZoom===1){sc.scrollLeft=0;sc.scrollTop=0;}
       moved=Math.max(moved,10);
@@ -1416,7 +1454,9 @@ function bindTidePan(){
       const now=performance.now();
       if(now-lastTap.t<320&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<44){
         const rect=sc.getBoundingClientRect();
-        tideZoomAt(tideZoom>1?1:2,e.clientX-rect.left,e.clientY-rect.top);
+        tideZoomAt(tideZoom>1?1:2,
+          (e.clientX+lastTap.x)/2-rect.left,
+          (e.clientY+lastTap.y)/2-rect.top);
         suppressClickUntil=now+400;lastTap={t:0,x:0,y:0};
         return;
       }
@@ -1458,7 +1498,7 @@ function bindTidePan(){
   },{passive:false});
 }
 bindTidePan();
-new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,350);})
+new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,60);})
   .observe(q("#bubbleCard"),{childList:true,subtree:true,attributes:true,attributeFilter:["x","y"]});
 addEventListener("resize",()=>{clearTimeout(window._tideR);
   window._tideR=setTimeout(enhanceTide,250);});

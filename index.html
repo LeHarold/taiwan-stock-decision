@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222u"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222v"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1260,9 +1260,9 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,20);
-  var W=560,H=520,ML=50,MR=34,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  var W=560,H=520,ML=50,MR=34,MT=44,MB=46,PW=W-ML-MR,PH=H-MT-MB;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
-     範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
+     範圍取回放池 10–95 百分位與今日極值的聯集（不再用單日極端值，
      否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
      title/圖例明示，數值本身不改。 */
   var pool=top;
@@ -1276,11 +1276,11 @@ function renderSectors(day){
   function niceUp(v,steps){for(var i=0;i<steps.length;i++)if(v<=steps[i])return steps[i];
     return Math.ceil(v/100)*100;}
   var amtYi=function(g){return g.amt/1e8};
-  var loX=Math.min(quant(pool.map(amtYi),0.05),Math.min.apply(null,top.map(amtYi)));
+  var loX=Math.min(quant(pool.map(amtYi),0.10),Math.min.apply(null,top.map(amtYi)));
   var hiX=Math.max(quant(pool.map(amtYi),0.95),Math.max.apply(null,top.map(amtYi)));
   loX=-niceUp(Math.abs(loX)*1.25,[10,20,30,50,80,100,150,200,300]);
   hiX=niceUp(hiX*1.12,[20,30,50,80,100,150,200,300,400,500]);
-  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.05),
+  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.10),
     Math.min.apply(null,top.map(function(g){return g.pct})));
   var hiY=Math.max(quant(pool.map(function(g){return g.pct}),0.95),
     Math.max.apply(null,top.map(function(g){return g.pct})));
@@ -1289,20 +1289,23 @@ function renderSectors(day){
   /* 泡泡面積 ∝ 成交金額；參考值取池 97 百分位，避免單一極端日把
      其餘泡泡全壓小（半徑用 sqrt 才是面積編碼）。 */
   var refA=Math.max(quant(pool.map(function(g){return g.amount}),0.97),1);
-  function radius(g){return 26+Math.sqrt(Math.min(1,g.amount/refA))*44;}
+  function radius(g){return 20+Math.sqrt(Math.min(1,g.amount/refA))*46;}
   /* 非對稱平方根刻度：原點位置依左右/上下範圍比例配置，
      正負/象限/排序不變，中心攤開且圖面用滿。 */
-  var CX=ML+PW*Math.sqrt(Math.abs(loX))/(Math.sqrt(Math.abs(loX))+Math.sqrt(hiX));
-  var CY=MT+PH*Math.sqrt(hiY)/(Math.sqrt(hiY)+Math.sqrt(Math.abs(loY)));
+  /* 壓縮指數比 sqrt 更強（0.38/0.42）：中心小金額/小漲跌攤開填滿
+     圖面，半導體等極端值仍在圖內右側不裁切。 */
+  var EX=0.38,EY=0.42;
+  var CX=ML+PW*Math.pow(Math.abs(loX),EX)/(Math.pow(Math.abs(loX),EX)+Math.pow(hiX,EX));
+  var CY=MT+PH*Math.pow(hiY,EY)/(Math.pow(hiY,EY)+Math.pow(Math.abs(loY),EY));
   function X(vYi){var v=Math.max(loX,Math.min(hiX,vYi));
-    return v>=0?CX+Math.sqrt(v/hiX)*(ML+PW-CX)
-               :CX-Math.sqrt(Math.abs(v)/Math.abs(loX))*(CX-ML);}
+    return v>=0?CX+Math.pow(v/hiX,EX)*(ML+PW-CX)
+               :CX-Math.pow(Math.abs(v)/Math.abs(loX),EX)*(CX-ML);}
   function Y(v){v=Math.max(loY,Math.min(hiY,v));
-    return v>=0?CY-Math.sqrt(v/hiY)*(CY-MT)
-               :CY+Math.sqrt(Math.abs(v)/Math.abs(loY))*(MT+PH-CY);}
+    return v>=0?CY-Math.pow(v/hiY,EY)*(CY-MT)
+               :CY+Math.pow(Math.abs(v)/Math.abs(loY),EY)*(MT+PH-CY);}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
   var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 泡泡內標名＋法人金額＋漲跌%（小泡泡標名＋金額），圓越大成交金額越大"
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為壓縮刻度（中心攤開）、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 泡泡內標名＋法人金額＋漲跌%（中泡泡標名＋金額、小泡泡只標名），圓越大成交金額越大"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1347,10 +1350,10 @@ function renderSectors(day){
     var xTicks=pickTicks([-300,-200,-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100,200,300,400],
       loX,hiX,X,52);
     var yTicks=pickTicks([-10,-7,-5,-3,-2,-1,0,1,2,3,5,7,10,12],loY,hiY,Y,36);
-    function pill(x,y,txt,color,anchor){
-      var w=txt.length*15+18,rx=anchor==="end"?x-w:x;
-      return '<g class="q-pill"><rect x="'+rx+'" y="'+y+'" width="'+w+'" height="26" rx="13" stroke="'+color+'"/>'
-        +'<text x="'+(rx+w/2)+'" y="'+(y+18)+'" text-anchor="middle" fill="'+color+'">'+txt+"</text></g>";}
+    /* 象限標籤照空間：純文字（無白 pill 底框），enhanceTide 會把
+       它們移到泡泡之上＋光暈，不被泡泡蓋住。 */
+    function qlabel(x,y,txt,color,anchor){
+      return '<text class="q-label" x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="'+color+'">'+txt+"</text>";}
     var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖"'
       +' data-domain="'+domainSig+'" data-cx="'+CX.toFixed(1)+'" data-cy="'+CY.toFixed(1)+'"'
       +' data-plot="'+ML+","+MT+","+(ML+PW)+","+(MT+PH)+'">'
@@ -1362,10 +1365,10 @@ function renderSectors(day){
       +yTicks.map(function(v){return '<line class="axis-grid" x1="'+ML+'" y1="'+Y(v)+'" x2="'+(ML+PW)+'" y2="'+Y(v)+'"/>'}).join("")
       +'<line x1="'+CX+'" y1="'+MT+'" x2="'+CX+'" y2="'+(MT+PH)+'" stroke="#2a3247"/>'
       +'<line x1="'+ML+'" y1="'+CY+'" x2="'+(ML+PW)+'" y2="'+CY+'" stroke="#2a3247"/>'
-      +pill(ML+PW-8,MT+8,"漲潮","#d92d20","end")
-      +pill(ML+PW-8,MT+PH-34,"輪動","#b7791f","end")
-      +pill(ML+8,MT+8,"觀望","#2f6fd0","start")
-      +pill(ML+8,MT+PH-34,"退潮","#12805c","start")
+      +qlabel(ML+PW-8,MT+22,"漲潮","#d92d20","end")
+      +qlabel(ML+PW-8,MT+PH-12,"輪動","#b7791f","end")
+      +qlabel(ML+8,MT+22,"觀望","#2f6fd0","start")
+      +qlabel(ML+8,MT+PH-12,"退潮","#12805c","start")
       +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
       +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
       +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
@@ -1590,9 +1593,9 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,20);
-  var W=560,H=520,ML=50,MR=34,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  var W=560,H=520,ML=50,MR=34,MT=44,MB=46,PW=W-ML-MR,PH=H-MT-MB;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
-     範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
+     範圍取回放池 10–95 百分位與今日極值的聯集（不再用單日極端值，
      否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
      title/圖例明示，數值本身不改。 */
   var pool=top;
@@ -1606,11 +1609,11 @@ function renderSectors(day){
   function niceUp(v,steps){for(var i=0;i<steps.length;i++)if(v<=steps[i])return steps[i];
     return Math.ceil(v/100)*100;}
   var amtYi=function(g){return g.amt/1e8};
-  var loX=Math.min(quant(pool.map(amtYi),0.05),Math.min.apply(null,top.map(amtYi)));
+  var loX=Math.min(quant(pool.map(amtYi),0.10),Math.min.apply(null,top.map(amtYi)));
   var hiX=Math.max(quant(pool.map(amtYi),0.95),Math.max.apply(null,top.map(amtYi)));
   loX=-niceUp(Math.abs(loX)*1.25,[10,20,30,50,80,100,150,200,300]);
   hiX=niceUp(hiX*1.12,[20,30,50,80,100,150,200,300,400,500]);
-  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.05),
+  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.10),
     Math.min.apply(null,top.map(function(g){return g.pct})));
   var hiY=Math.max(quant(pool.map(function(g){return g.pct}),0.95),
     Math.max.apply(null,top.map(function(g){return g.pct})));
@@ -1619,20 +1622,23 @@ function renderSectors(day){
   /* 泡泡面積 ∝ 成交金額；參考值取池 97 百分位，避免單一極端日把
      其餘泡泡全壓小（半徑用 sqrt 才是面積編碼）。 */
   var refA=Math.max(quant(pool.map(function(g){return g.amount}),0.97),1);
-  function radius(g){return 26+Math.sqrt(Math.min(1,g.amount/refA))*44;}
+  function radius(g){return 20+Math.sqrt(Math.min(1,g.amount/refA))*46;}
   /* 非對稱平方根刻度：原點位置依左右/上下範圍比例配置，
      正負/象限/排序不變，中心攤開且圖面用滿。 */
-  var CX=ML+PW*Math.sqrt(Math.abs(loX))/(Math.sqrt(Math.abs(loX))+Math.sqrt(hiX));
-  var CY=MT+PH*Math.sqrt(hiY)/(Math.sqrt(hiY)+Math.sqrt(Math.abs(loY)));
+  /* 壓縮指數比 sqrt 更強（0.38/0.42）：中心小金額/小漲跌攤開填滿
+     圖面，半導體等極端值仍在圖內右側不裁切。 */
+  var EX=0.38,EY=0.42;
+  var CX=ML+PW*Math.pow(Math.abs(loX),EX)/(Math.pow(Math.abs(loX),EX)+Math.pow(hiX,EX));
+  var CY=MT+PH*Math.pow(hiY,EY)/(Math.pow(hiY,EY)+Math.pow(Math.abs(loY),EY));
   function X(vYi){var v=Math.max(loX,Math.min(hiX,vYi));
-    return v>=0?CX+Math.sqrt(v/hiX)*(ML+PW-CX)
-               :CX-Math.sqrt(Math.abs(v)/Math.abs(loX))*(CX-ML);}
+    return v>=0?CX+Math.pow(v/hiX,EX)*(ML+PW-CX)
+               :CX-Math.pow(Math.abs(v)/Math.abs(loX),EX)*(CX-ML);}
   function Y(v){v=Math.max(loY,Math.min(hiY,v));
-    return v>=0?CY-Math.sqrt(v/hiY)*(CY-MT)
-               :CY+Math.sqrt(Math.abs(v)/Math.abs(loY))*(MT+PH-CY);}
+    return v>=0?CY-Math.pow(v/hiY,EY)*(CY-MT)
+               :CY+Math.pow(Math.abs(v)/Math.abs(loY),EY)*(MT+PH-CY);}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
   var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 泡泡內標名＋法人金額＋漲跌%（小泡泡標名＋金額），圓越大成交金額越大"
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為壓縮刻度（中心攤開）、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 泡泡內標名＋法人金額＋漲跌%（中泡泡標名＋金額、小泡泡只標名），圓越大成交金額越大"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1677,10 +1683,10 @@ function renderSectors(day){
     var xTicks=pickTicks([-300,-200,-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100,200,300,400],
       loX,hiX,X,52);
     var yTicks=pickTicks([-10,-7,-5,-3,-2,-1,0,1,2,3,5,7,10,12],loY,hiY,Y,36);
-    function pill(x,y,txt,color,anchor){
-      var w=txt.length*15+18,rx=anchor==="end"?x-w:x;
-      return '<g class="q-pill"><rect x="'+rx+'" y="'+y+'" width="'+w+'" height="26" rx="13" stroke="'+color+'"/>'
-        +'<text x="'+(rx+w/2)+'" y="'+(y+18)+'" text-anchor="middle" fill="'+color+'">'+txt+"</text></g>";}
+    /* 象限標籤照空間：純文字（無白 pill 底框），enhanceTide 會把
+       它們移到泡泡之上＋光暈，不被泡泡蓋住。 */
+    function qlabel(x,y,txt,color,anchor){
+      return '<text class="q-label" x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="'+color+'">'+txt+"</text>";}
     var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖"'
       +' data-domain="'+domainSig+'" data-cx="'+CX.toFixed(1)+'" data-cy="'+CY.toFixed(1)+'"'
       +' data-plot="'+ML+","+MT+","+(ML+PW)+","+(MT+PH)+'">'
@@ -1692,10 +1698,10 @@ function renderSectors(day){
       +yTicks.map(function(v){return '<line class="axis-grid" x1="'+ML+'" y1="'+Y(v)+'" x2="'+(ML+PW)+'" y2="'+Y(v)+'"/>'}).join("")
       +'<line x1="'+CX+'" y1="'+MT+'" x2="'+CX+'" y2="'+(MT+PH)+'" stroke="#2a3247"/>'
       +'<line x1="'+ML+'" y1="'+CY+'" x2="'+(ML+PW)+'" y2="'+CY+'" stroke="#2a3247"/>'
-      +pill(ML+PW-8,MT+8,"漲潮","#d92d20","end")
-      +pill(ML+PW-8,MT+PH-34,"輪動","#b7791f","end")
-      +pill(ML+8,MT+8,"觀望","#2f6fd0","start")
-      +pill(ML+8,MT+PH-34,"退潮","#12805c","start")
+      +qlabel(ML+PW-8,MT+22,"漲潮","#d92d20","end")
+      +qlabel(ML+PW-8,MT+PH-12,"輪動","#b7791f","end")
+      +qlabel(ML+8,MT+22,"觀望","#2f6fd0","start")
+      +qlabel(ML+8,MT+PH-12,"退潮","#12805c","start")
       +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
       +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
       +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
@@ -2326,7 +2332,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222u",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222v",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2577,5 +2583,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222u"></script></body>
+<script src="enhance.js?v=20261222v"></script></body>
 </html>
