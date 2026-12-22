@@ -1098,8 +1098,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .health-panel>summary,.fold-card>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .health-ok{color:#0c6b4a}.health-warn{color:#b7791f;font-weight:700}.health-bad{color:#c22f45;font-weight:700}
 html[data-theme=dark] .health-ok{color:#2ebd85}
-.gloss{border-bottom:1px dotted var(--amber);cursor:default}
-.gloss-q{color:var(--amber);font-weight:900;cursor:pointer;padding:2px 3px;font-size:.68em}
+.gloss{border-bottom:1px dotted var(--amber);cursor:pointer}
 .form-err{color:#c22f45;font-weight:700;margin:6px 0 0}
 input[aria-invalid=true]{outline:2px solid #c22f45}
 .cand-actions{margin-top:8px}

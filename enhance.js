@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z19";
+window.__enhanceLoaded="20261222z20";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -216,12 +216,10 @@ function gloss(){
   for(const n of nodes){for(const term in G){if(seen.has(term))continue;
     const i=n.nodeValue.indexOf(term);if(i<0)continue;seen.add(term);
     const span=document.createElement("span");span.className="gloss";span.textContent=term;
-    const qm=document.createElement("sup");qm.className="gloss-q";qm.textContent="?";
-    qm.setAttribute("role","button");qm.setAttribute("tabindex","0");
-    qm.setAttribute("aria-label",term+" 名詞解釋");
-    qm.onclick=e=>{e.stopPropagation();e.preventDefault();showGloss(term);};
-    qm.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showGloss(term);}};
-    span.appendChild(qm);
+    span.setAttribute("role","button");span.setAttribute("tabindex","0");
+    span.setAttribute("aria-label",term+" 名詞解釋");span.title="點看名詞解釋";
+    span.onclick=e=>{e.stopPropagation();e.preventDefault();showGloss(term);};
+    span.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showGloss(term);}};
     const after=n.splitText(i);after.nodeValue=after.nodeValue.slice(term.length);
     n.parentNode.insertBefore(span,after);break;}}
 }
@@ -1005,7 +1003,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z19。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z20。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -2427,10 +2425,14 @@ function renderAlertUI(){const wt=q("#tab-watch");if(!wt||q("#alertCard"))return
     q("#alertList").innerHTML=a.length?a.map((x,i)=>`<div class="row"><span>${x.code} ${esc2((M.stocks[x.code]||{}).name||"")}
       <span class="tag">${x.type==="zone"?"進買入區":(x.dir==="below"?"跌至 ":"漲至 ")+F(x.price,2)}</span>
       ${x.done?'<span class="tag sample">已觸發</span>':""}</span>
+      ${x.done?`<button type="button" class="btn" data-alert-rearm="${i}">重新啟用</button>`:""}
       <button type="button" class="btn" data-alert-del="${i}">刪除</button></div>`).join("")
       :'<div class="muted small">尚無提醒。</div>';
     qa("[data-alert-del]").forEach(b=>b.onclick=()=>{const arr=loadAlerts();
-      arr.splice(+b.dataset.alertDel,1);saveAlerts(arr);draw();});};
+      arr.splice(+b.dataset.alertDel,1);saveAlerts(arr);draw();});
+    qa("[data-alert-rearm]").forEach(b=>b.onclick=()=>{const arr=loadAlerts();
+      if(arr[+b.dataset.alertRearm])arr[+b.dataset.alertRearm].done=false;
+      saveAlerts(arr);draw();toast("提醒已重新啟用");checkAlerts();});};
   draw();card._draw=draw;
   q("#alertForm").addEventListener("submit",e=>{e.preventDefault();
     const f=e.target,code=f.querySelector('[name="code"]').value.trim(),
@@ -2679,3 +2681,63 @@ document.addEventListener("keydown",e=>{
 scheduleGloss();
 })();
 
+
+/* --- z20: real price-rule backtest (strategy tab) + reminder re-arm --- */
+(function(){
+  function btCard(){return [...document.querySelectorAll("#tab-chip .card")].find(x=>/策略回測/.test(x.textContent));}
+  async function runBacktest(btn,out){
+    btn.disabled=true;out.innerHTML='<p class="small muted">回測計算中：抓今日策略榜前 10 檔約 13 個月日K…</p>';
+    try{
+      let codes=[...document.querySelectorAll("#screenRows [data-stock]")].map(x=>x.dataset.stock).slice(0,10);
+      if(!codes.length)codes=["2330","2317","2454","2308","2412","2882","2891","2303","3711","2881"];
+      const trades=[];let from="",to="",used=0;
+      for(const code of codes){
+        const s=window.M&&M.stocks[code];
+        const market=s&&s.market==="上櫃"?"otc":"auto";
+        const d=await apiFetch("/api/history?code="+encodeURIComponent(code)+"&market="+market,null,45000).catch(()=>null);
+        const bars=d&&d.bars?d.bars.filter(b=>isFinite(b.close)):[];
+        if(bars.length<90)continue;used++;
+        from=!from||bars[0].date<from?bars[0].date:from;
+        to=bars[bars.length-1].date>to?bars[bars.length-1].date:to;
+        let pos=null;
+        for(let i=60;i<bars.length;i++){
+          const b=bars[i];
+          if(pos){
+            const held=i-pos.i;
+            if(b.close<=pos.stop||b.close>=pos.tp||held>=20){
+              const ret=(b.close*(1-0.001425-0.003))/(pos.entry*(1+0.001425))-1;
+              trades.push({code,date:pos.date,exit:b.date,ret,held});pos=null;
+            }
+          }else{
+            const lv=levels(bars.slice(i-59,i+1));
+            if(lv&&b.close>=lv.buyLo&&b.close<=lv.buyHi)
+              pos={i,entry:b.close,date:b.date,stop:lv.stop,tp:lv.buyHi+(lv.buyHi-lv.stop)*1.5};
+          }
+        }
+      }
+      if(!trades.length){out.innerHTML='<p class="small muted">回測無交易樣本（資料不足），不造假。</p>';return;}
+      trades.sort((a,b)=>a.exit<b.exit?-1:1);
+      const wins=trades.filter(t=>t.ret>0).length;
+      const avg=trades.reduce((a,t)=>a+t.ret,0)/trades.length;
+      let eq=1,peak=1,mdd=0;for(const t of trades){eq*=1+t.ret;peak=Math.max(peak,eq);mdd=Math.min(mdd,eq/peak-1);}
+      out.innerHTML=`<div class="rows">
+        <div class="row"><span class="sub">樣本</span><b class="mono">${used} 檔 · ${trades.length} 筆 · ${from}～${to}</b></div>
+        <div class="row"><span class="sub">勝率 / 平均每筆（扣成本）</span><b class="mono">${F(wins/trades.length*100,1)}% / ${SF(avg*100,2)}%</b></div>
+        <div class="row"><span class="sub">累積（等權逐筆複利）/ 最大回撤</span><b class="mono">${SF((eq-1)*100,1)}% / ${F(mdd*100,1)}%</b></div></div>
+        <p class="small muted" style="line-height:1.7">規則：收盤進買入區（以當日前 60 日資料計算，無未來函數）當日收盤進場，跌破停損、達停利1或持有 20 日出場；成本含買賣手續費各 0.1425%＋證交稅 0.3%，未含滑價/漲跌停無法成交。限制：樣本是「今日」策略榜前 10 檔（存活者偏差）、法人歷史不足故未含法人條件、重疊持倉以逐筆複利近似。過去績效不代表未來，請勿據此下單。</p>`;
+    }catch(err){out.innerHTML='<p class="small muted">回測失敗：'+esc2(String(err&&err.message||err))+'，請稍後重試。</p>';}
+    finally{btn.disabled=false;}
+  }
+  function inject(){
+    const card=btCard();if(!card||card.querySelector("#btRun"))return;
+    const p=card.querySelector("p");if(p)p.innerHTML="以真實日K回測價格規則（買入區進場／停損／停利1／20 日出場，含手續費與證交稅）。法人條件因歷史明細不足未納入，樣本為今日策略榜（存活者偏差），結果僅供方法驗證、非績效保證。";
+    const btn=document.createElement("button");btn.type="button";btn.className="btn primary";btn.id="btRun";btn.textContent="執行回測（今日策略榜前 10 檔）";
+    const out=document.createElement("div");out.id="btOut";out.style.marginTop="10px";
+    btn.onclick=()=>runBacktest(btn,out);
+    card.appendChild(btn);card.appendChild(out);
+  }
+  setInterval(inject,2000);inject();
+  /* reminders: re-arm triggered + check on visibility/intraday update */
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkAlerts();});
+  document.addEventListener("intraday",()=>checkAlerts());
+})();
