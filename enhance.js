@@ -256,19 +256,22 @@ function priceBarInfo(price,lv,state){
   return {title:"價格位置 bar",
     current:`現價 <b class="mono">${F(price,2)}</b> · ${esc2(state)}。點 bar 只看說明，不會開啟個股頁。`,
     segments:[
-      {name:"停損前（綠）",range:`< ${F(lv.buyLo,2)}`,color:"rgba(58,169,126,.8)",
-       active:price<lv.buyLo,
-       meaning:`價格低於買入區下緣。停損點 ${d(lv.stop)}：跌破代表原進場理由失效，依紀律出場/減碼，不要攤平硬凹。`},
-      {name:"買入區（紅）",range:`${F(lv.buyLo,2)} – ${F(lv.buyHi,2)}`,color:"rgba(224,90,107,.85)",
+      {name:"停損下（深綠）",range:`< ${F(lv.stop,2)}`,color:"rgba(23,122,85,.85)",
+       active:price<=lv.stop,
+       meaning:`已跌破停損 ${d(lv.stop)}：原進場理由失效，依紀律出場/減碼，不要攤平硬凹。`},
+      {name:"停損–買入區（淺綠）",range:`${F(lv.stop,2)} – ${F(lv.buyLo,2)}`,color:"rgba(58,169,126,.40)",
+       active:price>lv.stop&&price<lv.buyLo,
+       meaning:`低於買入區下緣、還在停損之上。便宜但接近停損，謹慎分批、先確認不是基本面轉壞。`},
+      {name:"買入區（紅）",range:`${F(lv.buyLo,2)} – ${F(lv.buyHi,2)}`,color:"rgba(224,90,107,.70)",
        active:price>=lv.buyLo&&price<=lv.buyHi,
-       meaning:`計畫分批進場的價格帶。下緣距現價 ${SF(distPct(price,lv.buyLo),1)}%、上緣 ${SF(distPct(price,lv.buyHi),1)}%。在區內才依計畫分批，區外不追。`},
-      {name:"追價區（黃）",range:`${F(lv.buyHi,2)} – ${F(lv.chase,2)}`,color:"rgba(232,179,60,.9)",
+       meaning:`計畫分批進場的價格帶。下緣距現價 ${SF(distPct(price,lv.buyLo),1)}%、上緣距現價 ${SF(distPct(price,lv.buyHi),1)}%。在區內才依計畫分批，區外不追。`},
+      {name:"追價區（黃）",range:`${F(lv.buyHi,2)} – ${F(lv.chase,2)}`,color:"rgba(232,179,60,.65)",
        active:price>lv.buyHi&&price<=lv.chase,
        meaning:`已高於買入區、未過追價上限 ${d(lv.chase)}。新買成本變差、停損距離拉大；已有部位續抱觀察，新部位等回買入區較划算。`},
-      {name:"追價後（淡紅）",range:`> ${F(lv.chase,2)}`,color:"rgba(224,90,107,.45)",
+      {name:"追價後（灰藍）",range:`> ${F(lv.chase,2)}`,color:"rgba(100,116,139,.45)",
        active:price>lv.chase,
-       meaning:`高於追價上限，不追價。停利1 ${d(lv.tp1)}、目標 ${d(lv.tp2)}：接近/到達時考慮分批停利或上移停損保護獲利。`}],
-    note:`關鍵價位：停損 ${F(lv.stop,2)} · 買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)} · 追價上限 ${F(lv.chase,2)} · 停利1 ${F(lv.tp1,2)} · 目標 ${F(lv.tp2,2)}。價位依近月 K 線均線/支撐壓力估算，是紀律參考、不是保證會到的價格。`};
+       meaning:`高於追價上限，不追價（灰藍段不是買入區）。停利1 ${d(lv.tp1)}、目標 ${d(lv.tp2)}：接近/到達時考慮分批停利或上移停損保護獲利。`}],
+    note:`關鍵價位：停損 ${F(lv.stop,2)} · 買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)} · 追價上限 ${F(lv.chase,2)} · 停利1 ${F(lv.tp1,2)} · 目標 ${F(lv.tp2,2)}。bar 為線性價格刻度：段寬正比於價格區間寬度，目標離現價遠時灰藍段會很寬、買入區會變窄，這是真實比例不是壓縮。現價標記位置與顏色段用同一刻度。價位依近月 K 線均線/支撐壓力估算，是紀律參考、不是保證會到的價格。`};
 }
 
 
@@ -429,7 +432,7 @@ function strategyScoreInfo(s,kind,P,amt,mult){
         {name:"中性",range:"42 – 58",color:"#f0b90b",active:t.score>=42&&t.score<58,meaning:"多空拉鋸，照個股買入區與紀律操作。"},
         {name:"偏多",range:"58 – 75",color:"#f08a4b",active:t.score>=58&&t.score<75,meaning:"順勢有利，仍只在買入區分批、不追價。"},
         {name:"過熱區",range:"75 – 100",color:"#f6465d",active:t.score>=75,meaning:"過熱留意追高，已有部位考慮上移停損/分批停利。"}],
-      note:"組成："+(t.why||"")+"。溫度是紀律參考，不是預測。"}));
+      note:"bar 為 0–100 線性刻度，底色分段與區間邊界對齊（25/42/58/75）。組成："+(t.why||"")+"。溫度是紀律參考，不是預測。"}));
     g.setAttribute("tabindex","0");g.setAttribute("role","button");
   }catch(_){}};
   paint();setInterval(paint,60000);})();
@@ -442,7 +445,7 @@ function enrichLevels(lv){
   if(tp1>=tp2)tp1=lv.buyHi+(tp2-lv.buyHi)*0.5;
   if(tp1<=lv.buyHi)tp1=lv.buyHi*1.02;
   const rrRaw=lv.buyHi>lv.stop?(tp2-lv.buyHi)/(lv.buyHi-lv.stop):null;
-  return {...lv,tp1,tp2,target:tp2,chase:lv.chase??lv.buyHi*1.03,
+  return {...lv,tp1,tp2,target:tp2,chase:Math.max(lv.chase??lv.buyHi*1.03,lv.buyHi),
     rr:rrRaw==null?null:Math.round(Math.min(rrRaw,5)*100)/100,
     rrRaw:rrRaw==null?null:Math.round(rrRaw*100)/100,rrCapped:rrRaw!=null&&rrRaw>5};
 }
@@ -455,17 +458,17 @@ function priceBar(price,lv,compact=true){
   const lo=Math.min(lv.stop,lv.buyLo,price)*0.995,hi=Math.max(lv.tp2,price)*1.005;
   const pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
   const seg=(a,b,bg)=>`<span class="pbar-seg" style="left:${pos(a)}%;width:${Math.max(0,pos(b)-pos(a))}%;background:${bg}"></span>`;
-  const distBuy=(price-lv.buyHi)/lv.buyHi*100,distTarget=(lv.tp2-price)/price*100;
+  const distBuy=(lv.buyHi-price)/price*100,distTarget=(lv.tp2-price)/price*100;
   const state=price<=lv.stop?"已跌破停損":price<lv.buyLo?"低於買入區（接近停損，謹慎）":price<=lv.buyHi?"在買入區":price>lv.chase?"高於追價上限（不追價）":"買入區上方、未過追價上限";
   const tone=price<=lv.stop?"bear":price<lv.buyLo?"warn":price<=lv.buyHi?"bull":price>lv.chase?"warn":"warn";
-  return `<span class="pbar block bar-tap"${barInfoAttr(priceBarInfo(price,lv,state))} aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；距買入區上緣 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
+  return `<span class="pbar block bar-tap"${barInfoAttr(priceBarInfo(price,lv,state))} aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；買入區上緣距現價 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
     <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
-    <span class="pbar-track block">${seg(lo,lv.buyLo,"rgba(58,169,126,.50)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.60)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.55)")}${seg(lv.chase,hi,"rgba(224,90,107,.20)")}
+    <span class="pbar-track block">${seg(lo,lv.stop,"rgba(23,122,85,.85)")}${seg(lv.stop,lv.buyLo,"rgba(58,169,126,.40)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.70)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.65)")}${seg(lv.chase,hi,"rgba(100,116,139,.45)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
     <span class="pbar-ticks">${[["停損",lv.stop],["買入下緣",lv.buyLo],["買入上緣",lv.buyHi],["追價上限",lv.chase],["停利1",lv.tp1],["目標",lv.tp2]].map(([n,v])=>`<i style="left:${pos(v)}%" title="${n} ${F(v,2)}"></i>`).join("")}</span>
     <span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>追價 ${F(lv.chase,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>目標 ${F(lv.tp2,2)}</span></span>
-    <span class="pbar-legend"><i style="background:rgba(58,169,126,.50)"></i>停損前<i style="background:rgba(224,90,107,.60)"></i>買入區<i style="background:rgba(232,179,60,.55)"></i>追價區<i style="background:rgba(224,90,107,.20)"></i>追價後</span>
-    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}${distBuy<=-1.95?"（買入區上緣封頂現價×1.02，-2.0% 為公式下限）":""}</span></span></span>`;
+    <span class="pbar-legend"><i style="background:rgba(23,122,85,.85)"></i>停損下<i style="background:rgba(58,169,126,.40)"></i>停損–買入<i style="background:rgba(224,90,107,.70)"></i>買入區<i style="background:rgba(232,179,60,.65)"></i>追價區<i style="background:rgba(100,116,139,.45)"></i>追價後</span>
+    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">買入區上緣距現價 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}</span></span></span>`;
 }
 function adviceFor(price,lv){
   if(!lv||!isFinite(price))return"資料不足";
@@ -640,8 +643,8 @@ function renderParity(){
   if(key===parityKey)return;parityKey=key;
   const temp=tempCalc(),idx=M.index;
   const breadthPct=M.breadth?M.breadth.up/Math.max(1,M.breadth.up+M.breadth.down)*100:NaN;
-  const verdict=temp.score>=60?"偏多":temp.score<=40?"偏空":"中性";
-  const vk=temp.score>=60?"bull":temp.score<=40?"bear":"warn";
+  const verdict=temp.score>=58?"偏多":temp.score<42?"偏空":"中性";
+  const vk=temp.score>=58?"bull":temp.score<42?"bear":"warn";
   const iSer=(indexSeries&&indexSeries.length>=60)?indexSeries:null;
   const iCloses=iSer?iSer.map(x=>x.c):[];
   const iHi=iSer?Math.max(...iCloses.slice(-120)):NaN;
@@ -657,23 +660,23 @@ function renderParity(){
   const idxInfo=iSer?{title:"指數位置 bar（近 120 日）",
     current:`今日指數 <b class="mono">${F(idx.value,0)}</b> · ${esc2(zone)} · 距 120 日高點 ${SF(distHi,1)}%、距低點 ${SF(distLo,1)}%。`,
     segments:[
-      {name:"空頭/低點區（綠）",range:`${F(iLo,0)} – ${F(iHi*0.8,0)}`,color:"rgba(58,169,126,.8)",active:idx.value<iHi*0.8,
+      {name:"空頭/低點區（綠）",range:`${F(iLo,0)} – ${F(Math.min(iHi,Math.max(iLo,iHi*0.8)),0)}`,color:"rgba(58,169,126,.55)",active:idx.value<iHi*0.8,
        meaning:"低於 120 日高點 80%（跌逾 20%）。趨勢偏空，買入訊號降級、部位保守，等止跌確認再分批。"},
-      {name:"修正區（黃）",range:`${F(iHi*0.8,0)} – ${F(iHi*0.9,0)}`,color:"rgba(232,179,60,.9)",active:idx.value>=iHi*0.8&&idx.value<iHi*0.9,
+      {name:"修正區（黃）",range:`${F(Math.min(iHi,Math.max(iLo,iHi*0.8)),0)} – ${F(Math.min(iHi,Math.max(iLo,iHi*0.9)),0)}`,color:"rgba(232,179,60,.50)",active:idx.value>=iHi*0.8&&idx.value<iHi*0.9,
        meaning:"距高點 -20%~-10%。中期修正，挑買入區的好股分批，不一次押滿。"},
-      {name:"回檔區（淡紅）",range:`${F(iHi*0.9,0)} – ${F(iHi*0.97,0)}`,color:"rgba(224,90,107,.55)",active:idx.value>=iHi*0.9&&idx.value<iHi*0.97,
+      {name:"回檔區（淡紅）",range:`${F(Math.min(iHi,Math.max(iLo,iHi*0.9)),0)} – ${F(Math.min(iHi,Math.max(iLo,iHi*0.97)),0)}`,color:"rgba(224,90,107,.40)",active:idx.value>=iHi*0.9&&idx.value<iHi*0.97,
        meaning:"距高點 -10%~-3%。正常回檔，守月線/季線時順勢操作、回買入區分批。"},
-      {name:"高點附近（紅）",range:`${F(iHi*0.97,0)} – ${F(iHi,0)}`,color:"rgba(224,90,107,.9)",active:idx.value>=iHi*0.97,
+      {name:"高點附近（紅）",range:`${F(Math.min(iHi,Math.max(iLo,iHi*0.97)),0)} – ${F(iHi,0)}`,color:"rgba(224,90,107,.70)",active:idx.value>=iHi*0.97,
        meaning:"距高點 3% 內。趨勢最強但追高風險也最高，只在買入區進場、停損先寫好。"}],
-    note:`120 日高 ${F(iHi,0)} / 低 ${F(iLo,0)} · 月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}。區間以收盤價計。`}:null;
+    note:`bar 為線性點數刻度（左端 120 日低、右端 120 日高），段寬正比於點數區間、不是等寬；標籤置於各段中心。120 日高 ${F(iHi,0)} / 低 ${F(iLo,0)} · 月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}。區間以收盤價計。`}:null;
   const idxBar=iSer?`
     <div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span>
       <span>距高點 ${SF(distHi,1)}% · 距低點 ${SF(distLo,1)}% · ${hl(zone,zoneTone)}</span></div>
     <div class="idxbar bar-tap"${barInfoAttr(idxInfo)} aria-label="指數位置：今日 ${F(idx.value,0)}，${zone}，距高點 ${SF(distHi,1)}%，距低點 ${SF(distLo,1)}%">
-      ${iz(iLo,iHi*0.8,"rgba(58,169,126,.50)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.45)")}
-      ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.35)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.65)")}
+      ${iz(iLo,iHi*0.8,"rgba(58,169,126,.55)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.50)")}
+      ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.40)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.70)")}
       <span class="idxmark" style="left:${iPos(idx.value).toFixed(1)}%"><b style="transform:translateX(-50%)">今日 ${F(idx.value,0)}</b></span></div>
-    <div class="poslabels poslabels-abs"><span style="left:${iPos((iLo+iHi*0.8)/2)}%">空頭/低點 ${F(iLo,0)}</span><span style="left:${iPos(iHi*0.85)}%">修正 -20~-10%</span><span style="left:${iPos(iHi*0.935)}%">回檔 -10~-3%</span><span style="left:${iPos(iHi*0.985)}%">高點附近 ${F(iHi,0)}</span></div>
+    <div class="poslabels poslabels-abs">${[["空頭/低點 "+F(iLo,0),iLo,Math.min(iHi,iHi*0.8)],["修正 -20~-10%",Math.max(iLo,iHi*0.8),Math.min(iHi,iHi*0.9)],["回檔 -10~-3%",Math.max(iLo,iHi*0.9),Math.min(iHi,iHi*0.97)],["高點附近 "+F(iHi,0),Math.max(iLo,iHi*0.97),iHi]].map(([t,a,b])=>`<span style="left:${Math.max(9,Math.min(91,iPos((a+b)/2))).toFixed(1)}%">${t}</span>`).join("")}</div>
     <p class="small muted">區間以 120 日高點 ${F(iHi,0)} 為基準（空頭 &lt;80%、修正 80–90%、回檔 90–97%、高點附近 &gt;97%）；距低點以 120 日低點 ${F(iLo,0)} 計，52 週低 ${F(i52Lo,0)} 為另一口徑。</p>
     <p class="small muted">月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}（Yahoo ^TWII 日線（收盤價基準））</p>`
     :`<div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span></div>
@@ -712,7 +715,7 @@ function renderParity(){
     <div class="kicker">${sessionKicker()} · ${dateLabel(M.date)} 收盤資料${temp.missing&&temp.missing.length?" · 溫度暫定（缺 "+temp.missing.length+" 項）":""}</div>
     <p class="small muted">約 5 分鐘看完</p>
     <h2 class="conclusion">${temp.missing&&temp.missing.length?"暫定":""}${hl(verdict,vk)}（溫度 ${hl(temp.score+"/100",vk)}，${esc2(temp.label)}）：指數 <b class="${CL(idx.pct)}">${F(idx.value,0)}（${SF(idx.pct)}%）</b>，上漲 ${M.breadth?M.breadth.up+" 家":"—"}、下跌 ${M.breadth?M.breadth.down+" 家":"—"}；法人資金集中在<b>${esc2(topNames)}</b>；觀察名單有 ${hl(CHIP.loaded?watchAlerts+" 則提醒":"提醒計算中","warn")}（法人連買/連賣達 2 日）。</h2>
-    <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+dateLabel(String(TAIFEX.futDate).replace(/-/g,""))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
+    <p class="discipline">紀律：<b>${temp.score>=75?"過熱不追高":temp.score<25?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+dateLabel(String(TAIFEX.futDate).replace(/-/g,""))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
     ${idxBar}
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono score-tap"${scoreAttr(tempScoreInfo(temp))} aria-label="市場溫度 ${temp.score}，點看怎麼算">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
@@ -748,8 +751,8 @@ function renderParity(){
            meaning:"近 5 日不漲不跌，資金方向中性。"},
           {name:"右半（紅，正）",range:`0% – ${SF(maxFlow,1)}%`,color:"#c22f45",active:x.pct>0,
            meaning:"近 5 日上漲，資金相對流入。bar 越往右漲越多；跟其他列比長短就是本週資金強弱排序。"}],
-        note:"ETF 代理法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數；各市場交易日不同，只看資金方向，不宜直接比絕對報酬。"})}><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"#c22f45":"#177a55"}"></span></span></div>`).join("")
-      +`<p class="small muted">方法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數，Yahoo Finance 日線近 5 個交易日漲跌（各市場交易日不同，僅看資金方向）。本週最強 ${esc2(crossAsset.slice().sort((a,b)=>b.pct-a.pct)[0].name)} ${SF(Math.max(...crossAsset.map(x=>x.pct)))}%、最弱 ${esc2(crossAsset.slice().sort((a,b)=>a.pct-b.pct)[0].name)} ${SF(Math.min(...crossAsset.map(x=>x.pct)))}%。</p>`
+        note:"bar 只畫近 5 個交易日漲跌，長度線性正比於漲跌幅，尺度為本組最強者 ±"+SF(maxFlow,1)+"%（中央 0%、最長一列到邊）；近月% 只是文字、沒有畫進 bar。ETF 代理法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數；各市場交易日不同，只看資金方向，不宜直接比絕對報酬。"})}><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>0?"#c22f45":x.pct<0?"#177a55":"var(--muted)"}"></span></span></div>`).join("")
+      +`<p class="small muted">方法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數，Yahoo Finance 日線近 5 個交易日漲跌（各市場交易日不同，僅看資金方向）。bar 尺度 ±${SF(maxFlow,1)}%（近 5 日，近月不入 bar）。本週最強 ${esc2(crossAsset.slice().sort((a,b)=>b.pct-a.pct)[0].name)} ${SF(Math.max(...crossAsset.map(x=>x.pct)))}%、最弱 ${esc2(crossAsset.slice().sort((a,b)=>a.pct-b.pct)[0].name)} ${SF(Math.min(...crossAsset.map(x=>x.pct)))}%。</p>`
       :'<div class="muted">跨資產資料缺口（Yahoo 抓取失敗），下次排程補齊，不造假。</div>'}</div>
   </div>
     <div class="grid g2" style="margin-top:12px">
@@ -769,7 +772,7 @@ function renderParity(){
            meaning:"氣氛偏熱、順勢有利，但仍只在買入區分批，不追價。"},
           {name:"過熱區",range:"75 – 100",color:"#f6465d",active:temp.score>=75,
            meaning:"過熱留意追高：新買成本差、回檔風險大，已有部位考慮上移停損/分批停利。"}],
-        note:"組成："+(temp.why||"")+"。權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5，基準 50。溫度是紀律參考，不是預測。"})}><i style="left:${temp.score}%"></i></div>
+        note:"bar 為 0–100 線性刻度，底色分段與區間邊界對齊（25/42/58/75）。組成："+(temp.why||"")+"。權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5，基準 50。溫度是紀律參考，不是預測。"})}><i style="left:${temp.score}%"></i></div>
         <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
         <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。計入 ${temp.counted||"—"}/5${temp.missing&&temp.missing.length?"，缺："+esc2(temp.missing.join("、"))+"（權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5）":""}。溫度是紀律參考，不是預測。</p></div>
       <div class="card"><div class="kicker">加權指數 · 收盤定版</div>
@@ -864,7 +867,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22y。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
