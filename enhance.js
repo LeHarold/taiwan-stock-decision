@@ -741,7 +741,7 @@ function renderParity(){
     <p class="capital-line">總資金 ${F(state.settings.capital)} 元 · 單筆風險 1R（${state.settings.riskPct}%）= ${F(state.settings.capital*state.settings.riskPct/100)} 元，個股頁自動試算股數</p>
     <div class="fresh-text">
       <p><b>資料新鮮度</b><span>收盤 ${dateLabel(M.date)}</span><span>法人 ${CHIP.loaded?dateLabel(CHIP.days[0].date):"載入中"}</span><span>融資 ${marginRows&&marginRows.length?dateLabel(M.date):"缺口"}</span><span>集保大戶 ${bigTop.length?dateLabel(bigTop[0].date):"缺口"}</span></p>
-      <p>下次排程更新 平日 08:30/15:10/16:40/17:05/21:10</p>
+      <p>${window.BACKEND&&BACKEND.intradayNote?esc2(BACKEND.intradayNote)+" · ":""}下次排程更新 平日 08:30/15:10/16:40/17:05/21:10</p>
       <p>資料：證交所 MI_INDEX/BFI82U/MI_MARGN/T86、期交所 OpenAPI、TWSE MIS 盤中（延遲數十秒至約 1 分鐘）${temp.missing&&temp.missing.length?"；溫度計入 "+(temp.counted||"—")+"/5 分項（缺"+esc2(temp.missing.join("、"))+"未計入）":""}。教育與研究用途，非投資建議。</p>
       ${temp.missing&&temp.missing.length?`<p class="provisional">資料未齊（${temp.counted||"—"}/5），結論為暫定；缺項公布後排程自動補齊重算。</p>`:""}
     </div>
@@ -877,7 +877,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z10。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z11。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);

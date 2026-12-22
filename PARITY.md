@@ -293,3 +293,9 @@
 - 根因三層：(1) MIS 未快取回應 22–42 秒（實測 3 檔 42s、單檔 22s，快取命中 1s），前端 timeout 只有 20 秒，每次輪詢都被 abort 並把後端標 offline，永遠拿不到盤中價；(2) enhance.js 的 intraday 事件監聽寫在 IIFE 外，valueState/renderValueRows 不在作用域，ReferenceError 被 try/catch 吞掉，價值列永不更新；(3) 搜尋結果只顯示收盤價、搜尋代號不在輪詢名單。
 - 修：輪詢拆優先集（加權/櫃買指數＋觀察/持股＋搜尋代號＋個股詳情）與價值候選 bulk 集，依序抓、各自 render；timeout 60 秒；MIS 慢/失敗不再標後端 offline；poll 防重疊（busy/queued）；監聽移回 IIFE 內並強制 parityKey 重算總覽；搜尋結果顯示盤中價/漲跌/時間，缺價代號自動加入輪詢（只補缺，避免迴圈）；價值池就緒即觸發輪詢；總覽 KPI 標盤中時間。
 - CORS 實測正常（Allow-Origin leharold.github.io），時段 08:30–13:45 每 45 秒。資產 20261222z10、SW v37。JS 語法全過；live 瀏覽器驗證待父層實開。
+
+## 2026-12-22z11 盤中即時仍不顯示（決定性修正）
+- 網路實測（模擬瀏覽器 Origin leharold.github.io）：Worker /api/health 200、CORS 正常、preflight 204；/api/intraday 回即時價（12:16 加權 38,697.69 vs 收盤 39,520.69、2330 2,145、3706 71.35），Node 模擬前端 fetch+apply 解析 got=4、總覽指數應顯示盤中價。Worker 端無問題，MIS 未快取回應 12–20 秒。
+- 前端根因：(1) 盤中輪詢被 health probe 成功綁住，health 逾時/失敗就永遠只重試 health、不打 intraday；(2) apply() 先跑四個 render 才 dispatch intraday 事件，任一 render 拋錯就擋住總覽/價值即時更新；(3) backendPill hidden，使用者看不到連線狀態；(4) 舊的 localStorage apiBase 若指向錯誤主機，預設 Worker 永遠不用；(5) intradayCodes 拋錯會讓 __pollBusy 卡死。
+- 修：開頁盤中立即輪詢（與 health 並行）、health 失敗仍直接輪詢 intraday、舊 apiBase 失敗自動退回預設 Worker；apply 先 dispatch、每個 render 獨立 try/catch；頁首 pill 明示「盤中 MIS HH:MM:SS 更新／連線中／重試中」，statusBar 與新鮮度列同步顯示盤中 MIS 檔數與時間；poll busy 保證重置。
+- 資產 20261222z11、SW v38。JS 語法全過；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。

@@ -115,13 +115,13 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z10"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z11"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
     <span class="pill" id="marketState">已收盤</span>
     <h1 class="site-title">台股每日決策</h1>
-    <span class="pill" id="backendPill" hidden>後端：未設定</span>
+    <span class="pill" id="backendPill">盤中：連線中…</span>
     <span style="flex:1"></span>
     <span id="enh-bar"></span>
     <button class="btn iconbtn" id="notifyHeaderBtn" type="button">通知</button>
@@ -880,6 +880,7 @@ function renderAll(){
   var unpublished=M.date!==todayStr&&taipeiNow().getDay()>=1&&taipeiNow().getDay()<=5;
   $("statusBar").innerHTML="判斷依據：<b>"+dateLabel(M.date)+"</b>（"+rel+"）· 資料來源："+(M.snapshotMarket?"快照定版（Worker/GitHub）":"證交所直抓")+"，抓取時間 "+taipeiNow().toLocaleTimeString("zh-TW",{hour12:false})
     +(unpublished?" · <b>今日籌碼尚未公布或排程未到</b>（三大法人約 16:30 後、融資晚間公布），先以最近交易日定版判斷":"")
+    +(BACKEND.intradayNote?" · <b>"+esc(BACKEND.intradayNote)+"</b>":"")
     +(M.errors.length?" · <b>"+esc(M.errors.join("；"))+"</b>":"");
   renderTemp();
   if(M.index){$("indexVal").textContent=fmt(M.index.value,2);
@@ -2064,8 +2065,14 @@ function probeBackend(){
     return true;
   }).catch(function(e){
     BACKEND.online=false;
-    renderBackendUI("連不上後端 "+BACKEND.base+"（"+e.message+"）：維持 GitHub Actions 快照＋證交所直抓＋本機紀錄，45 秒後自動重試。");
-    ensureBackendTimer(); /* 只排程重試，不立即再打，避免失敗迴圈 */
+    /* stale saved apiBase (old/wrong host) must not permanently block live
+       prices: fall back to the default Worker once */
+    if(DEFAULT_BACKEND&&BACKEND.base!==DEFAULT_BACKEND){
+      BACKEND.base=DEFAULT_BACKEND;BACKEND.isDefault=true;
+      try{localStorage.removeItem("apiBase");}catch(_){}}
+    renderBackendUI("後端 health 連不上（"+e.message+"），盤中價改直接輪詢 intraday 端點重試。");
+    /* health 失敗不擋盤中價：intraday 是公開端點，直接輪詢 */
+    startIntradayPolling();
     return false;
   });
 }
@@ -2095,16 +2102,17 @@ function intradayCodes(){
   return Object.values(codes).slice(0,118);
 }
 var __pollBusy=false,__pollQueued=false;
+function setIntraPill(txt){var el=$("backendPill");if(el){el.hidden=false;el.textContent=txt;}}
 function pollIntraday(force){
-  if(!BACKEND.base)return;
-  if(!BACKEND.online){probeBackend();return}
+  if(!BACKEND.base){setIntraPill("盤中：未連線");return}
   if(!force&&!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
   if(__pollBusy){__pollQueued=true;return}
   __pollBusy=true;
+  if(inTradingWindow()&&!Object.keys(BACKEND.intraday).length)setIntraPill("盤中 MIS 連線中…");
   /* MIS uncached can take 20-45s: split priority (index/watch/search)
      from bulk value codes, render after each, 60s timeout, and never
      mark backend offline just because MIS is slow. */
-  var all=intradayCodes();
+  var all=[];try{all=intradayCodes();}catch(e){all=[];}
   var prio={};["tse:t00","otc:o00"].forEach(function(x){prio[x]=1});
   state.holdings.concat(state.watch).forEach(function(w){
     var st=M.stocks[w.code];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+w.code]=1;});
@@ -2120,20 +2128,26 @@ function pollIntraday(force){
         BACKEND.intraday[it.symbol]=it;got++;}});
     BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
     BACKEND.intradayNote=got?"盤中 MIS "+got+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
-    if(M.date){renderHoldings();renderWatch();renderPortfolio();renderCandidates();
-      if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();
-      document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}
+    if(got){BACKEND.online=true;var t00=BACKEND.intraday.t00;
+      setIntraPill("盤中 MIS "+(t00&&t00.time?t00.time:"")+" 更新");}
+    /* dispatch FIRST and isolate each render: one throwing renderer must
+       never block the overview/value live update (previous failure mode) */
+    try{document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}catch(e){}
+    if(M.date){[renderHoldings,renderWatch,renderPortfolio,renderCandidates].forEach(function(fn){try{fn();}catch(e){console.warn("intraday render",e);}});
+      try{if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();}catch(e){}}
     return got;
   }
   function fetchSet(list){
     if(!list.length)return Promise.resolve(0);
     return apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,60000)
-      .then(apply).catch(function(){return 0});
+      .then(apply).catch(function(e){
+        if(!Object.keys(BACKEND.intraday).length)setIntraPill("盤中 MIS 重試中…");
+        console.warn("intraday fetch",e);return 0;});
   }
   fetchSet(first).then(function(){return fetchSet(rest)}).then(function(){
     __pollBusy=false;
     if(__pollQueued){__pollQueued=false;pollIntraday(true);}
-  });
+  }).catch(function(){__pollBusy=false;});
 }
 function ensureBackendTimer(){
   if(BACKEND.timer)clearInterval(BACKEND.timer);
@@ -2264,7 +2278,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z10",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z11",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2514,7 +2528,8 @@ $("refreshBtn").addEventListener("click",function(){
 $("marketState").textContent=marketStateText();
 renderPortfolio();renderRecords();renderIntl();
 probeBackend();
+if(BACKEND.base&&inTradingWindow())startIntradayPolling();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z10"></script></body>
+<script src="enhance.js?v=20261222z11"></script></body>
 </html>
