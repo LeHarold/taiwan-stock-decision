@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z34"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z35"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -278,7 +278,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
   <div class="card"><div class="rows" id="watchParityRows"><div class="muted">載入中…</div></div></div></section></div>
-<div class="tab" id="tab-map"><section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
+<div class="tab" id="tab-map"><div id="mapV2"></div><div id="mapLegacy" hidden><section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
   <span class="muted small">開源地圖 Leaflet＋OpenStreetMap 圖磚（載不到自動退回內建地圖）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
   <div class="controls">
     <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：台積電、2330"></label>
@@ -286,7 +286,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
   </div>
   <div id="mapBox"></div><div class="card" id="mapInfo" style="margin-top:12px">點任一圓圈顯示公司身分與箭頭。</div>
   <section><div class="sec-head"><h2>公司名單</h2><span class="muted small" id="mapListNote"></span></div>
-  <div class="card"><div class="rows" id="mapRows"></div></div></section></section></div>
+  <div class="card"><div class="rows" id="mapRows"></div></div></section></section></div></div>
 
 <!-- 管理（折入觀察股） -->
 <div class="tab" id="tab-portfolio">
@@ -296,8 +296,9 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <h3>新增持股</h3>
       <form class="inline" id="holdingForm">
         <label>代號<input name="code" inputmode="numeric" placeholder="例：2330" required></label>
-        <label>股數<input name="shares" inputmode="numeric" type="number" min="1" placeholder="例：1000 股" required></label>
+        <label>股數<input name="shares" inputmode="numeric" type="number" min="1" placeholder="例：1000 或零股 150" required></label>
         <label>成本價<input name="cost" inputmode="decimal" type="number" step="0.01" min="0" placeholder="選填"></label>
+        <label>已領股利（元）<input name="dividend" inputmode="decimal" type="number" step="1" min="0" placeholder="選填總額"></label>
         <label>備註<input name="note" placeholder="選填"></label>
         <button class="btn primary" type="submit" style="align-self:end">加入</button>
       </form>
@@ -1349,6 +1350,7 @@ function renderScreen(kind){
     var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code),it=intraOf(x.s.code);
     var px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
     return '<div class="row" tabindex="0" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
+      +(window.__quickActionsHtml?window.__quickActionsHtml(x.s.code):"")
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
       +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
       +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?"":"收盤 ")+fmt2(px)+" "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常"+(x.v>=99?">99":fmt(x.v,1))+"倍":"")+'</div></span>'
@@ -1357,14 +1359,33 @@ function renderScreen(kind){
   try{document.dispatchEvent(new CustomEvent("strategyChange",{detail:{kind:currentScreen,period:screenPeriod}}));}catch(e){}
 }
 function sectorAgg(){
-  var map={};
+  var excl=!!window.__sectorExcludeTop1;
+  var groups={};
   M.list.forEach(function(s){
     if(!/^\d{4}$/.test(s.code)||s.market==="上櫃")return; /* tide = TWSE chip口徑，含上櫃會與回放歷史不一致 */
     var name=sectorOf(s.code);if(name==="未分類"||name==="ETF"||name==="存託憑證")return;
-    if(!map[name])map[name]={name:name,amt:0,amount:0,pctW:0,buy:0,total:0,top:null,topAmt:0};
-    var g=map[name],a=chipAmt(s.code,0);
-    g.amt+=a;g.amount+=s.amount;g.pctW+=s.pct*s.amount;g.total++;if(a>0)g.buy++;
-    if(Math.abs(a)>Math.abs(g.topAmt)){g.top=s;g.topAmt=a}
+    if(!groups[name])groups[name]=[];
+    groups[name].push(s);
+  });
+  var mcapFn=(window.__ENH&&window.__ENH.mcapOf)?window.__ENH.mcapOf:null;
+  var map={};
+  Object.keys(groups).forEach(function(name){
+    var arr=groups[name],excludedTop=null;
+    if(excl&&arr.length>3){
+      arr.forEach(function(s){
+        var w=(mcapFn?mcapFn(s.code,s.close):0)||s.amount||0;
+        var bw=excludedTop?((mcapFn?mcapFn(excludedTop.code,excludedTop.close):0)||excludedTop.amount||0):-1;
+        if(w>bw)excludedTop=s;
+      });
+    }
+    var g={name:name,amt:0,amount:0,pctW:0,buy:0,total:0,top:null,topAmt:0,excludedTop:excludedTop?{code:excludedTop.code,name:excludedTop.name}:null};
+    arr.forEach(function(s){
+      if(excludedTop&&s.code===excludedTop.code)return;
+      var a=chipAmt(s.code,0);
+      g.amt+=a;g.amount+=s.amount;g.pctW+=s.pct*s.amount;g.total++;if(a>0)g.buy++;
+      if(Math.abs(a)>Math.abs(g.topAmt)){g.top=s;g.topAmt=a}
+    });
+    map[name]=g;
   });
   return Object.keys(map).map(function(k){var g=map[k];g.pct=g.amount?g.pctW/g.amount:0;return g})
     .filter(function(g){return g.total>=3}).sort(function(a,b){return b.amount-a.amount});
@@ -1532,6 +1553,7 @@ function renderScreen(kind){
     var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code),it=intraOf(x.s.code);
     var px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
     return '<div class="row" tabindex="0" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
+      +(window.__quickActionsHtml?window.__quickActionsHtml(x.s.code):"")
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
       +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
       +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?"":"收盤 ")+fmt2(px)+" "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常"+(x.v>=99?">99":fmt(x.v,1))+"倍":"")+'</div></span>'
@@ -1540,14 +1562,33 @@ function renderScreen(kind){
   try{document.dispatchEvent(new CustomEvent("strategyChange",{detail:{kind:currentScreen,period:screenPeriod}}));}catch(e){}
 }
 function sectorAgg(){
-  var map={};
+  var excl=!!window.__sectorExcludeTop1;
+  var groups={};
   M.list.forEach(function(s){
     if(!/^\d{4}$/.test(s.code)||s.market==="上櫃")return; /* tide = TWSE chip口徑，含上櫃會與回放歷史不一致 */
     var name=sectorOf(s.code);if(name==="未分類"||name==="ETF"||name==="存託憑證")return;
-    if(!map[name])map[name]={name:name,amt:0,amount:0,pctW:0,buy:0,total:0,top:null,topAmt:0};
-    var g=map[name],a=chipAmt(s.code,0);
-    g.amt+=a;g.amount+=s.amount;g.pctW+=s.pct*s.amount;g.total++;if(a>0)g.buy++;
-    if(Math.abs(a)>Math.abs(g.topAmt)){g.top=s;g.topAmt=a}
+    if(!groups[name])groups[name]=[];
+    groups[name].push(s);
+  });
+  var mcapFn=(window.__ENH&&window.__ENH.mcapOf)?window.__ENH.mcapOf:null;
+  var map={};
+  Object.keys(groups).forEach(function(name){
+    var arr=groups[name],excludedTop=null;
+    if(excl&&arr.length>3){
+      arr.forEach(function(s){
+        var w=(mcapFn?mcapFn(s.code,s.close):0)||s.amount||0;
+        var bw=excludedTop?((mcapFn?mcapFn(excludedTop.code,excludedTop.close):0)||excludedTop.amount||0):-1;
+        if(w>bw)excludedTop=s;
+      });
+    }
+    var g={name:name,amt:0,amount:0,pctW:0,buy:0,total:0,top:null,topAmt:0,excludedTop:excludedTop?{code:excludedTop.code,name:excludedTop.name}:null};
+    arr.forEach(function(s){
+      if(excludedTop&&s.code===excludedTop.code)return;
+      var a=chipAmt(s.code,0);
+      g.amt+=a;g.amount+=s.amount;g.pctW+=s.pct*s.amount;g.total++;if(a>0)g.buy++;
+      if(Math.abs(a)>Math.abs(g.topAmt)){g.top=s;g.topAmt=a}
+    });
+    map[name]=g;
   });
   return Object.keys(map).map(function(k){var g=map[k];g.pct=g.amount?g.pctW/g.amount:0;return g})
     .filter(function(g){return g.total>=3}).sort(function(a,b){return b.amount-a.amount});
@@ -1656,7 +1697,9 @@ function toggleReplay(){
 }
 function renderSectors(day){
   var secs,dateStr,replay=false,virtualToday=false;
-  if(day&&day.sectors){secs=day.sectors;dateStr=day.date;replay=true}
+  var exclTop=!!window.__sectorExcludeTop1;
+  if(exclTop&&CHIP.loaded){secs=sectorAgg();dateStr=M.date;replay=false;}
+  else if(day&&day.sectors){secs=day.sectors;dateStr=day.date;replay=true}
   else if(SECTOR_HIST.loaded&&sectorReplayCount()>0){
     var count=sectorReplayCount();
     if(SECTOR_HIST.idx>count-1)SECTOR_HIST.idx=count-1;
@@ -1723,6 +1766,7 @@ function renderSectors(day){
   var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
   var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為壓縮刻度（中心攤開）、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 成交金額前 16 大泡泡內標名＋法人金額＋漲跌%（中泡泡標名＋金額、小泡泡只標名），其餘看下方清單；圓越大代表成交金額越大。點泡泡看成分股，點下方廣度 bar 看區間意義。"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
+    +(exclTop?" · 已排除各族群最大權值股（僅即時 T86 適用）":"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
   var circles=card.querySelectorAll("circle.bub"),labels=card.querySelectorAll("text.b-label");
@@ -1815,7 +1859,7 @@ function renderSectors(day){
       ?'<div class="sub warn-line">⚠ 少數個股拉動總額'+(g.top&&g.topAmt>0?"（主要集中 "+esc(g.top.name)+" "+yi(g.topAmt)+"）":"（買氣集中少數權值股）")+"</div>"
       :"";
     return '<div class="row sector-row" tabindex="0" data-sector="'+esc(g.name)+'">'
-      +'<span class="sr-main"><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超</div>"+divNote+"</span>"
+      +'<span class="sr-main"><span class="name">'+esc(g.name)+(g.excludedTop?' <span class="tag hold">已排除 '+esc(g.excludedTop.name)+'</span>':"")+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超</div>"+divNote+"</span>"
       +'<span class="sr-barwrap"><span class="sr-bar bar-tap" tabindex="0" role="button" aria-haspopup="dialog" title="點看區間數值與意義" data-barinfo="'+encodeURIComponent(JSON.stringify({title:"族群廣度 bar · "+g.name,current:"<b>"+g.name+"</b>："+g.buy+"/"+g.total+" 檔法人買超，廣度 <b class=\"mono\">"+bp+"%</b>，法人金額 "+yi(g.amt)+"，板塊漲跌 "+signFmt(g.pct,2)+"%。",segments:[{name:"低廣度",range:"0% – 40%",color:"#8b94a7",active:bp<40,meaning:"少數股票被法人買，族群漲跌可能被單一權值股帶動，訊號較不可靠。"},{name:"中廣度",range:"40% – 60%",color:"#8b94a7",active:bp>=40&&bp<60,meaning:"買賣家數拉鋸，方向未明，等廣度突破再加力道。"},{name:"高廣度",range:"60% – 100%",color:"#8b94a7",active:bp>=60,meaning:"多數股票同步被法人買，族群資金共識強，訊號比只看金額可靠。"}],note:"廣度＝法人買超家數 ÷ 族群總家數，bar 長度線性正比於廣度（0–100%），白色刻度線是 40%/60% 區間邊界。bar 顏色不代表廣度區間：紅＝法人金額買超、綠＝賣超（金額正負看右側數字同色）。所以長綠 bar＝多數股票被買、但金額被少數大賣壓過；短紅 bar＝少數股票被大買。"}))+'"><i style="width:'+bp+'%" class="'+(g.amt>0?"sr-pos":g.amt<0?"sr-neg":"")+'"></i><b style="left:40%"></b><b style="left:60%"></b></span><span class="sr-ticks mono"><em style="left:40%">40%</em><em style="left:60%">60%</em></span><small class="muted">廣度 '+bp+"%</small></span>"
       +'<span class="sr-meta"><span class="sr-k">成交</span> <b class="mono">'+yi(g.amount).replace("+","")+'</b>'
       +(g.top?'<div class="sub">最大貢獻 '+esc(g.top.code)+" "+esc(g.top.name)+' <span class="mono '+cls(g.topAmt)+'">'+yi(g.topAmt)+"</span></div>":"")+"</span>"
@@ -2013,7 +2057,8 @@ function openStock(code){
   var s=M.stocks[code],_it0=intraOf(code);
   var _closeDate=s&&s.market==="上櫃"&&s.tpexDate?s.tpexDate:M.date;
   var _hp0=_it0?fmt2(_it0.price)+"（"+signFmt(intraPct(_it0,s?s.pct:0),2)+"%）":(s?fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）":"");
-  openSheet('<div class="sheet-sticky-head"><div class="sheet-head-title"><h2 style="margin:0">'+esc(code)+" "+esc((s&&s.name)||"")+'</h2><span class="sheet-head-price mono '+cls(_it0?intraPct(_it0,s?s.pct:0):(s?s.pct:0))+'" id="detailHeadPrice">'+_hp0+'</span></div><button type="button" class="btn" data-close>關閉</button></div>'
+  var _qa=window.__quickActionsHtml?window.__quickActionsHtml(code):"";
+  openSheet('<div class="sheet-sticky-head"><div class="sheet-head-title"><div class="sheet-head-name"><h2 style="margin:0">'+esc(code)+" "+esc((s&&s.name)||"")+'</h2>'+_qa+'</div><span class="sheet-head-price mono '+cls(_it0?intraPct(_it0,s?s.pct:0):(s?s.pct:0))+'" id="detailHeadPrice">'+_hp0+'</span></div><button type="button" class="btn" data-close>關閉</button></div>'
     +'<p class="small muted" id="detailSub">'+esc(sectorOf(code))+(_it0?" · "+esc(intraTag(_it0))+" "+fmt2(_it0.price)+"（"+signFmt(intraPct(_it0,s?s.pct:0),2)+"%）":s?" · "+(s.market==="上櫃"?"上櫃收盤檔":"收盤")+" "+fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）· 資料日 "+dateLabel(_closeDate)+(_closeDate!==M.date?"（落後判斷日 "+dateLabel(M.date)+"，今日價以最後成交/K線末根為準）":""):" · 收盤檔查無，試抓歷史資料")+'</p>'
     +'<div id="detailBody"><span class="spin"></span> 抓取近 13 個月日成交…</div>');
   loadHistory(code).then(function(bars){
@@ -2101,7 +2146,7 @@ function renderDetail(){
       :'<p class="small muted">估值：'+(s&&s.market==="上櫃"?"上櫃股無 BWIBBU 估值檔":"BWIBBU 估值資料尚未公布/抓取缺口（非查無此代號）")+"</p>")
     +((window.FIN&&FIN.loaded&&FIN.byCode[detail.code])?'<p class="small muted">基本面（'+esc(FIN.period)+'）：EPS '+(FIN.byCode[detail.code][0]!=null?fmt(FIN.byCode[detail.code][0],2):"—")+" · ROE "+(FIN.byCode[detail.code][1]!=null?fmt(FIN.byCode[detail.code][1],1)+"%":"—")+" · 累計營收 YoY "+(FIN.byCode[detail.code][2]!=null?signFmt(FIN.byCode[detail.code][2],1)+"%":"—")+" · 負債比 "+(FIN.byCode[detail.code][3]!=null?fmt(FIN.byCode[detail.code][3],1)+"%":"—")+"</p>":"")
     +'<h3 style="margin-top:14px">法人籌碼</h3><div>'+chipHtml+"</div>"
-    +'<div class="chips" style="margin-top:16px"><button type="button" id="addWatchBtn">加入觀察股</button><button type="button" id="addHoldingBtn">加入持股</button></div>'
+    +'<div class="chips" style="margin-top:16px"><button type="button" id="addHoldingBtn">加入持股</button></div>'
     +'<div id="addHoldingBox" hidden class="notice" style="margin-top:10px">'
     +'<div class="hold-prompt-grid">'
     +'<label>股數<input type="number" id="ahShares" min="1" step="1" value="1000"></label>'
@@ -2109,16 +2154,13 @@ function renderDetail(){
     +'</div>'
     +'<p class="small muted" style="margin:6px 0 8px">預設帶入目前參考價，可改為實際買價；留空或填 0 將標記未填成本且不計入損益報酬率。</p>'
     +'<div class="chips"><button type="button" class="btn primary" id="ahConfirm">確認加入</button><button type="button" class="btn" id="ahCancel">取消</button></div></div>'
-    +'<p class="small muted">加入後可在「觀察股」頁改股數 / 成本；資料只存本機。</p>';
+    +'<p class="small muted">加入後可在「觀察股」頁改股數 / 成本 / 已領股利；資料只存本機。</p>';
   $("detailBody").querySelectorAll("[data-mode]").forEach(function(b){b.onclick=function(){detail.mode=b.dataset.mode;renderDetail()}});
   $("detailBody").querySelectorAll("[data-range]").forEach(function(b){b.onclick=function(){detail.range=+b.dataset.range;renderDetail()}});
   var bb=$("detailBody").querySelector("[data-bb]");if(bb)bb.onclick=function(){detail.bb=!detail.bb;renderDetail()};
   bindChartCrosshair();
-  $("addWatchBtn").onclick=function(){
-    if(!state.watch.some(function(w){return w.code===detail.code}))
-      state.watch.push({code:detail.code,name:(M.stocks[detail.code]||{}).name||"",note:""});
-    save();renderWatch();renderPortfolio();$("addWatchBtn").textContent="已加入觀察股 ✓";
-  };
+  if(window.__syncWatchButtons)window.__syncWatchButtons();
+  if(window.__syncCompareButtons)window.__syncCompareButtons();
   $("addHoldingBtn").onclick=function(){
     var box=$("addHoldingBox");if(!box)return;
     box.hidden=!box.hidden;
@@ -2206,29 +2248,31 @@ function renderPortfolio(){
   var _sum=$("holdingSummary");
   if(!_sum){_sum=document.createElement("div");_sum.id="holdingSummary";_sum.className="rows";
     $("holdingList").parentNode.insertBefore(_sum,$("holdingList"));}
-  var _mvAll=0,_mvCosted=0,_cost=0,_n=0,_costedN=0,_missingCostN=0;
+  var _mvAll=0,_mvCosted=0,_cost=0,_divTotal=0,_n=0,_costedN=0,_missingCostN=0;
   state.holdings.forEach(function(h){var st=M.stocks[h.code],it=intraOf(h.code);
     var px=it?it.price:(st?st.close:NaN);
     var hasPx=isFinite(px);
     if(hasPx){_mvAll+=px*h.shares;_n++;}
-    if(h.cost>0){if(hasPx){_mvCosted+=px*h.shares;_cost+=h.cost*h.shares;_costedN++;}}
+    if(h.cost>0){if(hasPx){_mvCosted+=px*h.shares;_cost+=h.cost*h.shares;_divTotal+=(+h.dividend>0?+h.dividend:0);_costedN++;}}
     else{_missingCostN++;}});
-  var _pnl=_mvCosted-_cost;
+  var _pnl=_mvCosted-_cost,_adjCost=Math.max(0,_cost-_divTotal),_adjPnl=_mvCosted-_adjCost;
   _sum.innerHTML=state.holdings.length
     ?'<div class="row"><span class="sub">持股總覽（'+_n+'/'+state.holdings.length+' 檔有現價'
       +(_missingCostN>0?' · <span class="warn-line">另有 '+_missingCostN+' 檔未填成本未計入損益</span> <button type="button" class="btn-link" data-jump-missing-cost>點此補填</button>':'')
       +'）</span><span style="text-align:right"><b class="mono">市值 '+fmt(_mvAll)+' 元</b>'
-      +(_cost>0?'<div class="mono small '+cls(_pnl)+'">未實現損益 '+signFmt(_pnl)+' 元（'+signFmt(_pnl/_cost*100,2)+'%）· 已填成本 '+fmt(_cost)+' 元（'+_costedN+' 檔）</div>':'<div class="small muted">未填成本，損益無法計算</div>')
+      +(_cost>0?'<div class="mono small '+cls(_pnl)+'">未實現損益 '+signFmt(_pnl)+' 元（'+signFmt(_pnl/_cost*100,2)+'%）· 已填成本 '+fmt(_cost)+' 元（'+_costedN+' 檔）</div>'
+        +(_divTotal>0?'<div class="mono small '+cls(_adjPnl)+'">含息還原損益 '+signFmt(_adjPnl)+' 元（'+(_adjCost>0?signFmt(_adjPnl/_adjCost*100,2)+'%':'成本已歸零')+' · 已領股利 '+fmt(_divTotal)+' 元）</div>':'')
+        :'<div class="small muted">未填成本，損益無法計算</div>')
       +"</span></div>"
     :"";
   $("holdingList").innerHTML=state.holdings.length?state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
     var itH=intraOf(h.code);
-    var noCost=!(h.cost>0);
+    var noCost=!(h.cost>0),dv=+h.dividend>0?+h.dividend:0;
     return '<div class="row" data-hold-row="'+i+'"><span><span class="name">'+esc(h.code)+" "+esc((s&&s.name)||h.name||"")+"</span>"+(h.sample?' <span class="tag sample">範例</span>':"")+(noCost?' <span class="tag hold">未填成本</span>':"")+(itH?' <span class="tag hold">'+esc(intraTag(itH))+"</span>":"")
-      +'<div class="sub">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):" · 未填成本")+(itH?" · 現價 "+fmt2(itH.price):s?" · 現價 "+fmt2(s.close):"")+(h.note?" · "+esc(h.note):"")+'</div>'
-      +'<div class="hold-cost-edit" id="holdCostEdit-'+i+'" hidden><input type="number" min="0" step="0.01" id="holdCostInp-'+i+'" value="'+(h.cost>0?h.cost:"")+'" placeholder="輸入買進均價"><button type="button" class="btn primary" data-save-cost="'+i+'">儲存</button><button type="button" class="btn" data-cancel-cost="'+i+'">取消</button></div></span>'
-      +'<span class="chips"><button type="button" data-edit-cost="'+i+'">'+(noCost?"補填成本":"改成本")+'</button><button type="button" data-stock="'+esc(h.code)+'">查看</button><button type="button" data-del-holding="'+i+'">刪除</button></span></div>';
+      +'<div class="sub">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):" · 未填成本")+(dv>0?" · 已領股利 "+fmt(dv)+" 元":"")+(itH?" · 現價 "+fmt2(itH.price):s?" · 現價 "+fmt2(s.close):"")+(h.note?" · "+esc(h.note):"")+'</div>'
+      +'<div class="hold-cost-edit" id="holdCostEdit-'+i+'" hidden><input type="number" min="0" step="0.01" id="holdCostInp-'+i+'" value="'+(h.cost>0?h.cost:"")+'" placeholder="買進均價（元/股）"><input type="number" min="0" step="1" id="holdDivInp-'+i+'" value="'+(dv>0?dv:"")+'" placeholder="已領股利（元）"><button type="button" class="btn primary" data-save-cost="'+i+'">儲存</button><button type="button" class="btn" data-cancel-cost="'+i+'">取消</button></div></span>'
+      +'<span class="chips"><button type="button" data-edit-cost="'+i+'">'+(noCost?"補填成本":"改成本/股利")+'</button><button type="button" data-stock="'+esc(h.code)+'">查看</button><button type="button" data-del-holding="'+i+'">刪除</button></span></div>';
   }).join(""):'<div class="muted small">尚無持股。</div>';
   $("watchList").innerHTML=state.watch.length?state.watch.map(function(w,i){
     var s=M.stocks[w.code];
@@ -2244,8 +2288,8 @@ $("holdingForm").addEventListener("submit",function(e){
   e.preventDefault();var f=e.target;
   var code=fv(f,'code').trim();
   if(!validCodeOrErr(f,code))return;
-  state.holdings.push({code:code,name:(M.stocks[code]||{}).name||"",shares:+fv(f,'shares')||1000,cost:+fv(f,'cost')||0,note:fv(f,'note').trim()});
-  save();f.reset();renderHoldings();renderPortfolio();
+  state.holdings.push({code:code,name:(M.stocks[code]||{}).name||"",shares:+fv(f,'shares')||1000,cost:+fv(f,'cost')||0,dividend:Math.max(0,+fv(f,'dividend')||0),note:fv(f,'note').trim()});
+  save();f.reset();renderHoldings();renderPortfolio();if(window.__renderWatchParity)window.__renderWatchParity();
 });
 $("watchForm").addEventListener("submit",function(e){
   e.preventDefault();var f=e.target;var code=fv(f,'code').trim();
@@ -2350,7 +2394,7 @@ function backendSectorHistory(){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z34",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z35",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2619,7 +2663,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z34",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z35",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2809,10 +2853,12 @@ document.addEventListener("click",function(e){
   var cancelC=e.target.closest("[data-cancel-cost]");
   if(cancelC){var ceb=$("holdCostEdit-"+cancelC.dataset.cancelCost);if(ceb)ceb.hidden=true;return;}
   var saveC=e.target.closest("[data-save-cost]");
-  if(saveC){var si=+saveC.dataset.saveCost,sInp=$("holdCostInp-"+si);
-    if(state.holdings[si]&&sInp){var nv=+sInp.value;state.holdings[si].cost=(isFinite(nv)&&nv>0)?nv:0;
+  if(saveC){var si=+saveC.dataset.saveCost,sInp=$("holdCostInp-"+si),dInp=$("holdDivInp-"+si);
+    if(state.holdings[si]&&sInp){var nv=+sInp.value,dv=dInp?+dInp.value:NaN;
+      state.holdings[si].cost=(isFinite(nv)&&nv>0)?nv:0;
+      if(dInp)state.holdings[si].dividend=(isFinite(dv)&&dv>0)?dv:0;
       save();renderHoldings();renderPortfolio();if(window.__renderWatchParity)window.__renderWatchParity();
-      if(window.toast)toast("已更新成本"+(state.holdings[si].cost>0?"為 "+fmt2(state.holdings[si].cost):"（已清除，不計入損益）"));}
+      if(window.toast)toast("已更新成本"+(state.holdings[si].cost>0?"為 "+fmt2(state.holdings[si].cost):"（已清除，不計入損益）")+(state.holdings[si].dividend>0?" · 已領股利 "+fmt(state.holdings[si].dividend)+" 元":""));}
     return;}
   var jumpC=e.target.closest("[data-jump-missing-cost]");
   if(jumpC){var fi=state.holdings.findIndex(function(h){return !(h.cost>0)});
@@ -2890,5 +2936,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z34"></script></body>
+<script src="enhance.js?v=20261222z35"></script><script src="p2.js?v=20261222z35"></script><script src="map.js?v=20261222z35"></script></body>
 </html>
