@@ -465,7 +465,7 @@ function priceBar(price,lv,compact=true){
     <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
     <span class="pbar-track block">${seg(lo,lv.stop,"rgba(23,122,85,.85)")}${seg(lv.stop,lv.buyLo,"rgba(58,169,126,.40)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.70)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.65)")}${seg(lv.chase,hi,"rgba(100,116,139,.45)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
-    <span class="pbar-legend bar-legend"><span class="bar-legend-item"><i style="background:rgba(23,122,85,.85)"></i>停損下（&lt;${F(lv.stop,2)}）</span><span class="bar-legend-item"><i style="background:rgba(58,169,126,.40)"></i>停損–買入（${F(lv.stop,2)}–${F(lv.buyLo,2)}）</span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i>買入區（${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）</span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.65)"></i>追價區（${F(lv.buyHi,2)}–${F(lv.chase,2)}）</span><span class="bar-legend-item"><i style="background:rgba(100,116,139,.45)"></i>追價後（&gt;${F(lv.chase,2)}；停利1 ${F(lv.tp1,2)}、目標 ${F(lv.tp2,2)}）</span></span>
+    <span class="pbar-legend bar-legend"><span class="bar-legend-item"><i style="background:rgba(23,122,85,.85)"></i>停損下（&lt;${F(lv.stop,2)}）</span><span class="bar-legend-item"><i style="background:rgba(58,169,126,.40)"></i>停損–買入（${F(lv.stop,2)}–${F(lv.buyLo,2)}）</span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i>買入區（${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）</span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.65)"></i>追價區（${F(lv.buyHi,2)}–${F(lv.chase,2)}）</span><span class="bar-legend-item"><i style="background:rgba(100,116,139,.45)"></i>追價後（&gt;${F(lv.chase,2)}；<span class="nb">停利1 ${F(lv.tp1,2)}</span>、<span class="nb">目標 ${F(lv.tp2,2)}</span>）</span></span>
     <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">買入區上緣距現價 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}</span></span></span>`;
 }
 function adviceFor(price,lv){
@@ -865,7 +865,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z5。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z6。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1917,10 +1917,18 @@ function toast(msg,undoFn){toastEl.innerHTML=`<span>${esc2(msg)}</span>`+(undoFn
   const u=q("#toastUndo");if(u)u.onclick=()=>{if(toastUndo)toastUndo();toastEl.classList.remove("on");};
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove("on"),6000);}
 const topBtn=document.createElement("button");topBtn.type="button";topBtn.id="backTop";
-topBtn.textContent="↑ 頂部";topBtn.setAttribute("aria-label","回到頂部");
+topBtn.textContent="↑";topBtn.setAttribute("aria-label","回到頂部");topBtn.title="回到頂部";
 topBtn.onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
 document.body.appendChild(topBtn);
-addEventListener("scroll",()=>{topBtn.classList.toggle("on",scrollY>700);},{passive:true});
+let topLastY=scrollY,topAcc=0;
+addEventListener("scroll",()=>{const y=scrollY,d=y-topLastY;topLastY=y;
+  topAcc=(d<0)===(topAcc<0)?topAcc+d:d;
+  const nearBottom=y+innerHeight>=document.documentElement.scrollHeight-80;
+  /* show only after long scroll while scrolling up (or at page end);
+     hide while scrolling down so it never covers text being read */
+  if(y<1200)topBtn.classList.remove("on");
+  else if(topAcc<-24||nearBottom)topBtn.classList.add("on");
+  else if(topAcc>24)topBtn.classList.remove("on");},{passive:true});
 
 /* --- URL hash deep links: #/tab and #/stock/2330 --- */
 const HASH_TABS=["decision","value","watch","sector","chip","map"];

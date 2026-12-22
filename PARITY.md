@@ -263,3 +263,9 @@
 - 修：全站移除 .score-tap 負 margin（padding 2px 4px）；.grade 徽章 inline、主題列改 flex（徽章＋名稱＋說明整列）；訊號卡標題 flex 對齊、sig-badge 改正常膠囊尺寸（.85rem、padding 3px 9px）；bar 圖例改 grid 兩欄整齊排列（長項自動換行不擠）；↑頂部鈕縮小（36px、.8rem、半透明）並避開底欄。
 - 全站稽核守則：row/kpi/tag/h2/h3 長文字 overflow-wrap、table 橫捲、img/svg/canvas max-width 100%，防裁切/溢出（六分頁＋個股詳情共用）。
 - 資產版本 20261222z5、SW cache v32。JS 語法全過；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+
+## 2026-12-22z6 殘留版面（頂部鈕／狀態列／換行）
+- ↑頂部鈕：改左下 38px 半透明圓鈕（只顯示 ↑），且只在捲動 >1200px 後上滑（或到頁尾）時出現、下滑即隱藏，不再蓋右側圖例/文字。
+- 策略/價值/觀察狀態列：row 與 pbar-state 可換行、min-width:0，狀態膠囊與金額 nowrap，不溢出。
+- 圖例：word-break:keep-all 不拆中文詞（停利1/目標加 nowrap span）；grade 徽章固定 30px flex:none；金額 .mono/.amt nowrap（億不換行）；篩選 label 上下排、keep-all；score/sig-badge nowrap flex:none。
+- 資產版本 20261222z6、SW cache v33。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
