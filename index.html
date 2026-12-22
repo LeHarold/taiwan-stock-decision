@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222q"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222r"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -430,9 +430,9 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function num(v){if(v==null)return NaN;var n=parseFloat(String(v).replace(/,/g,"").replace(/\+/g,""));return n}
 function fmt(n,d){if(n==null||!isFinite(Number(n)))return"—";return Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
 function fmt2(n){return fmt(n,2)}
-function signFmt(n,d){if(n==null||!isFinite(Number(n)))return"—";return (Number(n)>0?"+":"")+fmt(n,d||0)}
+function signFmt(n,d){if(n==null||!isFinite(Number(n)))return"—";var v=Number(n),p=Math.pow(10,d||0);if(Math.round(Math.abs(v)*p)===0)v=0;return (v>0?"+":"")+fmt(v,d||0)}
 function cls(n){return n>0?"up":n<0?"down":"muted"}
-function yi(n){if(n==null||!isFinite(Number(n)))return"—";var v=Number(n)/1e8;return (v>0?"+":"")+fmt(v,Math.abs(v)>=100?0:1)+" 億"}
+function yi(n){if(n==null||!isFinite(Number(n)))return"—";var v=Number(n)/1e8,d=Math.abs(v)>=99.95?0:1;if(Math.round(Math.abs(v)*Math.pow(10,d))===0)v=0;return (v>0?"+":"")+fmt(v,d)+" 億"}
 var IND_NAMES={"01":"水泥","02":"食品","03":"塑膠","04":"紡織","05":"電機機械","06":"電器電纜","08":"玻璃陶瓷","09":"造紙","10":"鋼鐵","11":"橡膠","12":"汽車","14":"建材營造","15":"航運","16":"觀光餐旅","17":"金融保險","18":"貿易百貨","20":"其他","21":"化學","22":"生技醫療","23":"油電燃氣","24":"半導體","25":"電腦週邊","26":"光電","27":"通信網路","28":"電子零組件","29":"電子通路","30":"資訊服務","31":"其他電子","35":"綠能環保","36":"數位雲端","37":"運動休閒","38":"居家生活","91":"存託憑證"};
 var IND_RAW="1101:01,1102:01,1103:01,1104:01,1108:01,1109:01,1110:01,1201:02,1203:02,1210:02,1213:02,1215:02,1216:02,1217:02,1218:02,1219:02,1220:02,1225:02,1227:02,1229:02,1231:02,1232:02,1233:02,1234:02,1235:02,1236:02,1256:02,1301:03,1303:03,1304:03,1305:03,1307:03,1308:03,1309:03,1310:03,1312:03,1313:03,1314:03,1315:03,1316:14,1319:12,1321:03,1323:03,1324:03,1325:03,1326:03,1337:03,1338:12,1339:12,1340:03,1341:03,1342:20,1402:04,1409:04,1410:04,1413:04,1414:04,1416:20,1417:04,1418:04,1419:04,1423:04,1432:37,1434:04,1435:20,1436:14,1437:20,1438:14,1439:14,1440:04,1441:04,1442:14,1443:20,1444:04,1445:04,1446:04,1447:04,1449:04,1451:04,1452:04,1453:14,1454:04,1455:04,1456:14,1457:04,1459:04,1460:04,1463:04,1464:04,1465:04,1466:04,1467:04,1468:04,1470:04,1471:28,1472:14,1473:04,1474:04,1475:04,1476:04,1477:04,1503:05,1504:05,1506:05,1512:12,1513:05,1514:05,1515:05,1516:20,1517:05,1519:05,1521:12,1522:12,1524:12,1525:12,1526:05,1527:05,1528:05,1529:05,1530:05,1531:05,1532:05,1533:12,1535:05,1536:12,1537:05,1538:05,1539:05,1540:05,1541:05,1558:05,1560:05,1563:12,1568:12,1582:28,1583:05,1587:12,1590:05,1597:05,1598:37,1603:06,1604:06,1605:06,1608:06,1609:06,1611:06,1612:06,1614:06,1615:06,1616:06,1617:06,1618:06,1623:06,1626:06,1702:02,1707:22,1708:21,1709:21,1710:21,1711:21,1712:21,1713:21,1714:21,1717:21,1718:21,1720:22,1721:21,1722:21,1723:21,1725:21,1726:21,1727:21,1730:21,1731:22,1732:21,1733:22,1734:22,1735:21,1736:37,1737:02,1752:22,1760:22,1762:22,1773:21,1776:21,1783:22,1786:22,1789:22,1795:22,1802:08,1805:14,1806:08,1808:14,1809:08,1810:08,1817:08,1903:09,1904:09,1905:09,1906:09,1907:09,1909:09,2002:10,2006:10,2007:10,2008:10,2009:10,2010:10,2012:10,2013:10,2014:10,2015:10,2017:10,2020:10,2022:10,2023:10,2024:10,2025:10,2027:10,2028:10,2029:10,2030:10,2031:10,2032:10,2033:10,2034:10,2038:10,2049:05,2059:28,2062:38,2069:10,2072:35,2101:11,2102:11,2103:11,2104:11,2105:11,2106:11,2107:11,2108:11,2109:11,2114:11,2115:12,2201:12,2204:12,2206:12,2207:12,2208:15,2211:10,2227:12,2228:12,2231:12,2233:12,2236:12,2237:12,2239:12,2241:12,2243:12,2247:12,2248:12,2250:12,2254:12,2258:12,2301:25,2302:24,2303:24,2305:25,2308:28,2312:31,2313:28,2314:27,2316:28,2317:31,2321:27,2323:26,2324:25,2327:28,2328:28,2329:24,2330:24,2331:25,2332:27,2337:24,2338:24,2340:24,2342:24,2344:24,2345:27,2347:29,2348:20,2349:26,2351:24,2352:25,2353:25,2354:31,2355:28,2356:25,2357:25,2359:31,2360:31,2362:25,2363:24,2364:25,2365:25,2367:28,2368:28,2369:24,2371:05,2373:31,2374:26,2375:28,2376:25,2377:25,2379:24,2380:25,2382:25,2383:28,2385:28,2387:25,2388:24,2390:31,2392:28,2393:26,2395:25,2397:25,2399:25,2401:24,2402:28,2404:31,2405:25,2406:26,2408:24,2409:26,2412:27,2413:28,2414:29,2415:28,2417:25,2419:27,2420:28,2421:28,2423:31,2424:27,2425:25,2426:26,2427:30,2428:28,2429:26,2430:29,2431:28,2432:25,2433:31,2434:24,2436:24,2438:26,2439:27,2440:28,2441:24,2442:14,2444:27,2449:24,2450:27,2451:24,2453:30,2454:24,2455:27,2457:28,2458:24,2459:31,2460:28,2461:31,2462:28,2464:31,2465:25,2466:26,2467:28,2468:30,2471:30,2472:28,2474:31,2476:28,2477:31,2478:28,2480:30,2481:24,2482:31,2483:28,2484:28,2485:27,2486:26,2488:31,2489:26,2491:26,2492:28,2493:28,2495:25,2496:20,2497:12,2498:27,2501:14,2504:14,2505:14,2506:14,2509:14,2511:14,2514:20,2515:14,2516:14,2520:14,2524:14,2527:14,2528:14,2530:14,2534:14,2535:14,2536:14,2537:14,2538:14,2539:14,2540:14,2542:14,2543:14,2545:14,2546:14,2547:14,2548:14,2597:14,2601:15,2603:15,2605:15,2606:15,2607:15,2608:15,2609:15,2610:15,2611:15,2612:15,2613:15,2614:20,2615:15,2616:23,2617:15,2618:15,2630:15,2633:15,2634:15,2636:15,2637:15,2642:15,2645:15,2646:15,2701:16,2702:16,2704:16,2705:16,2706:16,2707:16,2712:16,2722:16,2723:16,2727:16,2731:16,2739:16,2748:16,2753:16,2762:37,2801:17,2812:17,2816:17,2820:17,2832:17,2834:17,2836:17,2838:17,2845:17,2849:17,2850:17,2851:17,2852:17,2855:17,2880:17,2881:17,2882:17,2883:17,2884:17,2885:17,2886:17,2887:17,2889:17,2890:17,2891:17,2892:17,2897:17,2901:18,2903:18,2904:20,2905:18,2906:18,2908:18,2910:18,2911:18,2912:18,2913:18,2915:18,2923:14,2929:18,2939:18,2945:18,3002:25,3003:28,3004:10,3005:25,3006:24,3008:26,3010:29,3011:28,3013:25,3014:24,3015:28,3016:24,3017:25,3018:31,3019:26,3021:28,3022:25,3023:28,3024:26,3025:27,3026:28,3027:27,3028:29,3029:30,3030:31,3031:26,3032:28,3033:29,3034:24,3035:24,3036:29,3037:28,3038:26,3040:20,3041:24,3042:28,3043:31,3044:28,3045:27,3046:25,3047:27,3048:29,3049:26,3050:26,3051:26,3052:14,3054:29,3055:29,3056:14,3057:25,3058:28,3059:26,3060:25,3062:27,3090:28,3092:28,3094:24,3130:36,3135:24,3138:27,3149:26,3150:24,3164:22,3167:05,3168:26,3189:24,3209:29,3229:28,3231:25,3257:24,3266:14,3296:28,3305:31,3308:28,3311:27,3312:29,3321:28,3338:28,3346:12,3356:26,3376:28,3380:27,3406:26,3413:24,3416:25,3419:27,3432:28,3437:26,3443:24,3447:27,3450:24,3481:26,3494:25,3501:28,3504:26,3515:25,3518:31,3528:29,3530:24,3532:24,3533:28,3535:26,3543:26,3545:24,3550:28,3557:38,3563:26,3576:26,3583:24,3588:24,3591:26,3592:24,3593:28,3596:27,3605:28,3607:28,3617:31,3622:26,3645:28,3652:25,3653:28,3661:24,3665:31,3669:27,3673:26,3679:28,3686:24,3694:27,3701:25,3702:29,3703:14,3704:27,3705:22,3706:25,3708:35,3711:24,3712:25,3714:26,3715:28,3716:22,3717:12,4104:22,4106:22,4108:22,4119:22,4133:22,4137:22,4142:22,4148:22,4155:22,4164:22,4169:22,4178:22,4190:22,4195:22,4306:03,4414:04,4426:04,4438:04,4439:04,4440:04,4441:04,4526:05,4532:05,4536:37,4540:05,4545:28,4551:12,4552:05,4555:05,4557:12,4560:05,4562:05,4564:05,4566:05,4569:12,4571:05,4572:05,4576:05,4581:12,4582:35,4583:05,4585:31,4588:31,4590:05,4720:21,4722:21,4736:22,4737:22,4739:21,4746:22,4755:21,4763:21,4764:21,4766:21,4770:21,4771:22,4807:18,4904:27,4906:27,4912:28,4915:28,4916:25,4919:24,4927:28,4930:06,4934:26,4935:26,4938:25,4942:26,4943:28,4949:26,4952:24,4956:26,4958:28,4960:26,4961:24,4967:24,4968:24,4976:26,4977:27,4989:28,4994:30,4999:28,5007:10,5203:30,5215:25,5222:24,5225:31,5234:26,5236:24,5243:26,5244:26,5258:25,5269:24,5283:06,5284:20,5285:24,5288:05,5292:35,5306:37,5388:27,5434:29,5469:28,5471:24,5484:26,5515:14,5519:14,5521:14,5522:14,5525:14,5531:14,5533:14,5534:14,5538:10,5546:14,5607:15,5608:15,5706:16,5871:20,5876:17,5880:17,5906:18,5907:18,6005:17,6024:17,6108:28,6112:30,6115:28,6116:26,6117:25,6120:26,6128:25,6133:28,6136:27,6139:31,6141:28,6142:27,6152:27,6153:28,6155:28,6164:26,6165:36,6166:25,6168:26,6176:26,6177:14,6183:30,6184:20,6189:29,6191:28,6192:31,6196:31,6197:28,6201:31,6202:24,6205:28,6206:25,6209:26,6213:28,6214:30,6215:31,6216:27,6224:28,6225:26,6226:26,6230:25,6235:25,6239:24,6243:24,6257:24,6269:28,6271:24,6272:28,6277:25,6278:26,6281:29,6282:28,6283:31,6285:27,6405:26,6409:31,6412:28,6414:25,6415:24,6416:27,6426:27,6431:22,6438:31,6442:27,6443:26,6446:22,6449:28,6451:24,6456:26,6464:20,6467:22,6472:22,6477:26,6491:22,6504:20,6505:23,6515:24,6525:24,6526:24,6531:24,6533:24,6534:22,6541:22,6550:22,6552:24,6558:31,6573:24,6579:25,6581:35,6582:11,6585:20,6589:22,6591:25,6592:20,6598:22,6605:12,6606:05,6614:36,6625:20,6641:35,6645:22,6655:20,6657:22,6658:31,6666:22,6668:26,6669:25,6670:37,6671:38,6672:28,6674:27,6689:36,6691:31,6695:24,6698:31,6706:26,6715:28,6719:24,6722:31,6742:26,6743:31,6753:15,6754:38,6756:24,6757:15,6768:37,6770:24,6771:35,6776:29,6781:28,6782:22,6789:24,6790:09,6792:27,6794:22,6796:22,6799:24,6805:28,6807:38,6830:31,6831:25,6834:28,6835:28,6838:22,6854:24,6861:22,6862:28,6863:27,6869:35,6873:35,6885:22,6887:35,6890:37,6901:20,6902:36,6906:36,6908:29,6909:24,6914:20,6916:26,6918:22,6919:22,6921:24,6923:35,6924:28,6928:25,6931:22,6933:25,6934:22,6936:22,6937:24,6944:35,6947:35,6949:22,6951:35,6952:20,6955:22,6957:20,6958:20,6962:24,6965:37,6969:35,6988:12,6994:35,7610:35,7631:31,7689:27,7705:16,7710:25,7711:25,7721:36,7722:36,7730:24,7732:12,7736:12,7740:35,7749:24,7750:05,7760:16,7765:36,7768:24,7769:24,7780:02,7786:35,7788:28,7791:02,7795:28,7799:22,7803:22,7812:27,7818:35,7821:12,7822:24,7823:36,7827:22,7835:36,7843:24,7855:20,7861:28,7867:38,7901:27,8011:27,8016:24,8021:31,8028:24,8033:20,8039:28,8045:27,8046:28,8058:31,8070:29,8072:29,8081:24,8101:27,8103:28,8104:26,8105:26,8110:24,8112:29,8114:25,8131:24,8150:24,8162:24,8163:25,8201:31,8210:25,8213:28,8215:26,8222:05,8249:28,8261:24,8271:24,8341:35,8367:15,8374:05,8404:20,8411:20,8422:35,8429:18,8438:35,8442:20,8443:18,8454:36,8462:37,8463:20,8464:38,8466:20,8467:37,8473:35,8476:35,8478:37,8481:20,8482:38,8487:36,8488:20,8499:31,8908:23,8926:23,8940:16,8996:05,9103:91,910322:91,9105:91,910861:91,9110:91,911608:91,911622:91,911868:91,912000:91,9136:91,9802:37,9902:20,9904:37,9905:20,9906:14,9907:20,9908:23,9910:37,9911:38,9912:25,9914:37,9917:20,9918:23,9919:20,9921:37,9924:38,9925:20,9926:23,9927:20,9928:20,9929:20,9930:35,9931:23,9933:20,9934:38,9935:38,9937:23,9938:20,9939:20,9940:20,9941:20,9942:20,9943:16,9944:20,9945:20,9946:14,9955:35,9958:10";
 var INDUSTRY={};IND_RAW.split(",").forEach(function(p){var a=p.split(":");INDUSTRY[a[0]]=a[1]});
@@ -1266,23 +1266,49 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,20);
-  var W=560,H=520,pad=40;
-  /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動 */
+  var W=560,H=520,ML=50,MR=18,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
+     範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
+     否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
+     title/圖例明示，數值本身不改。 */
   var pool=top;
   if(replay&&SECTOR_HIST.days.length){
     pool=[];
     SECTOR_HIST.days.forEach(function(d){pool=pool.concat(d.sectors.slice(0,20))});
     pool=pool.concat(top);
   }
-  var maxX=Math.max.apply(null,pool.map(function(g){return Math.abs(g.amt)}).concat([1]));
-  var maxY=Math.max.apply(null,pool.map(function(g){return Math.abs(g.pct)}).concat([1]));
-  var maxA=Math.max.apply(null,pool.map(function(g){return g.amount}).concat([1]));
-  /* 平方根刻度：半導體法人金額遠大於其他族群，線性軸會把其餘泡泡
-     全壓在中心重疊難讀；sqrt 保持正負/象限/排序不變，只把中心攤開。 */
-  function X(v){return W/2+Math.sign(v)*Math.sqrt(Math.abs(v)/maxX)*(W/2-pad)}
-  function Y(v){return H/2-Math.sign(v)*Math.sqrt(Math.abs(v)/maxY)*(H/2-pad)}
+  function quant(vals,p){var v=vals.slice().sort(function(a,b){return a-b});
+    return v[Math.min(v.length-1,Math.max(0,Math.floor(p*v.length)))];}
+  function niceUp(v,steps){for(var i=0;i<steps.length;i++)if(v<=steps[i])return steps[i];
+    return Math.ceil(v/100)*100;}
+  var amtYi=function(g){return g.amt/1e8};
+  var loX=Math.min(quant(pool.map(amtYi),0.05),Math.min.apply(null,top.map(amtYi)));
+  var hiX=Math.max(quant(pool.map(amtYi),0.95),Math.max.apply(null,top.map(amtYi)));
+  loX=-niceUp(Math.abs(loX)*1.25,[10,20,30,50,80,100,150,200,300]);
+  hiX=niceUp(hiX*1.12,[20,30,50,80,100,150,200,300,400,500]);
+  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.05),
+    Math.min.apply(null,top.map(function(g){return g.pct})));
+  var hiY=Math.max(quant(pool.map(function(g){return g.pct}),0.95),
+    Math.max.apply(null,top.map(function(g){return g.pct})));
+  loY=-niceUp(Math.abs(loY)*1.1,[1,2,3,5,7,8,10]);
+  hiY=niceUp(hiY*1.08,[1,2,3,5,7,8,10,12]);
+  /* 泡泡面積 ∝ 成交金額；參考值取池 97 百分位，避免單一極端日把
+     其餘泡泡全壓小（半徑用 sqrt 才是面積編碼）。 */
+  var refA=Math.max(quant(pool.map(function(g){return g.amount}),0.97),1);
+  function radius(g){return 6+Math.sqrt(Math.min(1,g.amount/refA))*24;}
+  /* 非對稱平方根刻度：原點位置依左右/上下範圍比例配置，
+     正負/象限/排序不變，中心攤開且圖面用滿。 */
+  var CX=ML+PW*Math.sqrt(Math.abs(loX))/(Math.sqrt(Math.abs(loX))+Math.sqrt(hiX));
+  var CY=MT+PH*Math.sqrt(hiY)/(Math.sqrt(hiY)+Math.sqrt(Math.abs(loY)));
+  function X(vYi){var v=Math.max(loX,Math.min(hiX,vYi));
+    return v>=0?CX+Math.sqrt(v/hiX)*(ML+PW-CX)
+               :CX-Math.sqrt(Math.abs(v)/Math.abs(loX))*(CX-ML);}
+  function Y(v){v=Math.max(loY,Math.min(hiY,v));
+    return v>=0?CY-Math.sqrt(v/hiY)*(CY-MT)
+               :CY+Math.sqrt(Math.abs(v)/Math.abs(loY))*(MT+PH-CY);}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度（攤開中心泡泡）· 圖上標主要族群（名＋法人金額＋漲跌%；寬螢幕前 10 大、手機前 8 大），其餘族群看下方排序清單"
+  var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 圖上標成交金額前 8 大族群（名＋法人金額＋漲跌%），其餘族群看下方排序清單"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1290,49 +1316,413 @@ function renderSectors(day){
   var byName={},labelByName={};
   circles.forEach(function(c){byName[c.getAttribute("data-sector")]=c});
   labels.forEach(function(t){labelByName[t.getAttribute("data-sector-label")]=t});
-  var canUpdate=circles.length===top.length&&!!$("bubbleCaption")
+  var svgEl=card.querySelector("svg");
+  var canUpdate=circles.length===top.length&&!!$("bubbleCaption")&&svgEl
+    &&svgEl.getAttribute("data-domain")===domainSig
     &&top.every(function(g){return byName[g.name]&&labelByName[g.name]});
   if(canUpdate){ /* 原地更新位置，CSS transition 讓泡泡滑動而非跳格 */
     top.forEach(function(g){
-      var r=10+Math.sqrt(g.amount/maxA)*30,c=byName[g.name],t=labelByName[g.name];
-      c.setAttribute("cx",X(g.amt).toFixed(1));c.setAttribute("cy",Y(g.pct).toFixed(1));
-      c.setAttribute("r",r.toFixed(1));c.setAttribute("fill",colors(g));
+      var c=byName[g.name],t=labelByName[g.name];
+      c.setAttribute("cx",X(amtYi(g)).toFixed(1));c.setAttribute("cy",Y(g.pct).toFixed(1));
+      c.setAttribute("r",radius(g).toFixed(1));c.setAttribute("fill",colors(g));
       var title=c.querySelector("title");
-      if(title)title.textContent=g.name+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"%";
-      t.setAttribute("x",X(g.amt).toFixed(1));t.setAttribute("y",(Y(g.pct)+4).toFixed(1));
+      if(title)title.textContent=g.name+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"% · 成交 "+yi(g.amount).replace("+","");
+      t.setAttribute("x",X(amtYi(g)).toFixed(1));t.setAttribute("y",(Y(g.pct)+4).toFixed(1));
     });
     $("bubbleCaption").textContent=caption;
   }else{
-    var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖">'
-      +'<rect x="'+(W/2)+'" y="0" width="'+(W/2)+'" height="'+(H/2)+'" fill="#f6465d" opacity="0.05"/>'
-      +'<rect x="0" y="0" width="'+(W/2)+'" height="'+(H/2)+'" fill="#4c8dff" opacity="0.05"/>'
-      +'<rect x="'+(W/2)+'" y="'+(H/2)+'" width="'+(W/2)+'" height="'+(H/2)+'" fill="#f0b90b" opacity="0.05"/>'
-      +'<rect x="0" y="'+(H/2)+'" width="'+(W/2)+'" height="'+(H/2)+'" fill="#2ebd85" opacity="0.05"/>'
-      +'<line x1="'+(W/2)+'" y1="0" x2="'+(W/2)+'" y2="'+H+'" stroke="#2a3247"/>'
-      +'<line x1="0" y1="'+(H/2)+'" x2="'+W+'" y2="'+(H/2)+'" stroke="#2a3247"/>'
-      +'<text class="q-label" x="'+(W-70)+'" y="26">漲潮</text><text class="q-label" x="'+(W-70)+'" y="'+(H-14)+'">輪動</text>'
-      +'<text class="q-label" x="16" y="26">觀望</text><text class="q-label" x="16" y="'+(H-14)+'">退潮</text>'
-      +'<text class="q-label" x="'+(W-16)+'" y="48" text-anchor="end">法人買超 →</text>'
-      +[50,100,300].map(function(v){var amt=v*1e8;if(amt>maxX)return"";
-        return '<line class="axis-grid" x1="'+X(amt)+'" y1="0" x2="'+X(amt)+'" y2="'+H+'"/>'
-        +'<line class="axis-grid" x1="'+X(-amt)+'" y1="0" x2="'+X(-amt)+'" y2="'+H+'"/>'}).join("")
-      +[1,3,5].map(function(v){if(v>maxY)return"";
-        return '<line class="axis-grid" x1="0" y1="'+Y(v)+'" x2="'+W+'" y2="'+Y(v)+'"/>'
-        +'<line class="axis-grid" x1="0" y1="'+Y(-v)+'" x2="'+W+'" y2="'+Y(-v)+'"/>'}).join("")
-      +[10,50,100,300].map(function(v){var amt=v*1e8;if(amt>maxX)return"";
-        return '<text class="q-label axis-tick" x="'+X(amt)+'" y="'+(H-10)+'" text-anchor="middle">+'+v+'億</text>'
-        +'<text class="q-label axis-tick" x="'+X(-amt)+'" y="'+(H-10)+'" text-anchor="middle">-'+v+'億</text>'}).join("")
-      +[1,3,5].map(function(v){if(v>maxY)return"";
-        return '<text class="q-label axis-tick" x="8" y="'+(Y(v)+4)+'" >+'+v+'%</text>'
-        +'<text class="q-label axis-tick" x="8" y="'+(Y(-v)+4)+'" >-'+v+'%</text>'}).join("")
-      +'<text class="q-label" x="16" y="48">← 法人賣超</text>';
+    /* 刻度：候選值在範圍內、含 0 與頂端，從 0 向外貪婪保留間距
+       足夠者，永不互相重疊；x 刻度在圖下方、y 刻度在圖左方，
+       不與象限標籤搶位置。 */
+    function pickTicks(cands,lo,hi,pos,minGap){
+      var inside=cands.filter(function(v){return v>=lo&&v<=hi});
+      var zero=inside.indexOf(0),kept=[0],last=pos(0);
+      for(var i=zero+1;i<inside.length;i++)
+        if(Math.abs(pos(inside[i])-last)>=minGap){kept.push(inside[i]);last=pos(inside[i]);}
+      last=pos(0);
+      for(var j=zero-1;j>=0;j--)
+        if(Math.abs(pos(inside[j])-last)>=minGap){kept.push(inside[j]);last=pos(inside[j]);}
+      [lo,hi].forEach(function(edge){
+        if(inside.indexOf(edge)<0||kept.indexOf(edge)>=0)return;
+        var near=null,nd=1e9;
+        kept.forEach(function(v){if(v!==0&&Math.abs(pos(v)-pos(edge))<nd)
+          {nd=Math.abs(pos(v)-pos(edge));near=v;}});
+        if(nd<minGap&&near!==null)kept.splice(kept.indexOf(near),1);
+        kept.push(edge);});
+      return kept.sort(function(a,b){return a-b});}
+    var xTicks=pickTicks([-300,-200,-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100,200,300,400],
+      loX,hiX,X,52);
+    var yTicks=pickTicks([-10,-7,-5,-3,-2,-1,0,1,2,3,5,7,10,12],loY,hiY,Y,36);
+    function pill(x,y,txt,color,anchor){
+      var w=txt.length*15+18,rx=anchor==="end"?x-w:x;
+      return '<g class="q-pill"><rect x="'+rx+'" y="'+y+'" width="'+w+'" height="26" rx="13" stroke="'+color+'"/>'
+        +'<text x="'+(rx+w/2)+'" y="'+(y+18)+'" text-anchor="middle" fill="'+color+'">'+txt+"</text></g>";}
+    var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖"'
+      +' data-domain="'+domainSig+'" data-cx="'+CX.toFixed(1)+'" data-cy="'+CY.toFixed(1)+'"'
+      +' data-plot="'+ML+","+MT+","+(ML+PW)+","+(MT+PH)+'">'
+      +'<rect x="'+CX+'" y="'+MT+'" width="'+(ML+PW-CX)+'" height="'+(CY-MT)+'" fill="#f6465d" opacity="0.05"/>'
+      +'<rect x="'+ML+'" y="'+MT+'" width="'+(CX-ML)+'" height="'+(CY-MT)+'" fill="#4c8dff" opacity="0.05"/>'
+      +'<rect x="'+CX+'" y="'+CY+'" width="'+(ML+PW-CX)+'" height="'+(MT+PH-CY)+'" fill="#f0b90b" opacity="0.05"/>'
+      +'<rect x="'+ML+'" y="'+CY+'" width="'+(CX-ML)+'" height="'+(MT+PH-CY)+'" fill="#2ebd85" opacity="0.05"/>'
+      +xTicks.map(function(v){return '<line class="axis-grid" x1="'+X(v)+'" y1="'+MT+'" x2="'+X(v)+'" y2="'+(MT+PH)+'"/>'}).join("")
+      +yTicks.map(function(v){return '<line class="axis-grid" x1="'+ML+'" y1="'+Y(v)+'" x2="'+(ML+PW)+'" y2="'+Y(v)+'"/>'}).join("")
+      +'<line x1="'+CX+'" y1="'+MT+'" x2="'+CX+'" y2="'+(MT+PH)+'" stroke="#2a3247"/>'
+      +'<line x1="'+ML+'" y1="'+CY+'" x2="'+(ML+PW)+'" y2="'+CY+'" stroke="#2a3247"/>'
+      +pill(ML+PW-8,MT+8,"漲潮","#d92d20","end")
+      +pill(ML+PW-8,MT+PH-34,"輪動","#b7791f","end")
+      +pill(ML+8,MT+8,"觀望","#2f6fd0","start")
+      +pill(ML+8,MT+PH-34,"退潮","#12805c","start")
+      +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
+      +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
+      +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
+      +xTicks.map(function(v){return '<text class="axis-tick" x="'+X(v)+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
+        +(v>0?"+"+v:v)+"億</text>"}).join("")
+      +yTicks.map(function(v){return '<text class="axis-tick" x="'+(ML-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'
+        +(v>0?"+"+v:v)+"%</text>"}).join("")
+      +'<text class="axis-title" x="'+(ML+PW)+'" y="'+(H-6)+'" text-anchor="end">法人金額（億）</text>';
     top.forEach(function(g){
-      var r=10+Math.sqrt(g.amount/maxA)*30;
-      svg+='<circle class="bub" data-sector="'+esc(g.name)+'" cx="'+X(g.amt).toFixed(1)+'" cy="'+Y(g.pct).toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+colors(g)+'" fill-opacity="0.72"><title>'+esc(g.name)+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"%</title></circle>"
-        +'<text class="b-label" data-sector-label="'+esc(g.name)+'" text-anchor="middle" x="'+X(g.amt).toFixed(1)+'" y="'+(Y(g.pct)+4).toFixed(1)+'">'+esc(g.name)+"</text>";
+      svg+='<circle class="bub" data-sector="'+esc(g.name)+'" cx="'+X(amtYi(g)).toFixed(1)+'" cy="'+Y(g.pct).toFixed(1)+'" r="'+radius(g).toFixed(1)+'" fill="'+colors(g)+'" fill-opacity="0.72"><title>'+esc(g.name)+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"% · 成交 "+yi(g.amount).replace("+","")+"</title></circle>"
+        +'<text class="b-label" data-sector-label="'+esc(g.name)+'" text-anchor="middle" x="'+X(amtYi(g)).toFixed(1)+'" y="'+(Y(g.pct)+4).toFixed(1)+'">'+esc(g.name)+"</text>";
     });
     svg+="</svg>";
-    card.innerHTML=svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
+    var legend='<div class="tide-legend" aria-label="潮汐圖圖例">'
+      +'<span><i style="background:#f6465d"></i>漲潮 買超＋漲</span>'
+      +'<span><i style="background:#4c8dff"></i>觀望 賣超＋漲</span>'
+      +'<span><i style="background:#f0b90b"></i>輪動 買超＋跌</span>'
+      +'<span><i style="background:#2ebd85"></i>退潮 賣超＋跌</span>'
+      +'<span class="tide-size"><i class="sz1"></i><i class="sz2"></i><i class="sz3"></i>圓面積∝成交金額</span>'
+      +"</div>";
+    card.innerHTML=legend+svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
+  }
+  $("sectorRows").innerHTML='<div class="muted">法人明細缺口。</div>';
+}
+function topBy(fn,n,filter){
+  return M.list.filter(function(s){return /^\d{4}$/.test(s.code)&&(!filter||filter(s))})
+    .map(function(s){return{s:s,v:fn(s)}}).filter(function(x){return isFinite(x.v)&&x.v!==0})
+    .sort(function(a,b){return b.v-a.v}).slice(0,n);
+}
+function insightCard(title,items,empty){
+  return '<div class="card"><h3>'+title+'</h3><div class="rows">'
+    +(items.length?items.map(function(x){
+      return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span><div class="sub">'+esc(x.sub)+'</div></span><b class="mono '+cls(x.v)+'">'+esc(x.show)+"</b></button>";
+    }).join(""):'<div class="muted small">'+empty+"</div>")
+    +"</div></div>";
+}
+function renderInsights(){
+  var cont=topBy(function(s){var st=streak(s.code);return st>=3?chipAmt(s.code,0):0},3)
+    .map(function(x){return{s:x.s,v:x.v,sub:"外資+投信連買 "+streak(x.s.code)+" 日（今日估算）",show:yi(x.v)}})
+    .concat(topBy(function(s){var st=streak(s.code);return st<=-3?-chipAmt(s.code,0):0},3)
+    .map(function(x){return{s:x.s,v:chipAmt(x.s.code,0),sub:"外資+投信連賣 "+(-streak(x.s.code))+" 日（今日估算）",show:yi(chipAmt(x.s.code,0))}}));
+  var anomaly=topBy(function(s){
+    var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<4)return 0;
+    var today=Math.abs(chipAmt(s.code,0));
+    var prev=[];for(var i=1;i<CHIP.days.length;i++)prev.push(Math.abs(chipAmt(s.code,i)));
+    var avg=prev.reduce(function(a,b){return a+b},0)/prev.length;
+    return avg>=1e7&&today>3e7?Math.min(today/avg,99):0;
+  },5).map(function(x){return{s:x.s,v:chipAmt(x.s.code,0),sub:"今日法人金額為近 "+(CHIP.days.length-1)+" 日均量 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（分母近零時封頂）",show:yi(chipAmt(x.s.code,0))}});
+  var flip=topBy(function(s){
+    var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<2)return 0;
+    var a=(c.foreign[0]||0)+(c.trust[0]||0),b=(c.foreign[1]||0)+(c.trust[1]||0);
+    return ((a>0&&b<0)||(a<0&&b>0))&&Math.abs(chipAmt(s.code,0))>=1e7?Math.abs(chipAmt(s.code,0)):0;
+  },5).map(function(x){return{s:x.s,v:x.v,sub:(chipAmt(x.s.code,0)>0?"昨日賣超、今日轉買超":"昨日買超、今日轉賣超")+"（換邊）",show:yi(chipAmt(x.s.code,0))}});
+  $("insights").innerHTML=
+    insightCard("連買連賣（回看上限 "+CHIP.days.length+" 日）",cont,"近 "+CHIP.days.length+" 日無連買/連賣 3 日以上者。")
+    +insightCard("跟平常比（異常倍數）",anomaly,"今日無明顯異常放大的法人金額。")
+    +insightCard("買賣換邊（昨日→今日）",flip,"今日無明顯換邊個股。");
+}
+var currentScreen="buyDip",screenPeriod=1;
+function chipAmtPeriod(code,n){var t=0;for(var i=0;i<Math.min(n,CHIP.days.length);i++)t+=chipAmt(code,i);return t}
+function renderScreen(kind){
+  currentScreen=kind;
+  if(M.date)$("screenDate").textContent="資料日 "+dateLabel(M.date)
+    +(CHIP.days.length?"（法人明細近 "+CHIP.days.length+" 日，最新 "+dateLabel(CHIP.days[0].date)+"）":"")
+    +" · 法人金額以股數 × 收盤價估算";
+  if(!CHIP.loaded){$("screenRows").innerHTML='<div class="muted">法人明細載入中…</div>';return}
+  var P=Math.min(screenPeriod,CHIP.days.length||1),items=[];
+  if(kind==="buyDip")items=topBy(function(s){return s.pct<1?chipAmtPeriod(s.code,P):0},12,function(s){return chipAmtPeriod(s.code,P)>0});
+  if(kind==="contra")items=topBy(function(s){return s.pct<0?chipAmtPeriod(s.code,P):0},12,function(s){return chipAmtPeriod(s.code,P)>0});
+  if(kind==="sellDip")items=topBy(function(s){return s.pct>-1?-chipAmtPeriod(s.code,P):0},12,function(s){return chipAmtPeriod(s.code,P)<0});
+  if(kind==="contraSell")items=topBy(function(s){return s.pct>0?-chipAmtPeriod(s.code,P):0},12,function(s){return chipAmtPeriod(s.code,P)<0});
+  if(kind==="anomaly")items=topBy(function(s){
+    var c=CHIP.byCode[s.code];if(!c||CHIP.days.length<4)return 0;
+    var cur=Math.abs(chipAmtPeriod(s.code,P)),prev=[];
+    for(var i=P;i<CHIP.days.length;i++)prev.push(Math.abs(chipAmt(s.code,i)));
+    if(!prev.length)return 0;
+    var avg=prev.reduce(function(a,b){return a+b},0)/prev.length*P;
+    return avg>=1e7&&cur>3e7?Math.min(cur/avg,99):0;
+  },12);
+  $("screenRows").innerHTML=items.length?items.map(function(x){
+    var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code);
+    return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
+      +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
+      +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
+  }).join(""):'<div class="muted">本日無符合條件個股。</div>';
+}
+function sectorAgg(){
+  var map={};
+  M.list.forEach(function(s){
+    if(!/^\d{4}$/.test(s.code))return;
+    var name=sectorOf(s.code);if(name==="未分類"||name==="存託憑證")return;
+    if(!map[name])map[name]={name:name,amt:0,amount:0,pctW:0,buy:0,total:0,top:null,topAmt:0};
+    var g=map[name],a=chipAmt(s.code,0);
+    g.amt+=a;g.amount+=s.amount;g.pctW+=s.pct*s.amount;g.total++;if(a>0)g.buy++;
+    if(Math.abs(a)>Math.abs(g.topAmt)){g.top=s;g.topAmt=a}
+  });
+  return Object.keys(map).map(function(k){var g=map[k];g.pct=g.amount?g.pctW/g.amount:0;return g})
+    .filter(function(g){return g.total>=3}).sort(function(a,b){return b.amount-a.amount});
+}
+/* ---------- 板塊 20 日回放 ----------
+   歷史檔 data/sector-history.json 由 GitHub Actions 回補/追加（scripts/sector_history.py，
+   與 sectorAgg() 同公式）。只有 github.io / localhost 才讀；其他環境（Muse 預覽）或
+   抓不到檔案時退回最新一日靜態圖，不空白。座標軸以全部回放日固定縮放，泡泡移動才是真移動。 */
+var SECTOR_HIST={loaded:false,loading:false,days:[],gaps:[],idx:-1,playing:false,timer:null,note:""};
+var SECTOR_VIEW_DATE=null,SECTOR_SELECTED=null;
+function sectorHistHost(){
+  var host=location.hostname||"";
+  return /(^|\.)github\.io$/.test(host)||host==="localhost"||host==="127.0.0.1";
+}
+function normalizeSectorDay(d){
+  if(!d||!/^\d{8}$/.test(String(d.date||""))||!Array.isArray(d.sectors))return null;
+  var secs=d.sectors.map(function(g){
+    return {name:String(g.name||""),amt:num(g.amt),amount:num(g.amount),pct:num(g.pct),
+      buy:num(g.buy)||0,total:num(g.total)||0,
+      top:(g.top&&g.top.code)?{code:String(g.top.code),name:String(g.top.name||"")}:null,
+      topAmt:num(g.topAmt)};
+  }).filter(function(g){return g.name&&isFinite(g.amt)&&isFinite(g.amount)&&isFinite(g.pct)});
+  secs.sort(function(a,b){return b.amount-a.amount});
+  return secs.length?{date:String(d.date),sectors:secs}:null;
+}
+/* 歷史檔尚未更新到今日、但今日 T86 已直抓成功時，今日靜態圖接在回放序列最後 */
+function sectorStaticFresh(){
+  return !!(CHIP.loaded&&M.date&&CHIP.days.length&&CHIP.days[0].date===M.date
+    &&(!SECTOR_HIST.days.length||SECTOR_HIST.days[SECTOR_HIST.days.length-1].date<M.date));
+}
+function sectorReplayCount(){return SECTOR_HIST.days.length+(sectorStaticFresh()?1:0)}
+function loadSectorHistory(force){
+  if(SECTOR_HIST.loading||(SECTOR_HIST.loaded&&!force))return;
+  if(!sectorHistHost()&&!BACKEND.base){
+    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）或接上後端時提供；此處顯示最新一日靜態圖。";
+    renderReplayBar();return;
+  }
+  SECTOR_HIST.loading=true;SECTOR_HIST.note="載入回放歷史…";renderReplayBar();
+  backendSectorHistory().catch(function(){
+    if(!sectorHistHost())throw new Error("no sector host");
+    return fetchJSON("data/sector-history.json?ts="+Date.now(),10000);
+  }).then(function(data){
+    var seen={},days=[];
+    (data.days||[]).forEach(function(d){
+      var n=normalizeSectorDay(d);
+      if(n&&!seen[n.date]){seen[n.date]=1;days.push(n)}
+    });
+    days.sort(function(a,b){return a.date<b.date?-1:1});
+    SECTOR_HIST.days=days;
+    SECTOR_HIST.gaps=(data.gaps||[]).map(function(g){
+      return typeof g==="string"?{date:g,reason:"資料缺口"}
+        :{date:String(g.date||""),reason:String(g.reason||"資料缺口")};
+    }).filter(function(g){return /^\d{8}$/.test(g.date)});
+    SECTOR_HIST.loaded=true;SECTOR_HIST.loading=false;SECTOR_HIST.note="";
+    SECTOR_HIST.idx=sectorStaticFresh()?days.length:days.length-1; /* 預設最新一天 */
+    if(days.length||sectorStaticFresh())renderSectors();
+    else{SECTOR_HIST.note="回放歷史檔尚無資料，顯示最新一日靜態圖。";renderReplayBar()}
+  }).catch(function(){
+    SECTOR_HIST.loading=false;SECTOR_HIST.loaded=false;
+    SECTOR_HIST.note="回放歷史檔抓不到，顯示最新一日靜態圖（不影響泡泡圖）。";
+    renderReplayBar();
+  });
+}
+function renderReplayBar(){
+  var play=$("replayPlay"),range=$("replayRange"),dateEl=$("replayDate"),note=$("replayNote");
+  if(!play)return;
+  var days=SECTOR_HIST.days,count=sectorReplayCount();
+  var has=SECTOR_HIST.loaded&&count>0;
+  var idx=has?Math.max(0,Math.min(count-1,SECTOR_HIST.idx)):0;
+  play.disabled=!has||count<2;
+  range.disabled=!has;
+  play.textContent=SECTOR_HIST.playing?"⏸ 暫停":"▶ 回放";
+  range.max=has?count-1:0;
+  if(document.activeElement!==range)range.value=idx;
+  dateEl.textContent=has?dateLabel(idx<days.length?days[idx].date:M.date)
+    :(M.date?dateLabel(M.date):"—");
+  var text=SECTOR_HIST.note;
+  if(has&&days.length){
+    var endDate=sectorStaticFresh()?M.date:days[days.length-1].date;
+    text="回放近 "+count+" 個交易日（"+dateLabel(days[0].date)+" ～ "+dateLabel(endDate)
+      +"），預設最新一天；拖滑桿或按播放看資金輪動，座標軸固定不縮放。";
+    if(days.length<20)text+="目前歷史檔已回補 "+days.length+" 日（目標 20 日），排程會繼續補齊。";
+    var gaps=SECTOR_HIST.gaps.filter(function(g){return !(sectorStaticFresh()&&g.date===M.date)});
+    if(gaps.length)text+="缺口日："+gaps.map(function(g){
+      return dateLabel(g.date)+"（"+g.reason+"）"}).join("；")
+      +"。缺口日無彙總、不造假，排程會重試補齊。";
+  }
+  note.textContent=text;
+}
+function stopReplay(){
+  if(SECTOR_HIST.timer)clearInterval(SECTOR_HIST.timer);
+  SECTOR_HIST.timer=null;SECTOR_HIST.playing=false;renderReplayBar();
+}
+function toggleReplay(){
+  if(SECTOR_HIST.playing){stopReplay();return}
+  var count=sectorReplayCount();
+  if(!SECTOR_HIST.loaded||count<2)return;
+  if(SECTOR_HIST.idx>=count-1)SECTOR_HIST.idx=0; /* 播完再按從頭播 */
+  SECTOR_HIST.playing=true;renderSectors();
+  SECTOR_HIST.timer=setInterval(function(){
+    if(SECTOR_HIST.idx>=sectorReplayCount()-1){stopReplay();return}
+    SECTOR_HIST.idx++;renderSectors();
+    if(SECTOR_HIST.idx>=sectorReplayCount()-1)stopReplay();
+  },window.__replayMs||1400);
+  renderReplayBar();
+}
+function renderSectors(day){
+  var secs,dateStr,replay=false,virtualToday=false;
+  if(day&&day.sectors){secs=day.sectors;dateStr=day.date;replay=true}
+  else if(SECTOR_HIST.loaded&&sectorReplayCount()>0){
+    var count=sectorReplayCount();
+    if(SECTOR_HIST.idx>count-1)SECTOR_HIST.idx=count-1;
+    if(SECTOR_HIST.idx<0)SECTOR_HIST.idx=count-1;
+    replay=true;
+    if(SECTOR_HIST.idx>=SECTOR_HIST.days.length){ /* 今日靜態圖接在序列最後 */
+      secs=sectorAgg();dateStr=M.date;virtualToday=true;
+    }else{
+      var hd=SECTOR_HIST.days[SECTOR_HIST.idx];dateStr=hd.date;
+      /* 回放最後一天與靜態圖同日：直接用靜態彙總，數字與靜態圖完全一致 */
+      secs=(SECTOR_HIST.idx===SECTOR_HIST.days.length-1&&hd.date===M.date&&CHIP.loaded
+        &&CHIP.days.length&&CHIP.days[0].date===hd.date)?sectorAgg():hd.sectors;
+    }
+  }else{
+    if(!CHIP.loaded){renderReplayBar();return}
+    secs=sectorAgg();dateStr=M.date;
+  }
+  CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
+  var top=secs.slice(0,20);
+  var W=560,H=520,ML=50,MR=18,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
+     範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
+     否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
+     title/圖例明示，數值本身不改。 */
+  var pool=top;
+  if(replay&&SECTOR_HIST.days.length){
+    pool=[];
+    SECTOR_HIST.days.forEach(function(d){pool=pool.concat(d.sectors.slice(0,20))});
+    pool=pool.concat(top);
+  }
+  function quant(vals,p){var v=vals.slice().sort(function(a,b){return a-b});
+    return v[Math.min(v.length-1,Math.max(0,Math.floor(p*v.length)))];}
+  function niceUp(v,steps){for(var i=0;i<steps.length;i++)if(v<=steps[i])return steps[i];
+    return Math.ceil(v/100)*100;}
+  var amtYi=function(g){return g.amt/1e8};
+  var loX=Math.min(quant(pool.map(amtYi),0.05),Math.min.apply(null,top.map(amtYi)));
+  var hiX=Math.max(quant(pool.map(amtYi),0.95),Math.max.apply(null,top.map(amtYi)));
+  loX=-niceUp(Math.abs(loX)*1.25,[10,20,30,50,80,100,150,200,300]);
+  hiX=niceUp(hiX*1.12,[20,30,50,80,100,150,200,300,400,500]);
+  var loY=Math.min(quant(pool.map(function(g){return g.pct}),0.05),
+    Math.min.apply(null,top.map(function(g){return g.pct})));
+  var hiY=Math.max(quant(pool.map(function(g){return g.pct}),0.95),
+    Math.max.apply(null,top.map(function(g){return g.pct})));
+  loY=-niceUp(Math.abs(loY)*1.1,[1,2,3,5,7,8,10]);
+  hiY=niceUp(hiY*1.08,[1,2,3,5,7,8,10,12]);
+  /* 泡泡面積 ∝ 成交金額；參考值取池 97 百分位，避免單一極端日把
+     其餘泡泡全壓小（半徑用 sqrt 才是面積編碼）。 */
+  var refA=Math.max(quant(pool.map(function(g){return g.amount}),0.97),1);
+  function radius(g){return 6+Math.sqrt(Math.min(1,g.amount/refA))*24;}
+  /* 非對稱平方根刻度：原點位置依左右/上下範圍比例配置，
+     正負/象限/排序不變，中心攤開且圖面用滿。 */
+  var CX=ML+PW*Math.sqrt(Math.abs(loX))/(Math.sqrt(Math.abs(loX))+Math.sqrt(hiX));
+  var CY=MT+PH*Math.sqrt(hiY)/(Math.sqrt(hiY)+Math.sqrt(Math.abs(loY)));
+  function X(vYi){var v=Math.max(loX,Math.min(hiX,vYi));
+    return v>=0?CX+Math.sqrt(v/hiX)*(ML+PW-CX)
+               :CX-Math.sqrt(Math.abs(v)/Math.abs(loX))*(CX-ML);}
+  function Y(v){v=Math.max(loY,Math.min(hiY,v));
+    return v>=0?CY-Math.sqrt(v/hiY)*(CY-MT)
+               :CY+Math.sqrt(Math.abs(v)/Math.abs(loY))*(MT+PH-CY);}
+  var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
+  var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為平方根刻度、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 圖上標成交金額前 8 大族群（名＋法人金額＋漲跌%），其餘族群看下方排序清單"
+    +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
+    +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
+  var card=$("bubbleCard");
+  var circles=card.querySelectorAll("circle.bub"),labels=card.querySelectorAll("text.b-label");
+  var byName={},labelByName={};
+  circles.forEach(function(c){byName[c.getAttribute("data-sector")]=c});
+  labels.forEach(function(t){labelByName[t.getAttribute("data-sector-label")]=t});
+  var svgEl=card.querySelector("svg");
+  var canUpdate=circles.length===top.length&&!!$("bubbleCaption")&&svgEl
+    &&svgEl.getAttribute("data-domain")===domainSig
+    &&top.every(function(g){return byName[g.name]&&labelByName[g.name]});
+  if(canUpdate){ /* 原地更新位置，CSS transition 讓泡泡滑動而非跳格 */
+    top.forEach(function(g){
+      var c=byName[g.name],t=labelByName[g.name];
+      c.setAttribute("cx",X(amtYi(g)).toFixed(1));c.setAttribute("cy",Y(g.pct).toFixed(1));
+      c.setAttribute("r",radius(g).toFixed(1));c.setAttribute("fill",colors(g));
+      var title=c.querySelector("title");
+      if(title)title.textContent=g.name+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"% · 成交 "+yi(g.amount).replace("+","");
+      t.setAttribute("x",X(amtYi(g)).toFixed(1));t.setAttribute("y",(Y(g.pct)+4).toFixed(1));
+    });
+    $("bubbleCaption").textContent=caption;
+  }else{
+    /* 刻度：候選值在範圍內、含 0 與頂端，從 0 向外貪婪保留間距
+       足夠者，永不互相重疊；x 刻度在圖下方、y 刻度在圖左方，
+       不與象限標籤搶位置。 */
+    function pickTicks(cands,lo,hi,pos,minGap){
+      var inside=cands.filter(function(v){return v>=lo&&v<=hi});
+      var zero=inside.indexOf(0),kept=[0],last=pos(0);
+      for(var i=zero+1;i<inside.length;i++)
+        if(Math.abs(pos(inside[i])-last)>=minGap){kept.push(inside[i]);last=pos(inside[i]);}
+      last=pos(0);
+      for(var j=zero-1;j>=0;j--)
+        if(Math.abs(pos(inside[j])-last)>=minGap){kept.push(inside[j]);last=pos(inside[j]);}
+      [lo,hi].forEach(function(edge){
+        if(inside.indexOf(edge)<0||kept.indexOf(edge)>=0)return;
+        var near=null,nd=1e9;
+        kept.forEach(function(v){if(v!==0&&Math.abs(pos(v)-pos(edge))<nd)
+          {nd=Math.abs(pos(v)-pos(edge));near=v;}});
+        if(nd<minGap&&near!==null)kept.splice(kept.indexOf(near),1);
+        kept.push(edge);});
+      return kept.sort(function(a,b){return a-b});}
+    var xTicks=pickTicks([-300,-200,-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100,200,300,400],
+      loX,hiX,X,52);
+    var yTicks=pickTicks([-10,-7,-5,-3,-2,-1,0,1,2,3,5,7,10,12],loY,hiY,Y,36);
+    function pill(x,y,txt,color,anchor){
+      var w=txt.length*15+18,rx=anchor==="end"?x-w:x;
+      return '<g class="q-pill"><rect x="'+rx+'" y="'+y+'" width="'+w+'" height="26" rx="13" stroke="'+color+'"/>'
+        +'<text x="'+(rx+w/2)+'" y="'+(y+18)+'" text-anchor="middle" fill="'+color+'">'+txt+"</text></g>";}
+    var svg='<svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="族群潮汐圖泡泡圖"'
+      +' data-domain="'+domainSig+'" data-cx="'+CX.toFixed(1)+'" data-cy="'+CY.toFixed(1)+'"'
+      +' data-plot="'+ML+","+MT+","+(ML+PW)+","+(MT+PH)+'">'
+      +'<rect x="'+CX+'" y="'+MT+'" width="'+(ML+PW-CX)+'" height="'+(CY-MT)+'" fill="#f6465d" opacity="0.05"/>'
+      +'<rect x="'+ML+'" y="'+MT+'" width="'+(CX-ML)+'" height="'+(CY-MT)+'" fill="#4c8dff" opacity="0.05"/>'
+      +'<rect x="'+CX+'" y="'+CY+'" width="'+(ML+PW-CX)+'" height="'+(MT+PH-CY)+'" fill="#f0b90b" opacity="0.05"/>'
+      +'<rect x="'+ML+'" y="'+CY+'" width="'+(CX-ML)+'" height="'+(MT+PH-CY)+'" fill="#2ebd85" opacity="0.05"/>'
+      +xTicks.map(function(v){return '<line class="axis-grid" x1="'+X(v)+'" y1="'+MT+'" x2="'+X(v)+'" y2="'+(MT+PH)+'"/>'}).join("")
+      +yTicks.map(function(v){return '<line class="axis-grid" x1="'+ML+'" y1="'+Y(v)+'" x2="'+(ML+PW)+'" y2="'+Y(v)+'"/>'}).join("")
+      +'<line x1="'+CX+'" y1="'+MT+'" x2="'+CX+'" y2="'+(MT+PH)+'" stroke="#2a3247"/>'
+      +'<line x1="'+ML+'" y1="'+CY+'" x2="'+(ML+PW)+'" y2="'+CY+'" stroke="#2a3247"/>'
+      +pill(ML+PW-8,MT+8,"漲潮","#d92d20","end")
+      +pill(ML+PW-8,MT+PH-34,"輪動","#b7791f","end")
+      +pill(ML+8,MT+8,"觀望","#2f6fd0","start")
+      +pill(ML+8,MT+PH-34,"退潮","#12805c","start")
+      +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
+      +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
+      +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
+      +xTicks.map(function(v){return '<text class="axis-tick" x="'+X(v)+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
+        +(v>0?"+"+v:v)+"億</text>"}).join("")
+      +yTicks.map(function(v){return '<text class="axis-tick" x="'+(ML-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'
+        +(v>0?"+"+v:v)+"%</text>"}).join("")
+      +'<text class="axis-title" x="'+(ML+PW)+'" y="'+(H-6)+'" text-anchor="end">法人金額（億）</text>';
+    top.forEach(function(g){
+      svg+='<circle class="bub" data-sector="'+esc(g.name)+'" cx="'+X(amtYi(g)).toFixed(1)+'" cy="'+Y(g.pct).toFixed(1)+'" r="'+radius(g).toFixed(1)+'" fill="'+colors(g)+'" fill-opacity="0.72"><title>'+esc(g.name)+" 法人 "+yi(g.amt)+" · 板塊 "+signFmt(g.pct,2)+"% · 成交 "+yi(g.amount).replace("+","")+"</title></circle>"
+        +'<text class="b-label" data-sector-label="'+esc(g.name)+'" text-anchor="middle" x="'+X(amtYi(g)).toFixed(1)+'" y="'+(Y(g.pct)+4).toFixed(1)+'">'+esc(g.name)+"</text>";
+    });
+    svg+="</svg>";
+    var legend='<div class="tide-legend" aria-label="潮汐圖圖例">'
+      +'<span><i style="background:#f6465d"></i>漲潮 買超＋漲</span>'
+      +'<span><i style="background:#4c8dff"></i>觀望 賣超＋漲</span>'
+      +'<span><i style="background:#f0b90b"></i>輪動 買超＋跌</span>'
+      +'<span><i style="background:#2ebd85"></i>退潮 賣超＋跌</span>'
+      +'<span class="tide-size"><i class="sz1"></i><i class="sz2"></i><i class="sz3"></i>圓面積∝成交金額</span>'
+      +"</div>";
+    card.innerHTML=legend+svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
   }
   $("sectorRows").innerHTML=secs.slice(0,20).map(function(g){
     var bp=g.total?Math.round(g.buy/g.total*100):0;
@@ -1942,7 +2332,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222q",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222r",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2193,5 +2583,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222q"></script></body>
+<script src="enhance.js?v=20261222r"></script></body>
 </html>

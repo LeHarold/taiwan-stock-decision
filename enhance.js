@@ -8,7 +8,7 @@ const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
 const F=(n,d=0)=>(n!=null&&isFinite(Number(n)))?Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
 const SF=(n,d=2)=>{if(n==null||!isFinite(Number(n)))return"—";n=Number(n);const v=Math.abs(n)<0.5*Math.pow(10,-d)?0:n;return(v>0?"+":"")+F(v,d);};
-const YI=n=>(n!=null&&isFinite(Number(n)))?(n>0?"+":"")+F(n/1e8,Math.abs(n/1e8)>=100?0:1)+" 億":"—";
+const YI=n=>{if(n==null||!isFinite(Number(n)))return"—";let v=Number(n)/1e8;const d=Math.abs(v)>=99.95?0:1;if(Math.round(Math.abs(v)*10**d)===0)v=0;return(v>0?"+":"")+F(v,d)+" 億";};
 const CL=n=>n>0?"up":n<0?"down":"muted";
 const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
 /* Session wording decided once, at render time, from Taipei hour.
@@ -599,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22q。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22r。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1220,9 +1220,13 @@ function enhanceTide(){
   const svg=card.querySelector("svg");if(!svg)return;
   if(!q("#tideZoomCtl")){
     const ctl=document.createElement("div");ctl.id="tideZoomCtl";ctl.className="zoomctl";
-    ctl.innerHTML=`<button type="button" class="btn" id="tideOut">－</button><b id="tidePct">100%</b>
-      <button type="button" class="btn" id="tideIn">＋</button>
-      <span class="small muted">圖上標主要族群（名＋法人金額＋漲跌%；寬螢幕前 10 大、手機前 8 大）；全部族群看下方排序清單</span>`;
+    ctl.innerHTML=`<div class="tide-ctl-row"><span class="tide-ctl-label">縮放</span>
+      <button type="button" class="btn" id="tideOut" aria-label="縮小">－</button><b id="tidePct">100%</b>
+      <button type="button" class="btn" id="tideIn" aria-label="放大">＋</button>
+      <span id="tideResetSlot"></span>
+      <span class="small muted" id="tidePanHint" hidden>放大中：左右滑動圖面平移，刻度與標籤隨圖縮放</span></div>
+      <div class="tide-ctl-row" id="tideReplayRow"><span class="tide-ctl-label">回放</span>
+      <span class="small muted">圖上標成交金額前 8 大族群（名＋法人金額＋漲跌%）；全部族群看下方清單</span></div>`;
     card.parentNode.insertBefore(ctl,card);
     q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();enhanceTide();};
     q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();enhanceTide();};
@@ -1233,6 +1237,9 @@ function enhanceTide(){
   tideBusy=true;
   const vb=(svg.getAttribute("viewBox")||"0 0 560 520").split(/\s+/).map(Number);
   const VW=vb[2]||560,VH=vb[3]||520;
+  const CX=+(svg.dataset.cx||VW/2),CY=+(svg.dataset.cy||VH/2);
+  const plot=(svg.dataset.plot||"0,0,"+VW+","+VH).split(",").map(Number);
+  const [PL,PT,PR,PB]=plot;
   /* Font sizes in SVG units, scaled so the rendered label stays readable
      on a phone (svg ~350px wide) without ballooning on desktop. */
   const renderW=svg.clientWidth||Math.min(card.clientWidth||560,760);
@@ -1248,11 +1255,11 @@ function enhanceTide(){
     return{c,name,g,r:+c.getAttribute("r"),
       x:+c.dataset.ox,y:+c.dataset.oy,ox:+c.dataset.ox,oy:+c.dataset.oy};
   }).filter(b=>b.g);
-  /* Major sectors = top 10 by bubble size (成交金額), top 8 on narrow
-     screens where 10 full labels cannot fit without overlap. Every major
+  /* Major sectors = top 8 by bubble size (成交金額), same rule on every
+     screen and in caption/controls/legend text. Every major
      bubble carries name + 法人金額 (signed 億) + 漲跌%; the rest get a
      name-only label only where it fits without clashing. */
-  const majorN=renderW<480?8:10;
+  const majorN=8; /* one rule everywhere: top 8 by 成交金額 */
   const major=new Set(bubbles.slice().sort((a,b)=>b.r-a.r).slice(0,majorN).map(b=>b.name));
   bubbles.forEach(b=>{b.major=major.has(b.name);});
   /* Bubbles: mild circle collision spread, spring to data position,
@@ -1267,57 +1274,83 @@ function enhanceTide(){
         a.x-=dx;a.y-=dy;b.x+=dx;b.y+=dy;}
     }
     bubbles.forEach(b=>{b.x+=(b.ox-b.x)*0.03;b.y+=(b.oy-b.y)*0.03;
-      b.x=Math.max(b.r+2,Math.min(VW-b.r-2,b.x));
-      b.y=Math.max(b.r+2,Math.min(VH-b.r-2,b.y));
-      if(b.ox>=VW/2)b.x=Math.max(VW/2+2,b.x);else b.x=Math.min(VW/2-2,b.x);
-      if(b.oy>=VH/2)b.y=Math.max(VH/2+2,b.y);else b.y=Math.min(VH/2-2,b.y);});
+      b.x=Math.max(PL+b.r+1,Math.min(PR-b.r-1,b.x));
+      b.y=Math.max(PT+b.r+1,Math.min(PB-b.r-1,b.y));
+      if(b.ox>=CX)b.x=Math.max(CX+2,b.x);else b.x=Math.min(CX-2,b.x);
+      if(b.oy>=CY)b.y=Math.max(CY+2,b.y);else b.y=Math.min(CY-2,b.y);});
   }
   bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
     b.c.setAttribute("cy",b.y.toFixed(1));
     b.c.dataset.wx=b.x.toFixed(1);b.c.dataset.wy=b.y.toFixed(1);});
-  /* Major labels: force layout on label boxes, spring to the bubble
-     centre, offset capped so the text stays on/over its bubble. */
+  /* Major labels: two lines (name / amount+pct) placed by deterministic
+     simulated annealing — overlap area is heavily penalised, distance
+     from the bubble lightly, quadrant pills are obstacles, and the box
+     never crosses an axis. Force layout alone left centre labels
+     overlapping; annealing with a fixed seed is stable across renders
+     and replay frames. Leader line + anchor dot when offset. */
+  const subText=b=>YI(b.g.amt)+" "+SF(b.g.pct,1)+"%";
+  const textW=(t,fs)=>[...t].reduce((a,ch)=>a+fs*(ch==="億"?1:ch==="%"?0.8:
+    ch===" "?0.32:/[0-9+.\-]/.test(ch)?0.56:1.04),0);
   const labels=bubbles.filter(b=>b.major).map(b=>{
-    const w=Math.max(b.name.length*nameFs*1.04,
-      YI(b.g.amt).length*subFs*0.60,(SF(b.g.pct,1)+"%").length*subFs*0.60)+10;
-    return{b,x:b.x,y:b.y,hw:w/2+3,hh:(nameFs+2*subFs+12)/2};});
-  for(let it=0;it<500;it++){
-    for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){
-      const a=labels[i],b=labels[j];
-      const dx=b.x-a.x,dy=b.y-a.y;
-      const ox=a.hw+b.hw+4-Math.abs(dx),oy=a.hh+b.hh+4-Math.abs(dy);
-      if(ox>0&&oy>0){
-        if(ox<oy){const p=ox/2*(dx<0?-1:1);a.x-=p;b.x+=p;}
-        else{const p=oy/2*(dy<0?-1:1);a.y-=p;b.y+=p;}
-      }
-    }
-    labels.forEach(l=>{l.x+=(l.b.x-l.x)*0.02;l.y+=(l.b.y-l.y)*0.02;
-      const dx=l.x-l.b.x,dy=l.y-l.b.y,d=Math.hypot(dx,dy);
-      const mx=Math.max(14,l.b.r*1.5);
-      if(d>mx){l.x=l.b.x+dx/d*mx;l.y=l.b.y+dy/d*mx;}
-      l.x=Math.max(l.hw,Math.min(VW-l.hw,l.x));
-      l.y=Math.max(l.hh,Math.min(VH-l.hh,l.y));});
+    const w=Math.max(textW(b.name,nameFs),textW(subText(b),subFs))+12;
+    return{b,x:b.x,y:b.y,hw:w/2+3,hh:(nameFs+subFs+10)/2};});
+  const pillBoxes=[[PL+6,PT+6],[PR-72,PT+6],[PL+6,PB-36],[PR-72,PB-36]]
+    .map(([x,y])=>({x1:x,x2:x+66,y1:y,y2:y+30}));
+  const clampLabel=l=>{
+    l.x=Math.max(PL+l.hw,Math.min(PR-l.hw,l.x));
+    l.y=Math.max(PT+l.hh,Math.min(PB-l.hh,l.y));
+    if(l.b.ox>=CX)l.x=Math.max(CX+3+l.hw,l.x);else l.x=Math.min(CX-3-l.hw,l.x);
+    if(l.b.oy>=CY)l.y=Math.max(CY+3+l.hh,l.y);else l.y=Math.min(CY-3-l.hh,l.y);};
+  const labelCost=()=>{let c=0;
+    labels.forEach((l,i)=>{
+      c+=Math.hypot(l.x-l.b.x,l.y-l.b.y)*1.2;
+      pillBoxes.forEach(p=>{const ox=Math.min(l.x+l.hw,p.x2)-Math.max(l.x-l.hw,p.x1),
+        oy=Math.min(l.y+l.hh,p.y2)-Math.max(l.y-l.hh,p.y1);
+        if(ox>0&&oy>0)c+=ox*oy*20;});
+      for(let j=i+1;j<labels.length;j++){const m=labels[j];
+        const ox=Math.min(l.x+l.hw,m.x+m.hw)-Math.max(l.x-l.hw,m.x-m.hw),
+          oy=Math.min(l.y+l.hh,m.y+m.hh)-Math.max(l.y-l.hh,m.y-m.hh);
+        if(ox>0&&oy>0)c+=ox*oy*20;}
+    });return c;};
+  labels.forEach(clampLabel);
+  let seed=20261222;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;
+    return seed/2147483648;};
+  let curCost=labelCost();
+  for(let it=0;it<24000;it++){
+    const l=labels[Math.floor(rnd()*labels.length)];
+    const ox=l.x,oy=l.y,step=26*(1-it/24000)+2;
+    l.x+=(rnd()+rnd()-1)*step;l.y+=(rnd()+rnd()-1)*step;clampLabel(l);
+    const c=labelCost();
+    if(c<curCost||rnd()<Math.exp(-(c-curCost)/(30*(1-it/24000)+0.5)))curCost=c;
+    else{l.x=ox;l.y=oy;}
   }
   const labelPos=Object.fromEntries(labels.map(l=>[l.b.name,l]));
   const byName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
   const placed=labels.map(l=>({x1:l.x-l.hw,x2:l.x+l.hw,y1:l.y-l.hh,y2:l.y+l.hh}));
+  [[PL+6,PT+6],[PR-72,PT+6],[PL+6,PB-36],[PR-72,PB-36]]
+    .forEach(([x,y])=>placed.push({x1:x,x2:x+66,y1:y,y2:y+30}));
   const leaders=[];
-  [...svg.querySelectorAll("text.b-label")].forEach(t=>{
+  [...svg.querySelectorAll("text.b-label")]
+    .sort((a,b2)=>{const A=byName[a.getAttribute("data-sector-label")],
+      B=byName[b2.getAttribute("data-sector-label")];
+      return ((B&&B.major?1:0)-(A&&A.major?1:0))||((B?B.r:0)-(A?A.r:0));})
+    .forEach(t=>{
     const name=t.getAttribute("data-sector-label");
     const b=byName[name];if(!b)return;
     const g=b.g;let show=true,html="",lx=b.x,ly=b.y;
     if(b.major){
       const l=labelPos[name];lx=l.x;ly=l.y;
-      html=`<tspan x="${lx.toFixed(1)}" dy="${(-subFs*0.95).toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
-        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${YI(g.amt)}</tspan>`
-        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${SF(g.pct,1)}%</tspan>`;
-      if(Math.hypot(lx-b.x,ly-b.y)>b.r)
-        leaders.push(`<line class="b-leader" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`);
+      html=`<tspan x="${lx.toFixed(1)}" dy="${(-subFs*0.30).toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
+        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(nameFs*0.98).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${YI(g.amt)} ${SF(g.pct,1)}%</tspan>`;
+      if(Math.hypot(lx-b.x,ly-b.y)>Math.max(16,b.r*0.7))
+        leaders.push(`<line class="b-leader" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/><circle class="b-anchor" cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="2.6"/>`);
     }else{
       const w=name.length*subFs*1.04+6,h=subFs+6;
       ly=b.r>=16?b.y+subFs*0.35:b.y-b.r-7;
       const box={x1:b.x-w/2,x2:b.x+w/2,y1:ly-h/2,y2:ly+h/2};
-      show=box.x1>2&&box.x2<VW-2&&box.y1>2&&box.y2<VH-2
+      show=box.x1>PL+2&&box.x2<PR-2&&box.y1>PT+2&&box.y2<PB-2
+        &&(b.ox>=CX?box.x1>=CX+2:box.x2<=CX-2)
+        &&(b.oy>=CY?box.y1>=CY+2:box.y2<=CY-2)
         &&!placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
       if(show){placed.push(box);
         html=`<tspan x="${b.x.toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${esc2(name)}</tspan>`;
@@ -1332,6 +1365,12 @@ function enhanceTide(){
         t.innerHTML=html;}
     }
   });
+  let bg=svg.querySelector("g.b-label-bgs");
+  if(!bg){bg=document.createElementNS("http://www.w3.org/2000/svg","g");
+    bg.setAttribute("class","b-label-bgs");svg.appendChild(bg);}
+  const bgHtml=labels.map(l=>`<rect x="${(l.x-l.hw).toFixed(1)}" y="${(l.y-l.hh).toFixed(1)}" width="${(l.hw*2).toFixed(1)}" height="${(l.hh*2).toFixed(1)}" rx="8" stroke="${l.b.c.getAttribute("fill")}"/>`).join("");
+  if(bg.dataset.html!==bgHtml){bg.dataset.html=bgHtml;bg.innerHTML=bgHtml;}
+  svg.querySelectorAll("text.b-label").forEach(t=>svg.appendChild(t));
   /* axis ticks on top of bubbles (halo in CSS), never buried */
   svg.querySelectorAll("text.axis-tick").forEach(t=>svg.appendChild(t));
   let lg=svg.querySelector("g.b-leaders");
@@ -1347,6 +1386,7 @@ function applyTideZoom(){
   svg.style.transform="";svg.style.width=(100*tideZoom)+"%";
   svg.style.maxWidth="none";svg.style.height="auto";
   const p=q("#tidePct");if(p)p.textContent=Math.round(tideZoom*100)+"%";
+  const hint=q("#tidePanHint");if(hint)hint.hidden=tideZoom<=1;
 }
 new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,350);})
   .observe(q("#bubbleCard"),{childList:true,subtree:true,attributes:true,attributeFilter:["x","y"]});
@@ -1687,33 +1727,61 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
   btn.parentNode.appendChild(ab);
 }).observe(q("#sheetBox"),{childList:true,subtree:true});
 
-/* --- tide: reset view + replay speed/step --- */
+/* --- tide: reset view + replay speed/step/latest, 2 aligned rows --- */
 (function(){const card=q("#bubbleCard");if(!card)return;
   const addCtl=()=>{const ctl=q("#tideZoomCtl");if(!ctl||q("#tideReset"))return;
     const r=document.createElement("button");r.type="button";r.className="btn";r.id="tideReset";
     r.textContent="重置視圖";
     r.onclick=()=>{tideZoom=1;applyTideZoom();card.scrollTo({left:0,top:0});};
-    ctl.appendChild(r);
+    (q("#tideResetSlot")||ctl).appendChild(r);
+    const row=q("#tideReplayRow")||ctl;
     const sp=document.createElement("label");sp.className="small muted";
-    sp.innerHTML='回放速度 <select id="replaySpeed" aria-label="回放速度">'
+    sp.innerHTML='速度 <select id="replaySpeed" aria-label="回放速度">'
       +'<option value="2200">慢</option><option value="1400" selected>中</option>'
       +'<option value="800">快</option></select>';
-    ctl.appendChild(sp);
+    row.appendChild(sp);
     q("#replaySpeed").onchange=e=>{window.__replayMs=+e.target.value;
       if(window.SECTOR_HIST&&SECTOR_HIST.playing&&window.stopReplay){stopReplay();toggleReplay();}};
     const step=document.createElement("button");step.type="button";step.className="btn";
-    step.textContent="逐日 ▶";step.setAttribute("aria-label","回放逐日前進");
+    step.id="tideStep";step.textContent="逐日 ▶";step.setAttribute("aria-label","回放逐日前進");
     step.onclick=()=>{if(!window.SECTOR_HIST||!SECTOR_HIST.loaded)return;
       if(window.stopReplay)stopReplay();
       SECTOR_HIST.idx=Math.min(sectorReplayCount()-1,SECTOR_HIST.idx+1);
-      renderSectors();};
-    ctl.appendChild(step);};
-  setInterval(addCtl,1500);
+      renderSectors();syncReplayCtl();};
+    row.appendChild(step);
+    const latest=document.createElement("button");latest.type="button";latest.className="btn";
+    latest.id="tideLatest";latest.textContent="回到最新";
+    latest.onclick=()=>{if(!window.SECTOR_HIST||!SECTOR_HIST.loaded)return;
+      if(window.stopReplay)stopReplay();
+      SECTOR_HIST.idx=sectorReplayCount()-1;renderSectors();syncReplayCtl();};
+    row.appendChild(latest);
+    const dc=document.createElement("span");dc.className="small muted mono";dc.id="tideDateCount";
+    row.appendChild(dc);
+    syncReplayCtl();};
+  /* date + n/N lives outside the card so re-renders never wipe it;
+     step/latest disable at the end instead of silently doing nothing */
+  const syncReplayCtl=()=>{const dc=q("#tideDateCount"),step=q("#tideStep"),
+      latest=q("#tideLatest");if(!dc)return;
+    const has=window.SECTOR_HIST&&SECTOR_HIST.loaded&&sectorReplayCount()>0;
+    if(!has){dc.textContent="";if(step)step.disabled=true;
+      if(latest)latest.disabled=true;return;}
+    const count=sectorReplayCount(),idx=Math.max(0,Math.min(count-1,SECTOR_HIST.idx));
+    const date=idx<SECTOR_HIST.days.length?SECTOR_HIST.days[idx].date:M.date;
+    dc.textContent=dateLabel(date)+"（"+(idx+1)+"/"+count+"）";
+    if(step)step.disabled=idx>=count-1;
+    if(latest)latest.disabled=idx>=count-1;};
+  setInterval(()=>{addCtl();syncReplayCtl();},600);
   /* zoom keeps centre: scroll to middle of enlarged chart */
   const origApply=applyTideZoom;
   applyTideZoom=function(){origApply();
     if(tideZoom>1)requestAnimationFrame(()=>{
       card.scrollLeft=(card.scrollWidth-card.clientWidth)/2;});};
+  /* back-to-top must not cover the chart while it is on screen */
+  const topBtn=q("#backTop");
+  if(topBtn&&"IntersectionObserver" in window){
+    new IntersectionObserver(es=>{es.forEach(e=>{
+      topBtn.classList.toggle("over-chart",e.isIntersecting);});},
+      {threshold:0.15}).observe(card);}
 })();
 
 /* --- map: search focus zoom + overseas label clamp --- */

@@ -830,3 +830,26 @@ mark.hl-bull,mark.hl-bear,mark.hl-warn{font-weight:600}
 .compare-btn.on,.vc-panel-btns button.primary,#backTop{font-weight:600}
 .map-label,.map-region{font-weight:600}
 text.b-label{font-weight:600}text.b-sub{font-weight:500}
+
+/* ===== 2026-12-22r tide chart defects ===== */
+.tide-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;
+  font-size:.8125rem;color:var(--muted);margin:2px 2px 8px;line-height:1.5}
+.tide-legend i{display:inline-block;width:11px;height:11px;border-radius:50%;
+  margin-right:5px;vertical-align:-1px}
+.tide-legend .tide-size i{background:var(--muted);opacity:.55;margin-right:3px}
+.tide-legend .sz1{width:7px;height:7px}.tide-legend .sz2{width:12px;height:12px}
+.tide-legend .sz3{width:18px;height:18px}
+text.axis-title{font-size:13px;font-weight:600;fill:var(--muted)}
+text.axis-tick{font-size:12.5px;font-weight:600;fill:var(--muted);
+  paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
+.q-pill rect{fill:var(--panel);fill-opacity:.85;stroke-width:1.2}
+.q-pill text{font-size:14px;font-weight:700}
+g.b-label-bgs rect{fill:var(--panel);fill-opacity:.78;stroke-width:1.1;pointer-events:none}
+line.b-leader{stroke:var(--muted);stroke-width:1.1;stroke-dasharray:3 2.5;opacity:.85;pointer-events:none}
+circle.b-anchor{fill:var(--panel);stroke:var(--muted);stroke-width:1.2;pointer-events:none}
+#tideZoomCtl{display:block}
+.tide-ctl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;max-width:100%}
+.tide-ctl-label{font-size:.8125rem;font-weight:700;color:var(--muted);min-width:2.4em}
+.tide-ctl-row .btn{flex:none;white-space:nowrap}
+.tide-ctl-row .btn:disabled{opacity:.45}
+#backTop.over-chart{opacity:0!important;pointer-events:none!important}
