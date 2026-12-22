@@ -1221,3 +1221,40 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 @media(max-width:560px){.plan-grid{grid-template-columns:1fr}
   .plan-cell{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
   .plan-cell small:last-child{flex:1 1 100%}}
+
+/* ===== z28 per-stock alert groups ===== */
+.watch-alert-sum{display:block;margin-top:6px}
+.plan-float{display:block;margin-bottom:8px;line-height:1.6}
+.alert-group{border:1px solid var(--border,#ddd);border-radius:12px;
+  padding:10px 12px;margin:10px 0;background:var(--surface,#fff)}
+.alert-group-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  justify-content:space-between}
+.alert-group-title{flex:1 1 220px;min-height:44px;text-align:left;background:none;
+  border:none;color:inherit;font:inherit;cursor:pointer;padding:6px 0;
+  overflow-wrap:anywhere}
+.alert-group-head .alert-actions{margin:0}
+.alert-group-head .btn,.alert-trigger .btn{min-height:44px}
+.alert-group-body{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.alert-trigger{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  justify-content:space-between;padding:8px 0;
+  border-top:1px solid var(--border,#eee)}
+.alert-trigger>.small{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;line-height:1.6}
+.alert-trigger .alert-actions{margin:0}
+.alert-edit{flex:1 1 100%;display:grid;gap:8px;padding:10px;
+  border:1px dashed var(--border,#ccc);border-radius:10px}
+.alert-edit label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.alert-edit select,.alert-edit input[type="number"]{min-height:44px;width:100%;
+  box-sizing:border-box}
+.alert-edit .alert-check{flex-direction:row;align-items:center;gap:8px}
+.alert-edit .alert-check input{width:22px;height:22px}
+@media(max-width:560px){.alert-group-head .alert-actions{flex:1 1 100%}
+  .alert-group-head .alert-actions .btn{flex:1 1 auto}}
+
+/* z28 minimal icon buttons: watch/remind/compare save layout space */
+.icon-btn{width:38px;height:38px;min-height:38px!important;min-width:38px;
+  padding:0!important;flex:none!important;display:inline-flex;align-items:center;
+  justify-content:center;font-size:1.05rem;line-height:1;border-radius:10px}
+.cand-actions,.watch-actions{display:inline-flex;gap:6px;margin:6px 0 2px;flex-wrap:nowrap}
+.cand-actions .btn,.watch-actions .btn{flex:none}
+.compare-btn{margin-top:4px}
+.cand-price .compare-btn{min-height:38px;padding:0}

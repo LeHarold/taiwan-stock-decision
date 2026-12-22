@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z27";
+window.__enhanceLoaded="20261222z28";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -32,19 +32,22 @@ const iPct=(it,fb)=>window.intraPct?intraPct(it,fb):(it&&typeof it.pct==="number
    One state, clear label: ☆ 加入觀察 <-> ★ 觀察中（再點取消）.
    Used by value rows, stock detail, map, watch rows, batch. */
 const isWatching=code=>(window.state?.watch||[]).some(w=>w.code===code);
-function watchBtnLabel(on){return on?"★ 觀察中 · 再點取消":"☆ 加入觀察";}
+function watchBtnLabel(on){return on?"★":"☆";} /* z28 icon-only, title/aria carry wording */
 function syncWatchButtons(){
   qa("[data-add-watch]").forEach(b=>{const on=isWatching(b.dataset.addWatch);
-    b.textContent=watchBtnLabel(on);b.classList.toggle("on",on);
+    b.textContent=watchBtnLabel(on);b.classList.toggle("on",on);b.classList.add("icon-btn");
+    b.setAttribute("aria-label",on?"觀察中，再點一次取消觀察":"加入觀察");
     b.setAttribute("aria-pressed",on?"true":"false");
     b.title=on?"再點一次取消觀察":"加入觀察名單";});
   const dw=q("#addWatchBtn");
   if(dw&&window.detail&&detail.code){const on=isWatching(detail.code);
-    dw.textContent=watchBtnLabel(on);dw.classList.toggle("on",on);
+    dw.textContent=watchBtnLabel(on);dw.classList.toggle("on",on);dw.classList.add("icon-btn");
+    dw.title=on?"再點一次取消觀察":"加入觀察";dw.setAttribute("aria-label",dw.title);
     dw.setAttribute("aria-pressed",on?"true":"false");}
   const mw=q("#mapAddWatch");
   if(mw&&mw.dataset.code){const on=isWatching(mw.dataset.code);
-    mw.textContent=watchBtnLabel(on);mw.classList.toggle("on",on);
+    mw.textContent=watchBtnLabel(on);mw.classList.toggle("on",on);mw.classList.add("icon-btn");
+    mw.title=on?"再點一次取消觀察":"加入觀察";mw.setAttribute("aria-label",mw.title);
     mw.setAttribute("aria-pressed",on?"true":"false");}
 }
 function toggleWatch(code,note){
@@ -127,7 +130,7 @@ addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值
   <div id="valueControls"></div><div class="card"><div class="rows" id="valueRows"><div class="muted"><span class="spin"></span> 候選池計算中（首次依門檻計算價位，稍候）…</div></div>
   <p class="small muted" id="valueMethod" style="line-height:1.7"></p></div></section>`);
 addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
-  <span class="muted small">先看狀態與建議掛單價；★ 再點可取消觀察，🔔 可設定提醒。資料只存本機</span></div>
+  <span class="muted small">★ 再點可取消觀察；🔔 設定提醒（設定時顯示掛單參考）。資料只存本機</span></div>
   <div class="controls"><label><span class="vc-lab">排序</span><select id="watchSort">
     <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
@@ -601,7 +604,34 @@ function dayBar(s){ /* kept name: now Space price bar placeholder, hydrated with
   const it=window.intraOf?intraOf(s.code):null,px=it?it.price:s.close;
   return `<span class="pbar-slot" data-pbar="${s.code}" data-price="${px}">${priceBar(px,null)}</span>`;
 }
-const lvCache={},lvPending={},lvQueue=[];let lvActive=0;
+const lvCache={},lvPending={},lvQueue=[],barsCache={};let lvActive=0;
+/* z28 floating zones: zones are NOT frozen prices. Every check/render
+   recomputes them from the latest ~60 daily bars with today's live
+   price folded in as the newest bar, so 買入區/追價區/停損/停利 drift
+   with actual conditions (MA20, 20d lows, 60d highs) instead of
+   staying at whatever they were when the alert was created. Without
+   cached bars (daily localStorage levels) we fall back to the stored
+   anchor and label it, never fabricate a shift. */
+function floatLevels(lv,px,code){
+  if(!lv||!isFinite(px))return lv;
+  const bars=code?barsCache[code]:null;
+  if(bars&&bars.length>=60&&typeof levels==="function"){
+    try{
+      const t=taipeiToday(),today=t.slice(0,4)+"-"+t.slice(4,6)+"-"+t.slice(6,8);
+      const base=bars.filter(b=>b.date!==today);
+      const prev=base[base.length-1];
+      const upd=base.concat([{date:today,vol:prev?prev.vol:0,
+        open:prev?prev.close:px,high:Math.max(px,prev?prev.close:px),
+        low:Math.min(px,prev?prev.close:px),close:px}]);
+      const nl=levels(upd);
+      if(nl)return {...nl,floating:true,floatPx:px};
+    }catch(_){}
+  }
+  return {...lv,floating:false};
+}
+window.__floatLevels=floatLevels;
+function alertCountFor(code){try{return (JSON.parse(localStorage.getItem("tw-alerts-v1")||"[]"))
+  .filter(a=>a.code===code&&a.enabled!==false).length;}catch(_){return 0;}}
 function lvStore(){try{const d=JSON.parse(localStorage.getItem("tw-levels-v1")||"null");
   return d&&window.M&&d.date===M.date?d.rows:{};}catch(e){return{};}}
 async function levelsFor(code){
@@ -631,6 +661,7 @@ async function levelsFor(code){
       const tb=await loadTpexHistory(code,[3,2,1,0].map(monthAt));
       if(tb&&tb.length>bars.length)bars=tb;
     }
+    if(bars.length>=60)barsCache[code]=bars;
     const lv=bars.length>=60?levels(bars):null;
     if(lv){lvCache[code]=lv;
       try{const rows=lvStore();rows[code]=lv;
@@ -643,7 +674,8 @@ async function levelsFor(code){
 function hydratePriceBars(root){
   (root||document).querySelectorAll("[data-pbar]:not([data-done])").forEach(el=>{
     el.dataset.done="1";
-    const job=async()=>{const lv=await levelsFor(el.dataset.pbar);
+    const job=async()=>{const lv0=await levelsFor(el.dataset.pbar);
+      const lv=lv0?floatLevels(lv0,+el.dataset.price,el.dataset.pbar):null;
       if(el.isConnected)el.innerHTML=priceBar(+el.dataset.price,lv||
         null).replace("價格位置計算中…","價格位置資料不足");};
     lvQueue.push(job);
@@ -1003,7 +1035,7 @@ function renderParity(){
           return `<button type="button" class="row" data-stock="${x.code}"><span>${x.code} ${esc2(s.name)}</span>
           <b class="mono">${F(x.pct,1)}%${isFinite(base)&&bigBase.date!==x.date?"（"+SF(x.pct-base,1)+"）":""}</b></button>`;}).join("")||'<div class="muted">集保資料缺口。</div>'}
       </div><p class="small muted">${bigBase&&bigTop.length&&bigBase.date!==bigTop[0].date?"括號為與本機基準週差":"首週先建本機基準，下週起顯示增減"}。</p>
-      ${bigTop.length?`<button type="button" class="btn" id="batchWatch">${bigTop.every(x=>isWatching(x.code))?"★ Top 5 觀察中 · 再點全部取消":"☆ 批次加入觀察（Top 5）"}</button>`:""}</div>
+      ${bigTop.length?`<button type="button" class="btn" id="batchWatch">${bigTop.every(x=>isWatching(x.code))?"★ Top 5":"☆ Top 5"}</button>`:""}</div>
       <div class="card"><h3>法人連買 / 連賣</h3><div class="rows">
         ${streakBuy.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)} <span class="tag buy">連買 ${x.st} 日</span></span><b class="mono">${YI(x.amt)}</b></button>`).join("")}
         ${streakSell.map(x=>`<button type="button" class="row" data-stock="${x.s.code}"><span>${x.s.code} ${esc2(x.s.name)} <span class="tag sell">連賣 ${-x.st} 日</span></span><b class="mono">${YI(x.amt)}</b></button>`).join("")}
@@ -1039,7 +1071,7 @@ function renderParity(){
     <div class="card" style="margin-top:12px"><h3>今日行動清單</h3>
       <ul style="margin:6px 0;padding-left:18px;line-height:1.8">
         <li>先看結論：今日結構 ${hl(verdict,vk)}，溫度 ${temp.score}/100${temp.score>=80?"，過熱不追價":temp.score<=35?"，冰點分批觀察":""}</li>
-        <li>觀察股先看「建議掛單價」：掛買多少、掛賣多少、停損多少；★ 再點可取消觀察，🔔 可設定提醒</li>
+        <li>觀察股點 🔔 設定提醒：設定時看新手掛單參考，開啟後依浮動區間自動提醒掛買/掛賣；★ 再點可取消觀察</li>
         <li>價值候選先看前三名（綜合評分 /100，與價值頁同一候選池）與便宜原因，不因便宜直接買</li>
       </ul>
       <p class="small muted" style="line-height:1.7">策略回測：公開版以法人連買＋買入區規則做代理回測，勝率與樣本見策略頁；無完整歷史逐筆回測時標示缺口，不假裝。來源標籤：TWSE／TPEx／TAIFEX／TDCC／Worker 快照，各段資料日見新鮮度列。</p>
@@ -1047,7 +1079,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z27。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z28。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1058,7 +1090,7 @@ function renderParity(){
     else bigTop.forEach(x=>{if(!isWatching(x.code))
       state.watch.push({code:x.code,name:M.stocks[x.code].name,note:"大戶Top5"});});
     save();renderWatch();renderPortfolio();renderWatchParity();syncWatchButtons();
-    bw.textContent=allOn?"☆ 批次加入觀察（Top 5）":"★ Top 5 觀察中 · 再點全部取消";
+    bw.textContent=allOn?"☆ Top 5":"★ Top 5";
     if(window.toast)toast(allOn?"已取消 Top 5 觀察":"★ 已加入 Top 5 觀察（再點可全部取消）");};
   scheduleGloss();
 }
@@ -1356,7 +1388,7 @@ function renderValueRows(){
         ?`買入區 ${F(x.levels.buyLo,2)}–${F(x.levels.buyHi,2)} · 追價上限 ${F(x.levels.chase,2)} · 停損 ${F(x.levels.stop,2)} · 停利1 ${F(x.levels.tp1,2)} / 停利2 ${F(x.levels.tp2,2)} · ${adviceFor(x.px,x.levels)}`
         :"價位未計算（綜合評分 40 名外；點開個股頁看完整價位）"}
         <br>便宜原因：${cheapTags(x).join("；")} · 品質警示：${qualityTags(x).join("；")}</span>
-      <span class="cand-actions"><button type="button" class="btn watch-toggle${watchSet.has(x.s.code)?" on":""}" data-add-watch="${x.s.code}" aria-pressed="${watchSet.has(x.s.code)}" title="${watchSet.has(x.s.code)?"再點一次取消觀察":"加入觀察名單"}">${watchBtnLabel(watchSet.has(x.s.code))}</button><button type="button" class="btn" data-remind="${x.s.code}">🔔 提醒我</button></span>
+      <span class="cand-actions"><button type="button" class="btn icon-btn watch-toggle${watchSet.has(x.s.code)?" on":""}" data-add-watch="${x.s.code}" aria-pressed="${watchSet.has(x.s.code)}" title="${watchSet.has(x.s.code)?"再點一次取消觀察":"加入觀察名單"}">${watchBtnLabel(watchSet.has(x.s.code))}</button><button type="button" class="btn icon-btn" aria-label="設定提醒" title="設定提醒（看掛單參考）" data-remind="${x.s.code}">🔔</button></span>
       ${x.levels?priceBar(x.px,x.levels,true):""}
     </span></div>`).join("")
     :(!Object.keys(M.valuation||{}).length
@@ -1385,13 +1417,13 @@ function renderValueRows(){
 let watchGen=0;
 function renderWatchParity(){
   const box=q("#watchParityRows");if(!box||!window.M||!M.date)return;
-  if(!state.watch.length){box.innerHTML='<div class="muted">還沒有觀察股。到「價值候選」點 ☆ 加入觀察，或在下方管理區輸入代號新增；加入後這裡會顯示建議掛買/掛賣價與要注意的狀態。</div>';return;}
+  if(!state.watch.length){box.innerHTML='<div class="muted">還沒有觀察股。到「價值候選」點 ☆ 加入觀察，或在下方管理區輸入代號新增；加入後點 🔔 設定提醒，設定時會顯示新手掛單參考，之後自動依浮動區間提醒你。</div>';return;}
   const gen=++watchGen;
   const items=state.watch.map(w=>{
     const s=M.stocks[w.code];
     const intra=window.intraOf?intraOf(w.code):null;
     const px=intra?intra.price:(s?s.close:NaN);
-    const lv=lvCache[w.code]||null;
+    const lv=lvCache[w.code]?floatLevels(lvCache[w.code],px,w.code):null;
     return{w,s,lv,intra,px,pctNow:intra?iPct(intra,s?s.pct:NaN):(s?s.pct:NaN),
       dist:s&&lv?(px-lv.buyHi)/lv.buyHi*100:NaN,
       streak:CHIP.loaded?streak(w.code):0};
@@ -1421,7 +1453,7 @@ function renderWatchParity(){
       return bits.length?" · "+bits.join(" · "):"";})()}</div></span>
     <span class="cand-price"><b class="mono">${F(x.px,2)}</b>
     <span class="mono small ${CL(x.pctNow)}">${SF(x.pctNow)}%</span>${x.intra?`<span class="muted cand-intra">${esc2(iTag(x.intra))}</span>`:`<span class="muted cand-intra">${mdOf(M.date)} 收盤</span>`}</span></span>
-    <span class="watch-actions"><button type="button" class="btn watch-toggle on" data-add-watch="${x.w.code}" aria-pressed="true" title="再點一次取消觀察">★ 觀察中 · 再點取消</button><button type="button" class="btn" data-remind="${x.w.code}">🔔 提醒我</button></span><span class="pbar-slot" data-pbar="${x.w.code}" data-price="${x.px}">${priceBar(x.px,x.lv)}</span><span class="watch-plan" data-plan="${x.w.code}">${planHtml(x.w.code,x.px,x.lv)}</span></span></div>`
+    <span class="watch-actions"><button type="button" class="btn icon-btn watch-toggle on" data-add-watch="${x.w.code}" aria-pressed="true" title="再點一次取消觀察" aria-label="觀察中，再點一次取消觀察">★</button><button type="button" class="btn icon-btn" aria-label="設定提醒" title="設定提醒（看掛單參考）" data-remind="${x.w.code}">🔔</button></span><span class="pbar-slot" data-pbar="${x.w.code}" data-price="${x.px}">${priceBar(x.px,x.lv)}</span><span class="watch-alert-sum small muted">${alertCountFor(x.w.code)?"🔔 已設 "+alertCountFor(x.w.code)+" 個提醒（區間浮動，自動依狀況提醒）":"尚未設定提醒，點 🔔 設定（設定時才顯示掛單參考）"}</span></span></div>`
     :`<div class="row"><span>${x.w.code} ${esc2(x.w.name||"")}<div class="sub">上市＋上櫃收盤檔查無（可能已下市或代號有誤）</div></span>
      <button type="button" class="btn" data-stock="${x.w.code}">查看</button></div>`).join("");
   hydratePriceBars(box);
@@ -1632,7 +1664,7 @@ function showMapInfo(c){
       :`產業鏈位置（通用，非該公司揭露）：上游 ${esc2(chainOf(c).up)} → ${esc2(c.industry)} → 下游 ${esc2(chainOf(c).down)}`}</div>
     <div class="chips" style="margin-top:10px">
       <button type="button" data-stock="${c.code}">看個股 K 線</button>
-      <button type="button" id="mapAddWatch" data-code="${c.code}">${watchBtnLabel(isWatching(c.code))}</button><button type="button" data-remind="${c.code}">🔔 提醒我</button></div>`;
+      <button type="button" class="icon-btn" id="mapAddWatch" data-code="${c.code}" title="加入/取消觀察" aria-label="加入或取消觀察">${watchBtnLabel(isWatching(c.code))}</button><button type="button" class="icon-btn" aria-label="設定提醒" title="設定提醒（看掛單參考）" data-remind="${c.code}">🔔</button></div>`;
   syncWatchButtons();
   q("#mapAddWatch").onclick=e=>{e.preventDefault();e.stopPropagation();toggleWatch(c.code,"產業地圖");};
 }
@@ -2458,7 +2490,7 @@ function planHtml(code,px,lv){
   const s=window.M&&M.stocks[code];
   if(!isFinite(px))px=pxOf(code);
   if(!lv)return `<span class="plan-loading">建議掛單價計算中…（現價 ${isFinite(px)?F(px,2):"—"}）</span>`;
-  lv=enrichLevels(lv);
+  lv=enrichLevels(floatLevels(lv,px,code));
   const buyHang=tickRound(Math.min(px,lv.buyHi),"down");
   const sellHang=tickRound(lv.tp1,"up"),stopHang=tickRound(lv.stop,"down");
   const inZone=px>=lv.buyLo&&px<=lv.buyHi;
@@ -2469,6 +2501,7 @@ function planHtml(code,px,lv){
     :`等回買入區，掛買 <b>${F(tickRound(lv.buyHi,"down"),2)}</b> 附近（區間 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）`;
   const notes=statusNotes(code,px,lv).map(n=>`<li>${esc2(n.t)}</li>`).join("");
   return `<span class="plan-title">新手掛單參考（依紀律價位，非投資建議）</span>
+    <span class="plan-float small muted">${lv.floating?"區間是浮動的：已用現價＋近 60 日資料重新計算，之後每次檢查都會依實際狀況更新，不是固定價。":"區間依 "+(lv.anchorDate||"最近交易日")+" 資料計算，之後每次檢查會依最新價重新計算（浮動）。"}</span>
     <span class="plan-grid">
       <span class="plan-cell buy"><small>掛買</small><b class="mono">${F(px>lv.chase?tickRound(lv.buyHi,"down"):buyHang,2)}</b><small>${buyTxt}</small></span>
       <span class="plan-cell sell"><small>掛賣（停利1）</small><b class="mono">${F(sellHang,2)}</b><small>到這裡可分批停利；目標 ${F(lv.tp2,2)}</small></span>
@@ -2480,7 +2513,9 @@ window.__planHtml=planHtml;
 function openReminderFor(code){
   if(typeof goTab==="function")goTab("watch");
   else{const b=q('nav.bottom button[data-tab="watch"]');if(b)b.click();}
+  if(code)window.__alertOpenGroup=code;
   renderAlertUI();
+  if(window.__alertRedraw)window.__alertRedraw();
   setTimeout(()=>{const card=q("#alertCard");if(!card)return;
     const inp=card.querySelector('[name="code"]');
     if(inp&&code){inp.value=code;inp.dispatchEvent(new Event("input",{bubbles:true}));}
@@ -2490,162 +2525,321 @@ function openReminderFor(code){
 }
 window.__openReminderFor=openReminderFor;
 
-/* --- price / buy-zone / stop / target / status alerts (local) --- */
+/* --- z28 per-stock alert groups: multiple editable triggers, floating
+   zones, beginner auto-alerts. Storage stays tw-alerts-v1 (array);
+   grouping is by code, each trigger: {id,code,type,dir,price,enabled,
+   repeat,done,lastState,armed}. Zone-based triggers store NO frozen
+   threshold: every check recomputes floating zones from latest price
+   + ~60d bars. Only custom price triggers are fixed (user's own price). --- */
 const ALERT_KEY="tw-alerts-v1";
-const loadAlerts=()=>{try{return JSON.parse(localStorage.getItem(ALERT_KEY)||"[]");}catch(e){return[];}};
+const ALERT_TYPES={
+  auto:"🤖 新手自動（依狀況提醒我）",
+  zone:"進買入區 → 提醒我掛買",
+  chase:"進追價區 → 提醒我不要追",
+  belowZone:"跌出買入區下緣 → 提醒我謹慎",
+  stop:"跌破停損（浮動）→ 提醒我賣/減碼",
+  target:"漲到停利1（浮動）→ 提醒我分批賣",
+  target2:"漲到目標（浮動）→ 提醒我停利",
+  status:"狀態變化（連買/連賣/進出區間）",
+  below:"自訂固定價：跌至",
+  above:"自訂固定價：漲至"};
+function normAlert(a,i){
+  if(!a||!a.code)return null;
+  a.id=a.id||("a"+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6));
+  if(a.enabled==null)a.enabled=true;
+  if(a.repeat==null)a.repeat=a.type!=="price";
+  return a;}
+const loadAlerts=()=>{try{return (JSON.parse(localStorage.getItem(ALERT_KEY)||"[]"))
+  .map(normAlert).filter(Boolean);}catch(e){return[];}};
 const saveAlerts=a=>{try{localStorage.setItem(ALERT_KEY,JSON.stringify(a));}catch(e){}};
-function alertLabel(a){
-  const s=window.M&&M.stocks[a.code],name=s?s.name:"",px=pxOf(a.code);
-  const dist=isFinite(px)&&isFinite(a.price)&&px>0?`（現價 ${F(px,2)}，距提醒 ${SF((a.price-px)/px*100,1)}%）`:"";
-  if(a.type==="zone")return `${a.code} ${name}：進買入區就提醒我考慮掛買${dist}`;
-  if(a.type==="stop")return `${a.code} ${name}：跌破停損 ${F(a.price,2)} 提醒我考慮賣/減碼${dist}`;
-  if(a.type==="target")return `${a.code} ${name}：漲到停利 ${F(a.price,2)} 提醒我考慮分批賣${dist}`;
-  if(a.type==="status")return `${a.code} ${name}：狀態變化就提醒我（連買/連賣、進出買入區、破停損、到停利）`;
-  return `${a.code} ${name}：${a.dir==="below"?"跌至":"漲至"} ${F(a.price,2)} 提醒我${dist}`;
+function dynLevels(code,lv,px){
+  return lv?enrichLevels(floatLevels(lv,px,code)):null;}
+function triggerLabel(a,L){
+  const px=pxOf(a.code);
+  const cur=L?{zone:"買入區 "+F(L.buyLo,2)+"–"+F(L.buyHi,2),
+    chase:"追價上限 "+F(L.chase,2),belowZone:"買入區下緣 "+F(L.buyLo,2),
+    stop:"停損 "+F(L.stop,2),target:"停利1 "+F(L.tp1,2),
+    target2:"目標 "+F(L.tp2,2)}[a.type]:"";
+  if(a.type==="price")return `${a.dir==="below"?"跌至":"漲至"}固定價 ${F(a.price,2)}`+
+    (isFinite(px)?`（現價 ${F(px,2)}，距 ${SF((a.price-px)/px*100,1)}%）`:"");
+  return (ALERT_TYPES[a.type]||a.type)+(cur?`（目前浮動：${cur}）`:"");
 }
+function alertLabel(a){const s=window.M&&M.stocks[a.code];
+  return `${a.code} ${s?s.name:""}：${triggerLabel(a,null)}`;}
 async function alertPlanMsg(code,lv){
   const s=M.stocks[code],px=pxOf(code);
   if(!lv)lv=await levelsFor(code).catch(()=>null);
   if(!lv)return `現價 ${F(px,2)}。`;
-  lv=enrichLevels(lv);
-  return `現價 ${F(px,2)}。掛買參考 ${F(tickRound(Math.min(px,lv.buyHi),"down"),2)}（買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}），掛賣停利 ${F(tickRound(lv.tp1,"up"),2)}，停損 ${F(tickRound(lv.stop,"down"),2)}。注意：${statusNotes(code,px,lv).map(n=>n.t).join("；")}。（依你設定的紀律價位，非投資建議）`;
+  const L=dynLevels(code,lv,px);
+  return `現價 ${F(px,2)}。目前浮動區間：買入區 ${F(L.buyLo,2)}–${F(L.buyHi,2)}、追價上限 ${F(L.chase,2)}、停利1 ${F(L.tp1,2)}、目標 ${F(L.tp2,2)}、停損 ${F(L.stop,2)}。掛買參考 ${F(tickRound(Math.min(px,L.buyHi),"down"),2)}，掛賣停利 ${F(tickRound(L.tp1,"up"),2)}。注意：${statusNotes(code,px,L).map(n=>n.t).join("；")}。（區間會隨最新價浮動，非投資建議）`;
 }
-async function checkAlerts(){const alerts=loadAlerts();if(!alerts.length||!window.M||!M.date)return;
+function zoneState(px,L){
+  if(!L||!isFinite(px))return "未知";
+  if(px<=L.stop)return "破停損";
+  if(px<L.buyLo)return "低於買入區";
+  if(px<=L.buyHi)return "買入區";
+  if(px>L.chase)return px>=L.tp1?"到停利":"追價區";
+  return "中段";}
+async function checkAlerts(){const alerts=loadAlerts();
+  if(!alerts.length||!window.M||!M.date)return;
   if(window.__requestIntraday)window.__requestIntraday(
-    alerts.filter(a=>!a.done).map(a=>a.code));
+    [...new Set(alerts.filter(a=>a.enabled&&!a.done).map(a=>a.code))]);
   let changed=false;
-  for(const a of alerts){if(a.done)continue;const s=M.stocks[a.code];if(!s)continue;
-    const it=window.intraOf?intraOf(a.code):null,px=it?it.price:s.close;
+  const lvByCode={};
+  for(const a of alerts){
+    if(!a.enabled||a.done)continue;
+    const s=M.stocks[a.code];if(!s)continue;
+    const px=pxOf(a.code);if(!isFinite(px))continue;
+    if(!(a.code in lvByCode))
+      lvByCode[a.code]=await levelsFor(a.code).catch(()=>null);
+    const L=dynLevels(a.code,lvByCode[a.code],px);
     let hit=false,msg="",title="台股提醒";
-    const lv=(a.type==="zone"||a.type==="status")?await levelsFor(a.code).catch(()=>null):null;
-    if(a.type==="price"&&isFinite(a.price)){
-      hit=a.dir==="below"?px<=a.price:px>=a.price;
-      if(hit){title=`${a.code} ${s.name} 到價了`;
-        msg=`已${a.dir==="below"?"跌至":"漲至"}你設定的 ${F(a.price,2)}。`+await alertPlanMsg(a.code,null);}}
-    else if(a.type==="zone"&&lv){const L=enrichLevels(lv);
-      if(px<=L.buyHi&&px>L.stop){hit=true;title=`${a.code} ${s.name} 進買入區`;
-        msg=`可以考慮掛買 ${F(tickRound(Math.min(px,L.buyHi),"down"),2)} 附近分批。`+await alertPlanMsg(a.code,lv);}}
-    else if(a.type==="stop"&&isFinite(a.price)&&px<=a.price){hit=true;
-      title=`${a.code} ${s.name} 跌破停損`;
-      msg=`跌破停損 ${F(a.price,2)}，依紀律考慮賣出/減碼，不要凹單。`+await alertPlanMsg(a.code,null);}
-    else if(a.type==="target"&&isFinite(a.price)&&px>=a.price){hit=true;
-      title=`${a.code} ${s.name} 到停利價`;
-      msg=`漲到停利 ${F(a.price,2)}，有持股可考慮掛賣 ${F(tickRound(px,"down"),2)} 附近分批停利。`+await alertPlanMsg(a.code,null);}
-    else if(a.type==="status"){
+    const cond={
+      zone:!!L&&px<=L.buyHi&&px>L.stop,
+      chase:!!L&&px>L.chase&&px<L.tp1,
+      belowZone:!!L&&px<L.buyLo&&px>L.stop,
+      stop:!!L&&px<=L.stop,
+      target:!!L&&px>=L.tp1,
+      target2:!!L&&px>=L.tp2,
+      price:isFinite(a.price)&&(a.dir==="below"?px<=a.price:px>=a.price)}[a.type];
+    if(a.type==="auto"||a.type==="status"){
       const st=(window.CHIP&&CHIP.loaded&&typeof streak==="function")?streak(a.code):0;
-      const zone=lv?(px<=enrichLevels(lv).stop?"破停損":px<=enrichLevels(lv).buyHi?"買入區":px>enrichLevels(lv).chase?"追價區":"中段"):"未知";
-      const cur=`${st>=2?"連買":st<=-2?"連賣":"法人中性"}|${zone}|${lv&&px>=enrichLevels(lv).tp1?"到停利":""}`;
-      if(a.lastState&&a.lastState!==cur){hit=true;title=`${a.code} ${s.name} 狀態變化`;
-        msg=`狀態從「${a.lastState}」變成「${cur}」。`+await alertPlanMsg(a.code,lv);
-        a.lastState=cur;changed=true;}
-      else if(!a.lastState){a.lastState=cur;changed=true;}
-      if(hit)a.done=false; /* status alerts keep watching */
+      const zs=zoneState(px,L);
+      const cur=`${st>=2?"連買":st<=-2?"連賣":"法人中性"}|${zs}`;
+      const actionable=["買入區","追價區","破停損","到停利","低於買入區"].includes(zs);
+      if(!a.lastState){
+        /* beginner auto: if already actionable when switched on, tell
+           them once right away; otherwise silent baseline. */
+        if(a.type==="auto"&&actionable){hit=true;
+          title=`${a.code} ${s.name} 現在要注意：${zs}`;
+          msg=autoMsg(zs,px,L)+await alertPlanMsg(a.code,lvByCode[a.code]);}
+        a.lastState=cur;changed=true;
+      }else if(a.lastState!==cur){
+        const prevZone=a.lastState.split("|")[1];
+        if(a.type==="status"||zs!==prevZone||cur.split("|")[0]!==a.lastState.split("|")[0]){
+          hit=true;title=`${a.code} ${s.name} ${a.type==="auto"?"狀況變了":"狀態變化"}：${zs}`;
+          msg=autoMsg(zs,px,L)+`（法人：${cur.split("|")[0]}）`+
+            await alertPlanMsg(a.code,lvByCode[a.code]);}
+        a.lastState=cur;changed=true;
+      }
+    }else if(cond!=null){
+      /* repeat triggers re-arm after leaving the condition, so entering
+         the (floating) zone again reminds again; once triggers finish. */
+      if(cond&&a.armed!==false){hit=true;
+        const T={zone:[`進買入區`,`可以考慮掛買 ${L?F(tickRound(Math.min(px,L.buyHi),"down"),2):""} 附近分批。`],
+          chase:[`進追價區`,`已高於追價上限 ${L?F(L.chase,2):""}，不要追價，等拉回買入區再看。`],
+          belowZone:[`跌出買入區下緣`,`低於買入區、接近停損，先小量或等止穩，不要一次買滿。`],
+          stop:[`跌破停損`,`跌破浮動停損 ${L?F(L.stop,2):""}，依紀律考慮賣出/減碼，不要凹單。`],
+          target:[`到停利1`,`漲到浮動停利1 ${L?F(L.tp1,2):""}，有持股可考慮掛賣 ${F(tickRound(px,"down"),2)} 附近分批停利。`],
+          target2:[`到目標`,`漲到浮動目標 ${L?F(L.tp2,2):""}，可考慮停利落袋。`],
+          price:[`到價了`,`已${a.dir==="below"?"跌至":"漲至"}你設定的固定價 ${F(a.price,2)}。`]}[a.type]||["提醒",""];
+        title=`${a.code} ${s.name} ${T[0]}`;
+        msg=T[1]+await alertPlanMsg(a.code,lvByCode[a.code]);
+        if(a.repeat){a.armed=false;changed=true;}else{a.done=true;changed=true;}
+      }else if(!cond&&a.armed===false){a.armed=true;changed=true;}
     }
-    if(hit){if(a.type!=="status")a.done=true;changed=true;
+    if(hit){
       toast("🔔 "+title+"："+msg);
       try{const hist=JSON.parse(localStorage.getItem("tw-alert-history")||"[]");
         hist.unshift({at:new Date().toISOString(),msg:title+"："+msg});
         localStorage.setItem("tw-alert-history",JSON.stringify(hist.slice(0,30)));}catch(e){}
-      const ac=q("#alertCard");if(ac&&ac._draw)ac._draw();
-      if(window.showLocalNotification)try{showLocalNotification(title,msg,"alert-"+a.code+"-"+Date.now());}catch(e){}
+      if(window.showLocalNotification)try{showLocalNotification(title,msg,"alert-"+a.id+"-"+Date.now());}catch(e){}
       else if("Notification" in window&&Notification.permission==="granted")
-        try{new Notification(title,{body:msg});}catch(e){}}
+        try{new Notification(title,{body:msg});}catch(e){}
+      const ac=q("#alertCard");if(ac&&ac._draw)ac._draw();
+    }
   }
   if(changed)saveAlerts(alerts);}
+function autoMsg(zs,px,L){
+  return {買入區:`現在在買入區，可以考慮掛買 ${L?F(tickRound(Math.min(px,L.buyHi),"down"),2):""} 附近分批。`,
+    追價區:`現在高於追價上限，不要追，等跌回 ${L?F(L.buyHi,2):""} 以下再看。`,
+    破停損:`已跌破停損，依紀律考慮賣出/減碼。`,
+    到停利:`已到停利區，有持股可考慮分批掛賣。`,
+    低於買入區:`低於買入區、接近停損，謹慎，不要一次買滿。`,
+    中段:`回到中段，先續抱觀察，等進買入區或到停利再行動。`}[zs]||"狀況有變化，看下方區間再決定。";}
 setInterval(checkAlerts,60000);setTimeout(checkAlerts,5000);
 function renderAlertUI(){const wt=q("#tab-watch");if(!wt||q("#alertCard"))return;
   const card=document.createElement("div");card.className="card";card.id="alertCard";
   card.style.marginTop="14px";
-  card.innerHTML=`<h3>🔔 提醒我：什麼時候掛買 / 掛賣</h3>
-    <p class="small muted" style="line-height:1.7">新手用法：輸入代號，先看下方「建議掛單價」，再點一個提醒按鈕就好，不用自己算價格。網站開啟或背景分頁還在時每分鐘檢查；瀏覽器完全關閉不會推播。提醒是依你設定的紀律價位，不是投資建議。</p>
+  card.innerHTML=`<h3>🔔 提醒設定（每股一組）</h3>
+    <p class="small muted" style="line-height:1.7">每檔股票是一個群組，群組裡可以加很多個觸發時機（進買入區、進追價區、破停損、到停利…），每個都能編輯、開關、刪除。買入區/追價區/停損/停利是<b>浮動的</b>：每次檢查都用最新價＋近 60 日重新計算，開啟新手自動提醒後，會依實際狀況自動通知你掛買/掛賣多少。網站開啟或背景分頁還在時檢查；瀏覽器完全關閉不會推播。非投資建議。</p>
     <form class="inline" id="alertForm">
       <label>股票代號<input name="code" inputmode="numeric" placeholder="例：2330" required autocomplete="off"></label>
-      <label>提醒類型<select name="type">
-        <option value="zone">進買入區 → 提醒我掛買</option>
-        <option value="stop">跌破停損 → 提醒我賣/減碼</option>
-        <option value="target">漲到停利 → 提醒我分批賣</option>
-        <option value="status">狀態變化 → 連買/連賣/進出區間</option>
-        <option value="below">自訂：跌至價格</option>
-        <option value="above">自訂：漲至價格</option></select></label>
-      <label>自訂價格（選自訂才填）<input name="price" type="number" step="0.01" min="0" placeholder="例：2100"></label>
-      <button class="btn primary" type="submit" style="align-self:end">新增提醒</button>
+      <button class="btn primary" type="submit" style="align-self:end">看掛單參考並設定</button>
     </form>
-    <div id="alertPreview" class="alert-preview"><p class="small muted">輸入代號後，這裡會顯示：現在多少錢、建議掛買多少、掛賣多少、停損多少、要注意什麼。</p></div>
+    <div id="alertPreview" class="alert-preview"><p class="small muted">輸入代號後，這裡才會顯示新手掛單參考，並可一鍵加入觸發時機到該股群組。</p></div>
     <div class="rows" id="alertHistory" style="margin:8px 0"></div>
-    <h4 style="margin:10px 0 4px">我設定的提醒</h4>
-    <div class="rows" id="alertList"></div>`;
+    <h4 style="margin:10px 0 4px">我的提醒群組</h4>
+    <div id="alertGroups"></div>`;
   wt.appendChild(card);
   const form=q("#alertForm"),codeInp=form.querySelector('[name="code"]'),
-        typeSel=form.querySelector('[name="type"]'),priceInp=form.querySelector('[name="price"]'),
         preview=q("#alertPreview");
-  let previewGen=0;
+  let previewGen=0,editingId=null,addingTo=null;
+  const openGroups=new Set(window.__alertOpenGroup?[window.__alertOpenGroup]:[]);
+  function typeOptions(sel){return Object.entries(ALERT_TYPES).map(([v,t])=>
+    `<option value="${v}"${v===sel?" selected":""}>${t}</option>`).join("");}
+  function addTrigger(code,type,price){
+    const a=loadAlerts();
+    const t={id:"a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+      code,type:type==="below"||type==="above"?"price":type,
+      dir:type==="below"||type==="above"?type:undefined,
+      price:type==="below"||type==="above"?price:undefined,
+      enabled:true,repeat:type!=="below"&&type!=="above",done:false,armed:true};
+    if(a.some(x=>x.code===t.code&&x.type===t.type&&x.dir===t.dir&&
+        x.price===t.price&&x.enabled&&!x.done)){
+      toast("這個觸發時機已經在群組裡了，不用重複新增");return false;}
+    a.push(t);saveAlerts(a);openGroups.add(code);draw();
+    toast("🔔 已加入 "+code+" 群組："+(ALERT_TYPES[type]||type));
+    if("Notification" in window&&Notification.permission==="default")
+      Notification.requestPermission().catch(()=>{});
+    checkAlerts();return true;}
   async function drawPreview(){
     const code=codeInp.value.trim(),gen=++previewGen;
-    if(!/^\d{4,6}$/.test(code)){preview.innerHTML='<p class="small muted">輸入代號後，這裡會顯示建議掛買/掛賣價與注意事項。</p>';return;}
+    if(!/^\d{4,6}$/.test(code)){preview.innerHTML='<p class="small muted">輸入代號後，這裡才會顯示新手掛單參考。</p>';return;}
     if(window.M&&M.list.length&&!M.stocks[code]){
       preview.innerHTML=`<p class="small">查無代號 ${esc2(code)}（上市＋上櫃都沒有），請確認代號。</p>`;return;}
     const s=M.stocks[code],px=pxOf(code);
-    preview.innerHTML=`<p class="small"><b>${code} ${esc2(s?s.name:"")}</b> 現價 <b class="mono">${F(px,2)}</b>，建議價位計算中…</p>`;
+    preview.innerHTML=`<p class="small"><b>${code} ${esc2(s?s.name:"")}</b> 現價 <b class="mono">${F(px,2)}</b>，浮動區間計算中…</p>`;
     const lv=await levelsFor(code).catch(()=>null);
     if(gen!==previewGen||!preview.isConnected)return;
-    if(!lv){preview.innerHTML=`<p class="small"><b>${code} ${esc2(s?s.name:"")}</b> 現價 ${F(px,2)}，歷史資料不足，算不出建議掛單價；仍可設定自訂到價提醒。</p>`;return;}
-    const L=enrichLevels(lv);
-    preview.innerHTML=`<p class="small" style="margin:0 0 6px"><b>${code} ${esc2(s?s.name:"")}</b> 現價 <b class="mono">${F(px,2)}</b></p>`
-      +planHtml(code,px,lv)
-      +`<div class="alert-presets">
-        <button type="button" class="btn" data-preset="zone">進買入區（≤${F(L.buyHi,2)}）提醒我掛買</button>
-        <button type="button" class="btn" data-preset="stop">跌破停損 ${F(L.stop,2)} 提醒我賣</button>
-        <button type="button" class="btn" data-preset="target">漲到停利 ${F(L.tp1,2)} 提醒我賣</button>
-        <button type="button" class="btn" data-preset="status">狀態變化提醒我</button>
-      </div>`;
-    preview.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
-      typeSel.value=b.dataset.preset;form.requestSubmit();});
+    if(!lv){preview.innerHTML=`<p class="small"><b>${code} ${esc2(s?s.name:"")}</b> 現價 ${F(px,2)}，歷史資料不足，算不出浮動區間；仍可加自訂固定價觸發。</p>`
+      +presetHtml(code,null);bindPresets(code);return;}
+    const L=dynLevels(code,lv,px);
+    preview.innerHTML=`<p class="small" style="margin:0 0 6px"><b>${code} ${esc2(s?s.name:"")}</b> 現價 <b class="mono">${F(px,2)}</b> · 目前狀態：<b>${zoneState(px,L)}</b></p>`
+      +planHtml(code,px,lv)+presetHtml(code,L);
+    bindPresets(code);
   }
+  function presetHtml(code,L){
+    const n=loadAlerts().filter(a=>a.code===code).length;
+    return `<div class="alert-presets">
+      <button type="button" class="btn primary" data-preset="auto">🤖 開啟新手自動提醒（推薦）</button>
+      ${L?`<button type="button" class="btn" data-preset="zone">進買入區（≤${F(L.buyHi,2)}）提醒掛買</button>
+      <button type="button" class="btn" data-preset="chase">進追價區（&gt;${F(L.chase,2)}）提醒不要追</button>
+      <button type="button" class="btn" data-preset="stop">跌破停損 ${F(L.stop,2)} 提醒賣</button>
+      <button type="button" class="btn" data-preset="target">漲到停利 ${F(L.tp1,2)} 提醒賣</button>`:""}
+      <button type="button" class="btn" data-preset="status">狀態變化提醒</button>
+    </div><p class="small muted">${n?`這檔已有 ${n} 個觸發時機在下方群組，可再加或編輯。`:"還沒有觸發時機，點上方任一按鈕加入群組。"}</p>`;}
+  function bindPresets(code){
+    preview.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+      if(addTrigger(code,b.dataset.preset))drawPreview();});}
   codeInp.addEventListener("input",()=>{clearTimeout(codeInp._t);
     codeInp._t=setTimeout(drawPreview,350);});
-  const draw=()=>{const a=loadAlerts();
+  form.addEventListener("submit",e=>{e.preventDefault();drawPreview();
+    const code=codeInp.value.trim();
+    if(/^\d{4,6}$/.test(code)&&window.M&&M.stocks[code])openGroups.add(code),draw();});
+  function triggerFormHtml(a,code){
+    const isEdit=!!a;
+    return `<form class="alert-edit" data-edit-form="${isEdit?a.id:"new-"+code}">
+      <label>觸發時機<select name="type">${typeOptions(isEdit?(a.type==="price"?a.dir:a.type):"auto")}</select></label>
+      <label>自訂固定價（選自訂才填）<input name="price" type="number" step="0.01" min="0" value="${isEdit&&a.price!=null?a.price:""}" placeholder="例：2100"></label>
+      <label>提醒方式<select name="repeat">
+        <option value="1"${!isEdit||a.repeat?" selected":""}>每次進出都提醒（浮動區間適用）</option>
+        <option value="0"${isEdit&&!a.repeat?" selected":""}>只提醒一次</option></select></label>
+      <label class="alert-check"><input type="checkbox" name="enabled"${!isEdit||a.enabled?" checked":""}> 啟用</label>
+      <span class="alert-actions"><button type="submit" class="btn primary">${isEdit?"儲存":"加入群組"}</button>
+      <button type="button" class="btn" data-edit-cancel>取消</button></span></form>`;}
+  async function draw(){
+    const alerts=loadAlerts();
     const histEl=q("#alertHistory");
     if(histEl){let hist=[];try{hist=JSON.parse(localStorage.getItem("tw-alert-history")||"[]");}catch(e){}
       histEl.innerHTML=hist.length?'<div class="small muted" style="margin-bottom:4px">最近提醒（最新在上）</div>'
         +hist.slice(0,5).map(h=>`<div class="row"><span class="small">${esc2(h.msg)}</span><span class="small muted">${esc2(String(h.at).slice(5,16).replace("T"," "))}</span></div>`).join(""):"";}
-    q("#alertList").innerHTML=a.length?a.map((x,i)=>`<div class="row alert-row"><span class="small">${esc2(alertLabel(x))}
-      ${x.done?'<span class="tag sample">已提醒過</span>':'<span class="tag buy">等待中</span>'}</span>
-      <span class="alert-actions">${x.done?`<button type="button" class="btn" data-alert-rearm="${i}">再提醒一次</button>`:""}
-      <button type="button" class="btn" data-alert-del="${i}">刪除</button></span></div>`).join("")
-      :'<div class="muted small">還沒有提醒。輸入代號，點上方任一提醒按鈕即可。</div>';
-    qa("[data-alert-del]").forEach(b=>b.onclick=()=>{const arr=loadAlerts();
-      arr.splice(+b.dataset.alertDel,1);saveAlerts(arr);draw();toast("提醒已刪除");});
-    qa("[data-alert-rearm]").forEach(b=>b.onclick=()=>{const arr=loadAlerts();
-      if(arr[+b.dataset.alertRearm]){arr[+b.dataset.alertRearm].done=false;
-        delete arr[+b.dataset.alertRearm].lastState;}
-      saveAlerts(arr);draw();toast("好，條件到了會再提醒你");checkAlerts();});};
-  draw();card._draw=draw;
-  form.addEventListener("submit",async e=>{e.preventDefault();
-    const code=codeInp.value.trim(),type=typeSel.value,
-      price=parseFloat(priceInp.value);
-    if(!/^\d{4,6}$/.test(code)){toast("請輸入正確代號，例如 2330");codeInp.focus();return;}
-    if(window.M&&M.list.length&&!M.stocks[code]){
-      toast("查無代號 "+code+"（上市＋上櫃都沒有），提醒未新增");
-      codeInp.setAttribute("aria-invalid","true");codeInp.focus();return;}
-    if(window.M&&!M.list.length){toast("行情載入中，請稍候再新增提醒");return;}
-    let alert=null;
-    if(type==="zone")alert={code,type:"zone"};
-    else if(type==="status")alert={code,type:"status"};
-    else if(type==="stop"||type==="target"){
-      const lv=await levelsFor(code).catch(()=>null);
-      if(!lv){toast("算不出紀律價位，請改用自訂價格提醒");return;}
-      const L=enrichLevels(lv);
-      alert={code,type,price:tickRound(type==="stop"?L.stop:L.tp1,type==="stop"?"down":"up")};}
-    else{if(!isFinite(price)||price<=0){toast("自訂提醒請填價格，例如 2100");priceInp.focus();return;}
-      alert={code,type:"price",dir:type,price};}
-    const a=loadAlerts();
-    if(a.some(x=>!x.done&&x.code===alert.code&&x.type===alert.type&&x.price===alert.price&&x.dir===alert.dir)){
-      toast("這個提醒已經設定過了，不用重複新增");return;}
-    a.push(alert);saveAlerts(a);draw();
-    toast("🔔 好，"+alertLabel(alert));
-    if("Notification" in window&&Notification.permission==="default")
-      Notification.requestPermission().catch(()=>{});
-    checkAlerts();});
+    const box=q("#alertGroups");if(!box)return;
+    if(window.__alertOpenGroup){openGroups.add(window.__alertOpenGroup);
+      codeInp.value=window.__alertOpenGroup;window.__alertOpenGroup=null;
+      setTimeout(drawPreview,50);}
+    const codes=[...new Set(alerts.map(a=>a.code))];
+    if(!codes.length){box.innerHTML='<div class="muted small">還沒有提醒群組。輸入代號，開啟新手自動提醒即可。</div>';return;}
+    /* dynamic thresholds per group (floating zones at current price) */
+    const Lby={};
+    await Promise.all(codes.map(async c=>{
+      const lv=await levelsFor(c).catch(()=>null);
+      Lby[c]=dynLevels(c,lv,pxOf(c));}));
+    if(!box.isConnected)return;
+    box.innerHTML=codes.map(code=>{
+      const s=window.M&&M.stocks[code],px=pxOf(code),L=Lby[code];
+      const list=alerts.filter(a=>a.code===code);
+      const on=list.filter(a=>a.enabled&&!a.done).length;
+      const open=openGroups.has(code);
+      return `<div class="alert-group" data-group="${code}">
+        <div class="alert-group-head">
+          <button type="button" class="alert-group-title" data-group-toggle="${code}" aria-expanded="${open}">
+            ${open?"▾":"▸"} <b>${code} ${esc2(s?s.name:"")}</b>
+            <span class="small muted">現價 ${isFinite(px)?F(px,2):"—"}${L?" · "+zoneState(px,L):""} · ${on}/${list.length} 個啟用中</span></button>
+          <span class="alert-actions">
+            <button type="button" class="btn" data-group-auto="${code}">🤖 新手自動</button>
+            <button type="button" class="btn" data-group-add="${code}">＋觸發時機</button>
+            <button type="button" class="btn" data-group-del="${code}">刪除群組</button></span>
+        </div>
+        ${open?`<div class="alert-group-body">
+          ${L?`<div class="small muted">目前浮動區間：買入區 ${F(L.buyLo,2)}–${F(L.buyHi,2)} · 追價上限 ${F(L.chase,2)} · 停利1 ${F(L.tp1,2)} · 目標 ${F(L.tp2,2)} · 停損 ${F(L.stop,2)}（會隨最新價更新）</div>`:""}
+          ${list.map(a=>`<div class="alert-trigger">
+            <span class="small">${esc2(triggerLabel(a,L))}
+              ${a.done?'<span class="tag sample">已提醒過</span>':a.enabled?'<span class="tag buy">等待中</span>':'<span class="tag sample">已停用</span>'}
+              <span class="muted">${a.repeat?"· 每次進出都提醒":"· 只提醒一次"}</span></span>
+            <span class="alert-actions">
+              <button type="button" class="btn" data-alert-toggle="${a.id}" aria-pressed="${a.enabled}">${a.enabled?"停用":"啟用"}</button>
+              ${a.done?`<button type="button" class="btn" data-alert-rearm="${a.id}">再提醒一次</button>`:""}
+              <button type="button" class="btn" data-alert-edit="${a.id}">編輯</button>
+              <button type="button" class="btn" data-alert-del="${a.id}">刪除</button></span>
+            ${editingId===a.id?triggerFormHtml(a,code):""}
+          </div>`).join("")}
+          ${addingTo===code?triggerFormHtml(null,code):""}
+        </div>`:""}
+      </div>`;}).join("");
+    const upd=(id,fn)=>{const arr=loadAlerts();const a=arr.find(x=>x.id===id);
+      if(a){fn(a);saveAlerts(arr);}draw();};
+    box.querySelectorAll("[data-group-toggle]").forEach(b=>b.onclick=()=>{
+      const c=b.dataset.groupToggle;
+      openGroups.has(c)?openGroups.delete(c):openGroups.add(c);draw();});
+    box.querySelectorAll("[data-group-auto]").forEach(b=>b.onclick=()=>
+      addTrigger(b.dataset.groupAuto,"auto"));
+    box.querySelectorAll("[data-group-add]").forEach(b=>b.onclick=()=>{
+      addingTo=b.dataset.groupAdd;editingId=null;
+      openGroups.add(addingTo);draw();});
+    box.querySelectorAll("[data-group-del]").forEach(b=>b.onclick=()=>{
+      const c=b.dataset.groupDel;
+      saveAlerts(loadAlerts().filter(a=>a.code!==c));
+      openGroups.delete(c);draw();toast(c+" 提醒群組已刪除");});
+    box.querySelectorAll("[data-alert-toggle]").forEach(b=>b.onclick=()=>
+      upd(b.dataset.alertToggle,a=>{a.enabled=!a.enabled;
+        if(a.enabled){a.done=false;a.armed=true;delete a.lastState;}
+        toast(a.enabled?"好，條件到了會提醒你":"已停用這個觸發時機");}));
+    box.querySelectorAll("[data-alert-rearm]").forEach(b=>b.onclick=()=>
+      upd(b.dataset.alertRearm,a=>{a.done=false;a.enabled=true;a.armed=true;
+        delete a.lastState;toast("好，條件到了會再提醒你");checkAlerts();}));
+    box.querySelectorAll("[data-alert-del]").forEach(b=>b.onclick=()=>{
+      saveAlerts(loadAlerts().filter(a=>a.id!==b.dataset.alertDel));
+      draw();toast("觸發時機已刪除");});
+    box.querySelectorAll("[data-alert-edit]").forEach(b=>b.onclick=()=>{
+      editingId=editingId===b.dataset.alertEdit?null:b.dataset.alertEdit;
+      addingTo=null;draw();});
+    box.querySelectorAll("[data-edit-cancel]").forEach(b=>b.onclick=()=>{
+      editingId=null;addingTo=null;draw();});
+    box.querySelectorAll("[data-edit-form]").forEach(f=>f.onsubmit=e=>{
+      e.preventDefault();
+      const el=n=>f.elements.namedItem(n);
+      const key=f.dataset.editForm,type=el("type").value,
+        price=parseFloat(el("price").value),repeat=el("repeat").value==="1",
+        enabled=el("enabled").checked;
+      if((type==="below"||type==="above")&&(!isFinite(price)||price<=0)){
+        toast("自訂固定價請填價格，例如 2100");el("price").focus();return;}
+      if(key.startsWith("new-")){
+        const code=key.slice(4);
+        if(addTrigger(code,type,price)){
+          const arr=loadAlerts();const a=arr[arr.length-1];
+          if(a){a.repeat=repeat;a.enabled=enabled;saveAlerts(arr);}
+          addingTo=null;draw();}
+      }else{
+        upd(key,a=>{a.type=(type==="below"||type==="above")?"price":type;
+          a.dir=(type==="below"||type==="above")?type:undefined;
+          a.price=(type==="below"||type==="above")?price:undefined;
+          a.repeat=repeat;a.enabled=enabled;a.done=false;a.armed=true;
+          delete a.lastState;});
+        editingId=null;toast("觸發時機已更新，之後依新設定與浮動區間提醒");}
+      checkAlerts();});
+  }
+  draw();card._draw=draw;window.__alertRedraw=draw;
 }
 setInterval(renderAlertUI,2000);
 
@@ -2731,14 +2925,14 @@ document.addEventListener("click",e=>{const aw=e.target.closest("[data-add-watch
   else compareSet.add(code);
   renderCompare();
   qa("[data-compare]").forEach(b=>{const on=compareSet.has(b.dataset.compare);
-    b.textContent=on?"✓ 比較中":"＋比較";b.classList.toggle("on",on);});
+    b.textContent=on?"✓":"＋";b.title=on?"比較中，再點取消":"加入比較";b.setAttribute("aria-label",b.title);b.classList.toggle("on",on);});
 },true);
 /* inject compare buttons into value rows after each render */
 new MutationObserver(()=>{qa("#valueRows .cand-row").forEach(row=>{
   if(row.querySelector("[data-compare]"))return;
-  const b=document.createElement("button");b.type="button";b.className="btn compare-btn";
+  const b=document.createElement("button");b.type="button";b.className="btn icon-btn compare-btn";
   b.dataset.compare=row.dataset.stock;
-  b.textContent=compareSet.has(row.dataset.stock)?"✓ 比較中":"＋比較";
+  b.textContent=compareSet.has(row.dataset.stock)?"✓":"＋";b.title=compareSet.has(row.dataset.stock)?"比較中，再點取消":"加入比較";b.setAttribute("aria-label",b.title);
   row.appendChild(b);});}).observe(q("#valueRows"),{childList:true});
 
 /* --- stock detail: add-to-watch state + alert shortcut --- */
@@ -2747,13 +2941,11 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn)return;
   syncWatchButtons();
   btn.onclick=ev=>{ev.preventDefault();ev.stopPropagation();toggleWatch(code,"個股詳情");};
   if(btn.dataset.enh===code)return;btn.dataset.enh=code;
-  const ab=document.createElement("button");ab.type="button";ab.textContent="🔔 提醒我（掛單價建議）";
+  const ab=document.createElement("button");ab.type="button";ab.textContent="🔔";ab.className="icon-btn";ab.title="設定提醒（看掛單參考）";ab.setAttribute("aria-label",ab.title);
   ab.onclick=()=>{closeSheet();openReminderFor(code);};
   btn.parentNode.appendChild(ab);
-  const plan=document.createElement("div");plan.className="detail-plan";plan.dataset.plan=code;
-  plan.innerHTML=planHtml(code,null,lvCache[code]||null);
-  btn.parentNode.after(plan);
-  levelsFor(code).then(lv=>{if(plan.isConnected)plan.innerHTML=planHtml(code,null,lv);}).catch(()=>{});
+  /* z28: beginner order reference only while setting a notification,
+     not permanently on the detail sheet / watch rows. */
 }).observe(q("#sheetBox"),{childList:true,subtree:true});
 
 /* --- tide: reset view + replay speed/step/latest, 2 aligned rows --- */
