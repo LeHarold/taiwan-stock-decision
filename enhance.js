@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z24";
+window.__enhanceLoaded="20261222z25";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -975,7 +975,7 @@ function renderParity(){
       <div class="card"><h3>主題熱度 A–D</h3><p class="small muted">分級：A＝買超＋漲≥2%＋買超家數≥60%；B＝買超且上漲；C＝買超但下跌；D＝賣超。依等級再依金額排序，B 金額可能大於 A。</p>
         ${hasA?"":`<p>${hl("今日無 A 級主題","warn")}，不硬湊。</p>`}
         <div class="rows">${themes.slice(0,8).map(t=>`<div class="row" data-sector="${esc2(t.name)}" role="button" tabindex="0" aria-label="${esc2(t.name)} 主題熱度 ${t.grade} 級">
-          <span class="theme-main"><span class="grade ${t.grade} score-tap"${scoreAttr(themeGradeInfo(t))} aria-label="主題熱度 ${t.grade} 級，點看怎麼分">${t.grade}</span><span class="theme-name">${esc2(t.name)}</span>
+          <span class="theme-main"><span class="grade ${t.grade} score-tap"${scoreAttr(themeGradeInfo(t))} aria-label="主題熱度 ${t.grade} 級，點看怎麼分"><span class="grade-letter">${t.grade}</span></span><span class="theme-name">${esc2(t.name)}</span>
           <div class="sub">${t.grade==="A"?"買超＋漲≥2%＋家數≥60%":t.grade==="B"?"買超、股價跟上（未達 A）":t.grade==="C"?"買超、股價未動（潛伏）":"賣超/退潮，避開"} · ${t.buy}/${t.total} 檔買超 · ${SF(t.pct,1)}%</div></span>
           <b class="mono ${CL(t.amt)}">${YI(t.amt)}</b></div>`).join("")}</div>
       </div>
@@ -1003,7 +1003,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z24。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z25。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);

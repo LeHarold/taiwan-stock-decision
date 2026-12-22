@@ -1178,3 +1178,21 @@ div.row[data-stock],div.row[data-sector]{cursor:pointer}
   white-space:normal!important;overflow:visible!important;
   text-overflow:clip!important;overflow-wrap:anywhere;
   word-break:break-word;line-height:1.45}
+
+/* ===== z25: theme A-D grade badge small square, centered =====
+   .score-tap{display:inline-block} overrode .grade inline-grid
+   place-items:center, so letter sat top-left in a wide-looking box.
+   User: dotted underline is fine -- keep it on the letter itself. */
+.theme-main{display:grid;grid-template-columns:28px minmax(0,1fr);
+  column-gap:8px;row-gap:2px;align-items:center;flex:1 1 auto;min-width:0}
+.theme-main .grade{grid-column:1;grid-row:1}
+.theme-main .theme-name{grid-column:2;grid-row:1;align-self:center;line-height:1.35}
+.theme-main .sub{grid-column:2;grid-row:2;flex:none}
+.grade,.grade.score-tap{display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;min-width:28px;max-width:28px;min-height:28px;
+  padding:0;margin:0;flex:none;box-sizing:border-box;border-radius:8px;
+  font-size:.95rem;font-weight:800;line-height:1;text-align:center;
+  text-decoration:none;vertical-align:middle}
+.grade .grade-letter{display:inline-block;line-height:1;
+  text-decoration:underline dotted;text-underline-offset:3px;
+  text-decoration-thickness:1.5px}

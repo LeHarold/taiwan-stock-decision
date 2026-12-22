@@ -394,3 +394,9 @@
 - 文案縮短為「距上緣 +0.6% · 距目標 +17.0%」（已高於目標時「距上緣 X% · 已高於目標 Y%」）；正負號意義與錨點日期保留在 bar 資訊 sheet 與 aria-label。
 - CSS：.pbar-state flex-wrap、mark 可換行（flex 0 1 auto、white-space normal）、.pbar-dist flex 1 1 auto min-width 0 max-width 100% white-space normal overflow visible overflow-wrap anywhere；.pbar/.pbar-slot/.cand-main max-width 100% box-sizing。
 - 資產 20261222z24、SW v51。JS 語法檢查與 live 驗證見本輪報告。
+
+## 2026-12-22z25 主題熱度 A–D 徽章尺寸/對齊（公開版 only）
+- 使用者截圖：紅色 A 徽章過大、字母靠左上、字母下虛線。使用者其後表示「有底線沒問題」，故虛線保留，只修尺寸/對齊。
+- 根因：.score-tap{display:inline-block} 覆蓋 .grade 的 inline-grid place-items:center，字母不再置中。
+- 修：徽章固定 28×28 小方框、inline-flex 置中、字級 .95rem；字母包 .grade-letter 保留 dotted underline；主題列改 grid（28px 徽章欄＋名稱/說明欄），說明對齊名稱欄、金額右欄不變。
+- 資產 20261222z25、SW v52。JS 語法檢查與 live 驗證見本輪報告。
