@@ -304,3 +304,9 @@
 - 實測：線上四檔與本地 z11 md5 一致（enhance 有載入、footer parity z11；「page-z11」非程式內標記）；Worker health/intraday/CORS/preflight 皆正常，盤中回加權/2330/3680 即時價；jsdom DOM 模擬（注入 fetch）開頁 5 秒 pill 顯示「盤中 MIS 更新」、5 檔優先集入帳、無 script error。乾淨環境可運作，真瀏覽器失效指向本機狀態：backendOptOut=1 或舊 apiBase 會讓 BACKEND.base 為空/錯誤、盤中永不輪詢；舊 apiToken 讓公開端點帶 Authorization 觸發 preflight；首次輪詢時 M 未載入只有優先 5 檔，價值池要等下一輪 45 秒。
 - 修：(1) 靜態 HTML 常駐「即時診斷」pill（不靠 enhance 載入）：顯示版本、enhance ✓/✗、後端 host、盤中檔數、更新時間、最後狀態與錯誤，window error 也寫入——卡住時看得到卡在哪；(2) 公開端點（intraday/health/snapshot/sector-history/bootstrap）不帶 Authorization，且 base 為空/opt-out 時改用預設 Worker（opt-out 只停紀錄同步，不停公開盤中價）；(3) intraday 失敗且 base 非預設時自動改打預設 Worker 一次，失敗 15 秒重試；(4) loadMarket 完成後立即重輪詢，價值/觀察代號馬上進盤中；(5) enhance 載入即回報診斷 pill。
 - 資產 20261222z12、SW v39。JS 語法全過；推送後以線上檔案＋DOM 模擬（含 opt-out 情境）驗證。
+
+## 2026-12-22z13 盤中 bulk 44 檔卡 60 秒（0 套用）修正
+- 診斷：fetching 44 檔卡滿 60 秒、0 applied——價值 bulk 集一次 44 檔打 MIS，整批等最慢/逾時，前端什麼都套用不了。
+- 前端拆批：優先集先抓（上限 5 檔：加權/櫃買指數＋個股詳情/搜尋＋觀察/持股），其餘每 8 檔一批平行抓（最多 2 批同時，MIS 對 3+ 同時請求限流，實測 2 並發 44/44 套用），每批到就 apply＋render＋診斷 pill 顯示 applied 檔數與批次進度；單批失敗不擋其他批（下輪 45 秒補），全部失敗且無舊價才 15 秒重試；預設後端 fallback 補上 45 秒 timeout（原無 timeout 可永久卡住）；單批 timeout 60→45 秒。
+- Worker 逐檔快取：每檔 Cache API（s-maxage=40）＋isolate 記憶體快取（40 秒新鮮、MIS 失敗時 5 分鐘內 stale 備援並標 stale）；miss 才打 MIS、每 8 檔平行 chunk、35 秒 abort；回應含 requested/cache_hits/stale_served/mis_chunks/mis_failed_chunks。重複輪詢與重疊名單多數命中快取，不再整批重打 MIS。
+- 資產版本 20261222z13、SW cache v40。JS 語法全過（enhance＋index 內嵌＋sw＋worker）；live 驗證待父層實開（子代理無瀏覽器），Worker 以 API 實測 cache_hits。

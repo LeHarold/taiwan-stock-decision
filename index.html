@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z12"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z13"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2055,7 +2055,7 @@ function renderBackendUI(msg){
 
 /* Always-visible intraday diagnostic: survives enhance.js failing to load,
    so a stuck page shows WHERE it is stuck instead of silently showing close. */
-window.__intraDbg={ver:"20261222z12",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z13",enhance:false,last:"init",err:"",count:0,at:""};
 function intraDebug(msg,err){
   var d=window.__intraDbg; if(msg)d.last=msg; if(err!=null)d.err=err;
   d.count=Object.keys(BACKEND.intraday||{}).length;
@@ -2134,24 +2134,36 @@ function pollIntraday(force){
      mark backend offline just because MIS is slow. */
   var all=[];try{all=intradayCodes();}catch(e){all=[];}
   var prio={};["tse:t00","otc:o00"].forEach(function(x){prio[x]=1});
-  state.holdings.concat(state.watch).forEach(function(w){
-    var st=M.stocks[w.code];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+w.code]=1;});
-  Object.keys(__intraExtra).forEach(function(c){
-    var st=M.stocks[c];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+c]=1;});
   if(detail&&detail.code){var ds=M.stocks[detail.code];
     prio[(ds&&ds.market==="上櫃"?"otc:":"tse:")+detail.code]=1;}
-  var first=Object.keys(prio),rest=all.filter(function(x){return!prio[x]});
+  Object.keys(__intraExtra).forEach(function(c){
+    var st=M.stocks[c];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+c]=1;});
+  state.holdings.concat(state.watch).forEach(function(w){
+    var st=M.stocks[w.code];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+w.code]=1;});
+  /* Priority first (max 5: indices + detail/search + watch/holdings),
+     then the rest in parallel chunks of 8. A single 44-symbol MIS bulk
+     request timed out at 60s with 0 applied; small batches apply (and
+     render) as each arrives, so slow batches never block the rest. */
+  var prioList=Object.keys(prio);
+  var first=prioList.slice(0,5);
+  var rest=prioList.slice(5).concat(all.filter(function(x){return!prio[x]}));
+  var batches=[first];
+  for(var bi=0;bi<rest.length;bi+=8)batches.push(rest.slice(bi,bi+8));
+  batches=batches.filter(function(b){return b.length});
+  var applied=0,batchDone=0,batchFailed=0,appliedSet={};
   function apply(d){
     var got=0;
     (d.items||[]).forEach(function(it){
       if(it&&it.symbol&&typeof it.price==="number"&&isFinite(it.price)){
-        BACKEND.intraday[it.symbol]=it;got++;}});
+        BACKEND.intraday[it.symbol]=it;got++;
+        if(!appliedSet[it.symbol]){appliedSet[it.symbol]=1;applied++;}}});
     BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
-    BACKEND.intradayNote=got?"盤中 MIS "+got+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
+    var total=Object.keys(BACKEND.intraday).length;
+    BACKEND.intradayNote=total?"盤中 MIS "+total+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
     if(got){BACKEND.online=true;var t00=BACKEND.intraday.t00;
       setIntraPill("盤中 MIS "+(t00&&t00.time?t00.time:"")+" 更新");}
     window.__intraDbg.at=new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
-    intraDebug(got?"ok":"no-price","");
+    intraDebug("applied "+applied+" 檔（批次 "+batchDone+"/"+batches.length+"）","");
     /* dispatch FIRST and isolate each render: one throwing renderer must
        never block the overview/value live update (previous failure mode) */
     try{document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}catch(e){}
@@ -2159,28 +2171,56 @@ function pollIntraday(force){
       try{if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();}catch(e){}}
     return got;
   }
-  function fetchSet(list){
-    if(!list.length)return Promise.resolve(0);
+  function fetchBatch(list,idx,retried){
     var path="/api/intraday?symbols="+encodeURIComponent(list.join(","));
-    intraDebug("fetching "+list.length+" 檔…","");
-    return apiFetch(path,null,60000).then(apply).catch(function(e){
-        /* stale saved apiBase / blocked host: retry once on default Worker */
+    intraDebug("fetching batch "+(idx+1)+"/"+batches.length+"（"+list.length+" 檔）…","");
+    return apiFetch(path,null,45000).then(function(d){
+        var got=apply(d);
+        if(!retried&&d.mis_failed_chunks&&got<list.length){
+          intraDebug("batch "+(idx+1)+" MIS 失敗，重試一次","");
+          return new Promise(function(r){setTimeout(r,1000)}).then(function(){return fetchBatch(list,idx,true)});
+        }
+        batchDone++;return got;}).catch(function(e){
+        /* stale saved apiBase / blocked host: retry once on default Worker,
+           with its own timeout (an unbounded fallback fetch hung forever) */
         if(DEFAULT_BACKEND&&BACKEND.base&&BACKEND.base!==DEFAULT_BACKEND){
-          intraDebug("改用預設後端重試",String(e&&e.message||e).slice(0,60));
-          return fetch(DEFAULT_BACKEND+path,{headers:{"Accept":"application/json"}})
-            .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
-            .then(apply);
+          intraDebug("改用預設後端重試 batch "+(idx+1),String(e&&e.message||e).slice(0,60));
+          var ctrl=("AbortController" in window)?new AbortController():null;
+          var t=setTimeout(function(){if(ctrl)ctrl.abort()},45000);
+          return fetch(DEFAULT_BACKEND+path,{headers:{"Accept":"application/json"},
+              signal:ctrl?ctrl.signal:undefined})
+            .then(function(r){clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()},
+                  function(err){clearTimeout(t);throw err})
+            .then(function(d){batchDone++;return apply(d)});
         }
         throw e;
       }).catch(function(e){
-        intraDebug("fetch-failed",String(e&&e.message||e).slice(0,80));
-        if(!Object.keys(BACKEND.intraday).length)setIntraPill("盤中 MIS 重試中…");
-        console.warn("intraday fetch",e);
-        setTimeout(function(){pollIntraday(true)},15000);
+        batchDone++;batchFailed++;
+        intraDebug("batch "+(idx+1)+" failed（已套用 "+applied+" 檔）",String(e&&e.message||e).slice(0,80));
+        console.warn("intraday batch",idx,e);
         return 0;});
   }
-  fetchSet(first).then(function(){return fetchSet(rest)}).then(function(){
+  var run=batches.length?fetchBatch(batches[0],0):Promise.resolve(0);
+  run.then(function(){
+    /* remaining chunks of 8 in parallel, max 2 concurrent: MIS throttles
+       3+ simultaneous requests (measured 3/5 chunks timing out), while
+       2 concurrent applied 44/44. Each batch applies on arrival. */
+    var queue=batches.slice(1).map(function(b,i){return {b:b,i:i+1}});
+    function worker(){
+      var job=queue.shift(); if(!job)return Promise.resolve();
+      return fetchBatch(job.b,job.i).then(worker);
+    }
+    return Promise.all([worker(),worker()]);
+  }).then(function(){
     __pollBusy=false;
+    if(batchFailed&&!applied&&!Object.keys(BACKEND.intraday).length){
+      setIntraPill("盤中 MIS 重試中…");
+      setTimeout(function(){pollIntraday(true)},15000);
+    }else if(batchFailed){
+      intraDebug("done applied "+applied+" 檔，"+batchFailed+" 批次失敗下輪補","");
+    }else{
+      intraDebug("done applied "+applied+" 檔","");
+    }
     if(__pollQueued){__pollQueued=false;pollIntraday(true);}
   }).catch(function(){__pollBusy=false;});
 }
@@ -2313,7 +2353,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z12",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z13",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2567,5 +2607,5 @@ if((BACKEND.base||DEFAULT_BACKEND)&&inTradingWindow())startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z12"></script></body>
+<script src="enhance.js?v=20261222z13"></script></body>
 </html>
