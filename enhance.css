@@ -920,3 +920,11 @@ text.axis-title{paint-order:stroke;stroke:var(--panel);
 html[data-theme=light] text.b-label,html[data-theme=dark] text.b-label,
 text.b-label{stroke:rgba(0,0,0,.18);stroke-width:1.6px}
 circle.bub{stroke-width:1.4}
+
+/* ===== 2026-12-22w tide decisive: hint wraps, quadrant plain text ===== */
+.tide-ctl-row{flex-wrap:wrap}
+#tidePanHint{flex:1 1 100%;order:9;white-space:normal;overflow:visible;
+  text-overflow:clip;line-height:1.5}
+text.q-label{font-size:15px;font-weight:700;pointer-events:none;
+  paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.q-pill{display:none!important}

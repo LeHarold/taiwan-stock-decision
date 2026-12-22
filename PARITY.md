@@ -214,3 +214,12 @@
 - 雙擊錨點精準：錨點改以 svg 實際 rendered rect 的比例計算（計入 margin/border）、縮放後強制 reflow 再設 scroll（避免被舊 scroll 範圍 clamp 偏移）、雙擊錨點取兩次點擊中點；pinch 同步 reflow。
 - 附帶：enhanceTide 加資料簽名 guard，避免自身 appendChild mutation 無限重排；observer debounce 350→60ms 減少未排版閃爍。
 - 資產版本 20261222v、SW cache v24。未 live 瀏覽器截圖複查（子代理無瀏覽器，需父層實開手機寬度與空間並排比＋實測雙擊錨點）。
+
+## 2026-12-22w 潮汐決定性修正（中心重疊根因/象限/邊緣/提示/雙擊錨點）
+- 根因：index.html 兩份 renderSectors（hoisting 後者生效、編輯漂移）＋ enhanceTide 資料簽名 guard：canUpdate 原地更新把泡泡 cx/cy 重置回資料位置後，簽名相同便跳過重排，中心回到未排版重疊狀態。已刪除第一份死碼 renderSectors（只留一份）；guard 改為簽名相同且泡泡仍在排版位置才跳過；observer 監聽 cx/cy/r。
+- 半徑 20+√×46 → 16+√×40，碰撞分離 92%→100% 相切距離、迭代 240→400、彈簧 0.018→0.01、跨軸容許 10→18；標籤只標成交金額前 16 大（其餘看清單），門檻 r≥32 三行、≥25 兩行。真資料模擬（20 日回放池）：最差中心距比 0.95（舊 0.81）、覆蓋率約 26%。
+- 邊緣：泡泡完整夾擠在圖框（plot rect）內，不再溢出邊緣。
+- 象限標籤：純色文字置於泡泡與標籤最上層＋光暈；enhance 主動移除任何 .q-pill 殘留，CSS 強制隱藏。
+- 工具列提示：hint 改整列換行顯示，不再 nowrap ellipsis 截斷。
+- 雙擊/pinch 錨點：改精確數學（svg 寬=clientWidth×zoom）計算內容比例、clamp scroll 範圍、rAF 二次校正，避免舊 rect 比例漏 offset 與 pre-zoom scroll clamp 偏移。
+- 資產版本 20261222w、SW cache v25。JS 語法全過（enhance＋index 內嵌 5 段）；未 live 瀏覽器截圖複查（需父層實開）。
