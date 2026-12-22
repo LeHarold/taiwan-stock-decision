@@ -410,3 +410,8 @@
 - 全分頁檢查調整：搜尋 placeholder 白話範例、價值頁說明改切換/提醒用法、總覽行動清單改先看建議掛單價、觀察頁空狀態教學、按鈕 ≥44px 與 focus-visible、手機掛單三欄改單欄不裁切。
 - 資產 20261222z26、SW v53。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：價值/詳情/地圖/觀察 ★ 再點取消、提醒預覽與一鍵預設、通知文案）。
 - 仍差：無新聞資料源（狀態提醒不含新聞，已明示）；提醒僅頁面開啟/背景分頁檢查，瀏覽器完全關閉不推播；空間版依指示未同步。
+
+## 2026-12-22z27 星號點擊誤觸卡片跳轉修正（公開版 only）
+- 根因：hash 深連結 capture handler（enhance.js）排除清單漏了 `[data-add-watch]`/`[data-remind]`，且它比星號 handler 先註冊，點 ☆/★/🔔 時先把 hash 改成 `#/stock/<代號>`（卡片導航），星號的 stopPropagation 來不及擋。
+- 修：hash handler 排除 data-add-watch/data-remind/batchWatch/mapAddWatch/addWatchBtn；星號/提醒 handler 加 stopImmediatePropagation；index.html 開股 handler 同步排除星號/提醒/比較；批次/地圖星號 onclick 加 preventDefault+stopPropagation。
+- 資產 20261222z27、SW v54。

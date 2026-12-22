@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z26";
+window.__enhanceLoaded="20261222z27";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -1047,12 +1047,12 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z26。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z27。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
   const bw=q("#batchWatch");
-  if(bw)bw.onclick=()=>{const allOn=bigTop.every(x=>isWatching(x.code));
+  if(bw)bw.onclick=e=>{e.preventDefault();e.stopPropagation();const allOn=bigTop.every(x=>isWatching(x.code));
     if(allOn){const codes=new Set(bigTop.map(x=>x.code));
       state.watch=state.watch.filter(w=>!codes.has(w.code));}
     else bigTop.forEach(x=>{if(!isWatching(x.code))
@@ -1634,7 +1634,7 @@ function showMapInfo(c){
       <button type="button" data-stock="${c.code}">看個股 K 線</button>
       <button type="button" id="mapAddWatch" data-code="${c.code}">${watchBtnLabel(isWatching(c.code))}</button><button type="button" data-remind="${c.code}">🔔 提醒我</button></div>`;
   syncWatchButtons();
-  q("#mapAddWatch").onclick=()=>toggleWatch(c.code,"產業地圖");
+  q("#mapAddWatch").onclick=e=>{e.preventDefault();e.stopPropagation();toggleWatch(c.code,"產業地圖");};
 }
 function selectMap(code,all){mapSel=code;renderMap();
   const c=(all||mapCompanies()).find(x=>x.code===code);if(c)showMapInfo(c);}
@@ -2302,7 +2302,10 @@ function goTab(id){if(id==="about"){window.openSettings();setHash("#/settings");
   const b=q(`nav.bottom button[data-tab="${id}"]`);if(b)b.click();}
 qa("nav.bottom button").forEach(b=>b.addEventListener("click",()=>setHash("#/"+b.dataset.tab)));
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-barinfo],[data-compare],[data-no-stock],.sig-badge,.score-tap,.bar-tap,#compareBar"))return;
+  /* Star/remind/compare/bar controls inside a [data-stock] card must never
+     navigate: this capture handler runs before the star handler below, so
+     excluding them here is what stops the hash changing to #/stock/<code>. */
+  if(e.target.closest("[data-barinfo],[data-compare],[data-add-watch],[data-remind],[data-no-stock],.sig-badge,.score-tap,.bar-tap,#compareBar,#batchWatch,#mapAddWatch,#addWatchBtn"))return;
   const st=e.target.closest("[data-stock]");
   if(st&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setHash("#/stock/"+st.dataset.stock);},true);
 function applyHash(){const h=location.hash.replace(/^#\/?/,"");
@@ -2716,10 +2719,10 @@ function renderCompare(){let bar=q("#compareBar");
   };
 }
 document.addEventListener("click",e=>{const aw=e.target.closest("[data-add-watch]");
-  if(aw){e.preventDefault();e.stopPropagation();
+  if(aw){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
     toggleWatch(aw.dataset.addWatch,"價值候選");return;}
   const rm=e.target.closest("[data-remind]");
-  if(rm){e.preventDefault();e.stopPropagation();openReminderFor(rm.dataset.remind);return;}
+  if(rm){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();openReminderFor(rm.dataset.remind);return;}
   const cb=e.target.closest("[data-compare]");
   if(!cb)return;e.preventDefault();e.stopPropagation();
   const code=cb.dataset.compare;
