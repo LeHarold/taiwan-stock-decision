@@ -159,6 +159,100 @@ async function intraday(entries, ctx, opts = {}) {
     mis_chunks: chunks.length, mis_failed_chunks: failedChunks, items };
 }
 
+/* Stock history (K-line bars) — OTC detail previously relied on public
+   CORS proxies for TPEx and failed in the browser (3680 查無足夠歷史資料),
+   while TPEx itself answers fine server-side. Worker fetches TPEx
+   tradingStock month by month (13 months), TWSE STOCK_DAY for listed,
+   and falls back to Yahoo chart (.TWO for OTC / .TW for listed).
+   Bars: {date:"YYYY-MM-DD",vol(lots),open,high,low,close}, ascending. */
+const HIST_MEM=new Map(); // "otc:3680:20261222" -> {at,data}
+function taipeiYmd(){return new Date(Date.now()+8*3600e3).toISOString().slice(0,10).replace(/-/g,"");}
+function histNum(v){const n=parseFloat(String(v??"").replace(/,/g,""));return Number.isFinite(n)?n:null;}
+async function fetchJsonT(url,ms,headers={}){
+  const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),ms);
+  try{const r=await fetch(url,{signal:ctrl.signal,headers:{"User-Agent":"Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)",...headers}});
+    if(!r.ok)throw new Error("HTTP "+r.status);return await r.json();}
+  finally{clearTimeout(t);}
+}
+function monthStarts(n){const now=new Date(Date.now()+8*3600e3);const out=[];
+  for(let i=n-1;i>=0;i--){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
+    out.push({y:d.getUTCFullYear(),m:d.getUTCMonth()+1});}return out;}
+async function pool(items,limit,fn){const out=new Array(items.length);let idx=0;
+  const work=async()=>{while(idx<items.length){const i=idx++;out[i]=await fn(items[i]).catch(()=>null);}};
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},work));return out;}
+function rocBar(r,volDiv){const p=String(r?.[0]||"").split("/");if(p.length!==3)return null;
+  const b={date:(+p[0]+1911)+"-"+p[1].padStart(2,"0")+"-"+p[2].padStart(2,"0"),
+    vol:(histNum(r[1])??0)/volDiv,open:histNum(r[3]),high:histNum(r[4]),low:histNum(r[5]),close:histNum(r[6])};
+  return b.close!=null?b:null;}
+function cleanBars(bars){const seen=new Map();
+  for(const b of bars||[])if(b&&b.close!=null)seen.set(b.date,b);
+  return [...seen.values()].sort((a,b)=>a.date<b.date?-1:1);}
+async function tpexHistory(code){
+  const months=monthStarts(13);
+  const res=await pool(months,4,async({y,m})=>{
+    const ds=`${y}/${String(m).padStart(2,"0")}/01`;
+    const d=await fetchJsonT("https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code="+
+      encodeURIComponent(code)+"&date="+ds+"&id=&response=json",15000);
+    return (d?.tables?.[0]?.data||[]).map(r=>rocBar(r,1));});
+  return cleanBars(res.flat());
+}
+async function twseHistory(code){
+  const months=monthStarts(13);
+  const res=await pool(months,4,async({y,m})=>{
+    const ds=`${y}${String(m).padStart(2,"0")}01`;
+    const d=await fetchJsonT("https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date="+ds+
+      "&stockNo="+encodeURIComponent(code)+"&response=json",15000);
+    return d?.stat==="OK"?(d.data||[]).map(r=>rocBar(r,1000)):[];});
+  return cleanBars(res.flat());
+}
+async function yahooHistory(code,suffix){
+  const sym=code+suffix;
+  const d=await fetchJsonT("https://query1.finance.yahoo.com/v8/finance/chart/"+
+    encodeURIComponent(sym)+"?range=13mo&interval=1d",15000);
+  const r=d?.chart?.result?.[0];if(!r?.timestamp)return[];
+  const q=r.indicators?.quote?.[0]||{};const bars=[];
+  r.timestamp.forEach((ts,i)=>{const close=q.close?.[i];if(close==null)return;
+    bars.push({date:new Date((ts+8*3600)*1000).toISOString().slice(0,10),
+      vol:(q.volume?.[i]||0)/1000,open:q.open?.[i]??close,high:q.high?.[i]??close,
+      low:q.low?.[i]??close,close});});
+  return cleanBars(bars);
+}
+async function stockHistory(code,market,ctx){
+  const key=`${market}:${code}:${taipeiYmd()}`;
+  const mem=HIST_MEM.get(key);
+  if(mem&&Date.now()-mem.at<1800e3)return{...mem.data,cached:true};
+  try{const hit=await caches.default.match(`https://history-cache.local/${key}`);
+    if(hit){const data=await hit.json();HIST_MEM.set(key,{at:Date.now(),data});
+      return{...data,cached:true};}}catch(_){}
+  /* OTC: Yahoo .TWO first — TPEx tradingStock measured 24-26s for 13
+     months (single month can time out at 30s) and lags a day, while
+     Yahoo answered in <1s incl. today and matched TPEx closes
+     (3680 12/21 377.50 both). TPEx official stays as fallback.
+     Source is returned and labelled in the UI either way. */
+  const tries=market==="otc"
+    ?[["Yahoo Finance .TWO",()=>yahooHistory(code,".TWO")],["TPEx 櫃買 tradingStock",()=>tpexHistory(code)]]
+    :market==="tse"
+    ?[["TWSE 證交所 STOCK_DAY",()=>twseHistory(code)],["Yahoo Finance .TW",()=>yahooHistory(code,".TW")]]
+    :[["Yahoo Finance .TWO",()=>yahooHistory(code,".TWO")],["TWSE 證交所 STOCK_DAY",()=>twseHistory(code)],
+      ["TPEx 櫃買 tradingStock",()=>tpexHistory(code)],["Yahoo Finance .TW",()=>yahooHistory(code,".TW")]];
+  let best=null;const attempts=[];
+  for(const[source,fn]of tries){
+    let bars=[];try{bars=await fn();}catch(e){attempts.push(source+": "+String(e).slice(0,80));continue;}
+    attempts.push(source+": "+bars.length+" bars");
+    if(!best||bars.length>best.bars.length)best={source,bars};
+    if(bars.length>=60)break;
+  }
+  const data={code,market:market==="auto"?(best&&/TPEx|TWO/.test(best.source)?"otc":"tse"):market,
+    source:best?.source||null,count:best?.bars.length||0,bars:best?.bars||[],
+    attempts,fetched_at:new Date().toISOString()};
+  if(data.count>=20){HIST_MEM.set(key,{at:Date.now(),data});
+    try{const put=caches.default.put(`https://history-cache.local/${key}`,
+      new Response(JSON.stringify(data),{headers:{"Content-Type":"application/json","Cache-Control":"s-maxage=1800"}}));
+      if(ctx?.waitUntil)ctx.waitUntil(put.catch(()=>{}));else put.catch(()=>{});}catch(_){}}
+  return data;
+}
+
+
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
@@ -194,6 +288,14 @@ export default {
           }).filter(Boolean).slice(0, 120);
         if (!entries.length) return json(req, { error: "symbols required, e.g. ?symbols=2330,otc:3680,tse:t00" }, 400);
         return json(req, await intraday(entries, ctx, {}));
+      }
+      if (u.pathname === "/api/history") {
+        const code=(u.searchParams.get("code")||"").trim();
+        const market=(u.searchParams.get("market")||"auto").trim();
+        if(!/^[0-9A-Za-z]{4,6}$/.test(code)||!["otc","tse","auto"].includes(market))
+          return json(req,{error:"code and market=otc|tse|auto required, e.g. ?code=3680&market=otc"},400);
+        const data=await stockHistory(code,market,ctx);
+        return json(req,data,data.count>=20?200:404);
       }
       if (u.pathname === "/api/records" && req.method === "GET") {
         const denied = recordsAuth(req, env); if (denied) return denied;

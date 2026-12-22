@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z16"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z17"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -982,42 +982,79 @@ function adviceFor(price,lv){
 
 /* ---------- 歷史 K 線 ---------- */
 var histCache={};
+function loadWorkerHistory(code,market){
+  /* Worker /api/history: TPEx tradingStock server-side (browser CORS
+     proxies failed for OTC, e.g. 3680), Yahoo .TWO/.TW fallback inside
+     the Worker. Returns bars[] or [] — never throws. */
+  if(typeof apiFetch!=="function")return Promise.resolve([]);
+  return apiFetch("/api/history?code="+encodeURIComponent(code)+"&market="+(market||"auto"),null,45000)
+    .then(function(d){
+      var bars=(d&&d.bars)||[];
+      bars=bars.filter(function(b){return b&&isFinite(b.close)})
+        .sort(function(a,b){return a.date<b.date?-1:1});
+      if(bars.length>=20)detail.histSource=(d.source||"Worker")+" · "+bars.length+" 根 · 至 "+bars[bars.length-1].date;
+      return bars;
+    }).catch(function(){return[]});
+}
 function loadHistory(code){
   if(histCache[code])return histCache[code];
   var months=[];var now=taipeiNow();
   for(var i=12;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(ymd(d))}
-  var p=Promise.all(months.map(function(m){
-    return twse("/rwd/zh/afterTrading/STOCK_DAY?date="+m+"&stockNo="+code+"&response=json").catch(function(){return null});
-  })).then(function(results){
-    var bars=[];
-    results.forEach(function(d){
-      if(!d||d.stat!=="OK")return;
-      (d.data||[]).forEach(function(r){
-        var parts=String(r[0]).split("/");
-        var date=(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2];
-        bars.push({date:date,vol:num(r[1])/1000,open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
+  var known=M.stocks[code];
+  var p;
+  if(known&&known.market==="上櫃"){
+    /* Known OTC: Worker TPEx history first (one request, cached),
+       legacy public-proxy TPEx only as last resort. */
+    p=loadWorkerHistory(code,"otc").then(function(bars){
+      return bars.length>=20?bars:loadTpexHistory(code,months);
+    });
+  }else{
+    p=Promise.all(months.map(function(m){
+      return twse("/rwd/zh/afterTrading/STOCK_DAY?date="+m+"&stockNo="+code+"&response=json").catch(function(){return null});
+    })).then(function(results){
+      var bars=[];
+      results.forEach(function(d){
+        if(!d||d.stat!=="OK")return;
+        (d.data||[]).forEach(function(r){
+          var parts=String(r[0]).split("/");
+          var date=(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2];
+          bars.push({date:date,vol:num(r[1])/1000,open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
+        });
+      });
+      bars=bars.filter(function(b){return isFinite(b.close)}).sort(function(a,b){return a.date<b.date?-1:1});
+      if(bars.length>=20){detail.histSource="TWSE 證交所 STOCK_DAY · "+bars.length+" 根 · 至 "+bars[bars.length-1].date;return bars;}
+      return loadWorkerHistory(code,"auto").then(function(wb){
+        return wb.length>=20?wb:loadTpexHistory(code,months);
       });
     });
-    bars=bars.filter(function(b){return isFinite(b.close)}).sort(function(a,b){return a.date<b.date?-1:1});
-    if(bars.length>=20)return bars;
-    return loadTpexHistory(code,months);
-  });
+  }
+  /* Do not cache failures forever: a short/empty result can retry. */
+  p=p.then(function(bars){if(!bars||bars.length<20)delete histCache[code];return bars;},
+           function(e){delete histCache[code];throw e;});
   histCache[code]=p;return p;
 }
 function loadTpexHistory(code,months){
-  return Promise.all(months.map(function(m){
-    var ds=m.slice(0,4)+"/"+m.slice(4,6)+"/01";
-    return fetchViaProxy("https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code="+code+"&date="+ds+"&id=&response=json").catch(function(){return null});
-  })).then(function(results){
-    var bars=[];
-    results.forEach(function(d){
-      var t=d&&d.tables&&d.tables[0];if(!t)return;
-      (t.data||[]).forEach(function(r){
-        var parts=String(r[0]).split("/");
-        bars.push({date:(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2],vol:num(r[1]),open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
+  /* Worker first (TPEx server-side + Yahoo .TWO fallback); public CORS
+     proxies only if the Worker is unreachable. Also used by enhance.js
+     levelsFor() for OTC price bars. */
+  return loadWorkerHistory(code,"otc").then(function(wb){
+    if(wb.length>=20)return wb;
+    return Promise.all(months.map(function(m){
+      var ds=m.slice(0,4)+"/"+m.slice(4,6)+"/01";
+      return fetchViaProxy("https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code="+code+"&date="+ds+"&id=&response=json").catch(function(){return null});
+    })).then(function(results){
+      var bars=[];
+      results.forEach(function(d){
+        var t=d&&d.tables&&d.tables[0];if(!t)return;
+        (t.data||[]).forEach(function(r){
+          var parts=String(r[0]).split("/");
+          bars.push({date:(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2],vol:num(r[1]),open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
+        });
       });
+      bars=bars.filter(function(b){return isFinite(b.close)}).sort(function(a,b){return a.date<b.date?-1:1});
+      if(bars.length>=20)detail.histSource="TPEx 櫃買（公開代理）· "+bars.length+" 根 · 至 "+bars[bars.length-1].date;
+      return bars;
     });
-    return bars.filter(function(b){return isFinite(b.close)}).sort(function(a,b){return a.date<b.date?-1:1});
   });
 }
 function ma(bars,n){return bars.map(function(_,i){if(i<n-1)return NaN;var s=0;for(var j=i-n+1;j<=i;j++)s+=bars[j].close;return s/n})}
@@ -1656,7 +1693,7 @@ function closeSheet(){$("sheet").classList.remove("on")}
 $("sheet").addEventListener("click",function(e){
   if(e.target===$("sheet")||e.target.closest("[data-close]"))closeSheet();
 });
-var detail={code:null,bars:null,mode:"day",range:120,bb:false};
+var detail={code:null,bars:null,mode:"day",range:120,bb:false,histSource:""};
 function weekly(bars){
   var out=[],cur=null,key="";
   bars.forEach(function(b){
@@ -1795,15 +1832,15 @@ function bindChartCrosshair(){
   show(cur); /* 預設顯示最新一根 */
 }
 function openStock(code){
-  detail.code=code;
+  detail.code=code;detail.histSource="";
   if(window.__requestIntraday)window.__requestIntraday([code]);
   var s=M.stocks[code],_it0=intraOf(code);
   openSheet('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">'+esc(code)+" "+esc((s&&s.name)||"")+'</h2><button type="button" class="btn" data-close>關閉</button></div>'
-    +'<p class="small muted">'+esc(sectorOf(code))+(_it0?" · "+esc(intraTag(_it0))+" "+fmt2(_it0.price)+"（"+signFmt(intraPct(_it0,s?s.pct:0),2)+"%）":s?" · 收盤 "+fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）· 資料日 "+dateLabel(M.date):" · 上市收盤檔查無，試抓櫃買歷史")+'</p>'
+    +'<p class="small muted">'+esc(sectorOf(code))+(_it0?" · "+esc(intraTag(_it0))+" "+fmt2(_it0.price)+"（"+signFmt(intraPct(_it0,s?s.pct:0),2)+"%）":s?" · 收盤 "+fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）· 資料日 "+dateLabel(M.date):" · 收盤檔查無，試抓歷史資料")+'</p>'
     +'<div id="detailBody"><span class="spin"></span> 抓取近 13 個月日成交…</div>');
   loadHistory(code).then(function(bars){
     if(detail.code!==code)return;
-    if(!bars||bars.length<20){$("detailBody").innerHTML='<div class="notice err">查無足夠歷史資料（代號可能錯誤，或櫃買代理抓取失敗）。</div>';return}
+    if(!bars||bars.length<20){$("detailBody").innerHTML='<div class="notice err">查無足夠歷史資料（代號可能錯誤，或 TPEx／Yahoo 歷史抓取失敗，請稍後重試）。</div>';return}
     detail.bars=bars;renderDetail();
   }).catch(function(){$("detailBody").innerHTML='<div class="notice err">歷史資料抓取失敗，請稍後重試。</div>'});
 }
@@ -1854,6 +1891,7 @@ function renderDetail(){
       +detail.range+" 根"+(full.length<60?"，MA60 需 60 根才有值":"")+"。</p>":"")
     +'<p class="small muted" style="margin:4px 0 8px">在圖上左右滑動（或滑鼠移動）查每根 K 的開高低收、漲跌幅、量與均線；上下滑動照常捲頁，放開後保留最後一根。</p>'
     +'<div class="legend"><span><i class="dot" style="background:#f0b90b"></i>MA5</span><span><i class="dot" style="background:#4c8dff"></i>MA10</span><span><i class="dot" style="background:#ff8a5c"></i>MA20</span><span><i class="dot" style="background:#b388ff"></i>MA60（日K口徑）'+(detail.bb?" · 布林通道（灰虛線）":"")+'</span></div>'
+    +(detail.histSource?'<p class="small muted" style="margin:4px 0 8px">歷史來源：'+esc(detail.histSource)+'</p>':"")
     +(lv?'<div class="rows" style="margin-top:10px">'
       +'<div class="row"><span class="sub">紀律提示</span><span class="tag '+a.kind+'">'+a.text+"</span></div>"
       +'<div class="row"><span class="sub">買入區 / 追價上限</span><b class="mono">'+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" / "+fmt2(lv.chase)+"</b></div>"
@@ -2021,7 +2059,7 @@ function backendNormalize(u){
   if(fromQ&&fromQ!==BACKEND.base)BACKEND.pendingApi=fromQ;
 })();
 function apiFetch(path,opts,timeout){
-  var pub=/^\/api\/(intraday|health|snapshot|sector-history|bootstrap)/.test(path);
+  var pub=/^\/api\/(intraday|live|history|health|snapshot|sector-history|bootstrap)/.test(path);
   var base=BACKEND.base||(pub?DEFAULT_BACKEND:"");
   if(!base)return Promise.reject(new Error("no backend"));
   opts=opts||{};
@@ -2093,7 +2131,7 @@ function renderBackendUI(msg){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z16",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z17",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2484,7 +2522,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z16",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z17",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2738,5 +2776,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z16"></script></body>
+<script src="enhance.js?v=20261222z17"></script></body>
 </html>

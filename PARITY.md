@@ -333,3 +333,11 @@
 - 實測 Worker（13:58）：2330 今日最後成交 2,145（13:30，昨收 2,195）、3706 72.30（昨收 69.70）、加權 38,667.49（13:33），date=20261222。MIS 延遲數十秒至約 1 分鐘，文案未宣稱零延遲。
 - 資產版本 20261222z16、SW cache v43。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；helper 單元模擬（盤中/收盤後/週末 pill 與標籤、日期過濾）通過。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：觀察 2330/3706 應 2,145/72.30＋最後成交 13:30、pill 一行、家數/成交標 12/21、價值/策略/搜尋/詳情即時價）。
 - 仍差：溫度/籌碼/族群彙總仍為收盤定版口徑（已標資料日，非即時重算）；提醒僅頁面開啟時檢查；空間版未同步 z12–z16 即時功能。
+
+## 2026-12-22z17 上櫃個股歷史（3680 家登查無足夠歷史資料）修正
+- 症狀（使用者截圖 14:24）：搜尋 3680 家登找得到、最後成交 378.50（+0.26%），但個股詳情顯示「查無足夠歷史資料（櫃買代理抓取失敗）」——上櫃歷史走 allorigins/codetabs 公開 CORS 代理打 TPEx tradingStock，瀏覽器端失敗。
+- 實測：TPEx tradingStock 伺服器端可抓（3680 12/21 收 377.50），但 13 個月需 24–26 秒、單月曾 30 秒逾時、且落後一日；Yahoo 3680.TWO <1 秒回 263 根含今日（12/22 收 378.50），12/21 收盤與 TPEx 一致（377.50）。3680.TW 為 404（上櫃須 .TWO）。
+- Worker 新增公開端點 `/api/history?code=&market=otc|tse|auto`（已部署，保留 KV RECORDS 綁定與 API_TOKEN secret；health 200、records 無 token 401 驗證）：上櫃 Yahoo .TWO 優先、TPEx tradingStock 備援；上市 TWSE STOCK_DAY 優先、Yahoo .TW 備援；auto 依序 .TWO→TWSE→TPEx→.TW；回 {source,count,bars[{date,vol(張),open,high,low,close}],attempts}，<20 根回 404；逐檔 Cache API＋記憶體快取 30 分鐘。線上實測 3680 otc：200、CORS 正確、Yahoo .TWO 263 根、末根 2026-12-22 收 378.50。
+- 前端：已知上櫃（M.stocks market=上櫃）詳情直接打 Worker history（一請求），失敗才退公開代理；上市維持 TWSE 直抓、不足再 Worker auto→代理；enhance levelsFor 的 loadTpexHistory 同步改 Worker 優先，上櫃 price bar/紀律 levels 一併修好；失敗不再永久快取（可重試）；詳情顯示「歷史來源：來源 · N 根 · 至 日期」；錯誤文案改 TPEx／Yahoo。apiFetch 公開端點清單加入 history/live（不帶 Authorization）。
+- 資產版本 20261222z17、SW cache v44。JS 語法全過（enhance＋index 內嵌 5 段＋sw＋worker）；Worker 本地 harness 實測 3680 otc/auto 263 根 0.8s、2330 tse 257 根。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度搜尋 3680 看 K 線/紀律/歷史來源標籤）。
+- 仍差：上櫃歷史主來源為 Yahoo .TWO（非 TPEx 官方，UI 已標來源；Yahoo 歷史 OHLC 可能經股利/分割調整）；空間版同步待處理（其後端歷史路徑需同修）。
