@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222r"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222s"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -260,12 +260,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <span class="small muted" id="replayNote">切到本頁後載入近 20 日回放歷史…</span>
     </div>
     <div class="card bubble-wrap" id="bubbleCard"><div class="muted">載入法人明細後繪製…</div></div>
-    <div class="legend" style="margin-top:10px">
-      <span><i class="dot" style="background:#f6465d"></i>漲潮（買超＋上漲）</span>
-      <span><i class="dot" style="background:#f0b90b"></i>輪動（買超＋下跌）</span>
-      <span><i class="dot" style="background:#4c8dff"></i>觀望（賣超＋上漲）</span>
-      <span><i class="dot" style="background:#2ebd85"></i>退潮（賣超＋下跌）</span>
-    </div>
   </section>
   <section>
     <div class="sec-head"><h2>族群廣度</h2><span class="muted small">避免被單一權值股誤導：同時看「幾檔在買」與主要貢獻股</span></div>
@@ -1266,7 +1260,7 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,20);
-  var W=560,H=520,ML=50,MR=18,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  var W=560,H=520,ML=50,MR=34,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
      範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
      否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
@@ -1375,7 +1369,7 @@ function renderSectors(day){
       +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
       +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
       +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
-      +xTicks.map(function(v){return '<text class="axis-tick" x="'+X(v)+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
+      +xTicks.map(function(v){var tx=Math.max(30,Math.min(W-30,X(v)));return '<text class="axis-tick" x="'+tx+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
         +(v>0?"+"+v:v)+"億</text>"}).join("")
       +yTicks.map(function(v){return '<text class="axis-tick" x="'+(ML-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'
         +(v>0?"+"+v:v)+"%</text>"}).join("")
@@ -1392,7 +1386,7 @@ function renderSectors(day){
       +'<span><i style="background:#2ebd85"></i>退潮 賣超＋跌</span>'
       +'<span class="tide-size"><i class="sz1"></i><i class="sz2"></i><i class="sz3"></i>圓面積∝成交金額</span>'
       +"</div>";
-    card.innerHTML=legend+svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
+    card.innerHTML=legend+'<div class="tide-scroll">'+svg+'</div><p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
   }
   $("sectorRows").innerHTML='<div class="muted">法人明細缺口。</div>';
 }
@@ -1596,7 +1590,7 @@ function renderSectors(day){
   }
   CHIP.sectors=secs;SECTOR_VIEW_DATE=dateStr;
   var top=secs.slice(0,20);
-  var W=560,H=520,ML=50,MR=18,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
+  var W=560,H=520,ML=50,MR=34,MT=38,MB=46,PW=W-ML-MR,PH=H-MT-MB;
   /* 回放時以全部天數固定座標軸，避免每天重新縮放造成假移動。
      範圍取回放池 5–95 百分位與今日極值的聯集（不再用單日極端值，
      否則最新一天約 45% 圖面空白）；超出範圍的回放泡泡貼邊並在
@@ -1705,7 +1699,7 @@ function renderSectors(day){
       +'<text class="axis-title" x="'+ML+'" y="24">← 法人賣超</text>'
       +'<text class="axis-title" x="'+(ML+PW)+'" y="24" text-anchor="end">法人買超 →</text>'
       +'<text class="axis-title" x="'+CX+'" y="24" text-anchor="middle">漲跌幅 ↑</text>'
-      +xTicks.map(function(v){return '<text class="axis-tick" x="'+X(v)+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
+      +xTicks.map(function(v){var tx=Math.max(30,Math.min(W-30,X(v)));return '<text class="axis-tick" x="'+tx+'" y="'+(MT+PH+22)+'" text-anchor="middle">'
         +(v>0?"+"+v:v)+"億</text>"}).join("")
       +yTicks.map(function(v){return '<text class="axis-tick" x="'+(ML-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'
         +(v>0?"+"+v:v)+"%</text>"}).join("")
@@ -1722,7 +1716,7 @@ function renderSectors(day){
       +'<span><i style="background:#2ebd85"></i>退潮 賣超＋跌</span>'
       +'<span class="tide-size"><i class="sz1"></i><i class="sz2"></i><i class="sz3"></i>圓面積∝成交金額</span>'
       +"</div>";
-    card.innerHTML=legend+svg+'<p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
+    card.innerHTML=legend+'<div class="tide-scroll">'+svg+'</div><p class="small muted" id="bubbleCaption" style="margin:6px 0 0">'+esc(caption)+"</p>";
   }
   $("sectorRows").innerHTML=secs.slice(0,20).map(function(g){
     var bp=g.total?Math.round(g.buy/g.total*100):0;
@@ -2332,7 +2326,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222r",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222s",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2583,5 +2577,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222r"></script></body>
+<script src="enhance.js?v=20261222s"></script></body>
 </html>

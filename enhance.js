@@ -599,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22r。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22s。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1224,9 +1224,9 @@ function enhanceTide(){
       <button type="button" class="btn" id="tideOut" aria-label="縮小">－</button><b id="tidePct">100%</b>
       <button type="button" class="btn" id="tideIn" aria-label="放大">＋</button>
       <span id="tideResetSlot"></span>
-      <span class="small muted" id="tidePanHint" hidden>放大中：左右滑動圖面平移，刻度與標籤隨圖縮放</span></div>
+      <span class="small muted" id="tidePanHint" hidden>可左右滑動圖面</span></div>
       <div class="tide-ctl-row" id="tideReplayRow"><span class="tide-ctl-label">回放</span>
-      <span class="small muted">圖上標成交金額前 8 大族群（名＋法人金額＋漲跌%）；全部族群看下方清單</span></div>`;
+      </div>`;
     card.parentNode.insertBefore(ctl,card);
     q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();enhanceTide();};
     q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();enhanceTide();};
@@ -1732,7 +1732,7 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
   const addCtl=()=>{const ctl=q("#tideZoomCtl");if(!ctl||q("#tideReset"))return;
     const r=document.createElement("button");r.type="button";r.className="btn";r.id="tideReset";
     r.textContent="重置視圖";
-    r.onclick=()=>{tideZoom=1;applyTideZoom();card.scrollTo({left:0,top:0});};
+    r.onclick=()=>{tideZoom=1;applyTideZoom();const sc=q(".tide-scroll");if(sc)sc.scrollTo({left:0,top:0});};
     (q("#tideResetSlot")||ctl).appendChild(r);
     const row=q("#tideReplayRow")||ctl;
     const sp=document.createElement("label");sp.className="small muted";
@@ -1767,15 +1767,15 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
       if(latest)latest.disabled=true;return;}
     const count=sectorReplayCount(),idx=Math.max(0,Math.min(count-1,SECTOR_HIST.idx));
     const date=idx<SECTOR_HIST.days.length?SECTOR_HIST.days[idx].date:M.date;
-    dc.textContent=dateLabel(date)+"（"+(idx+1)+"/"+count+"）";
+    dc.textContent="（"+(idx+1)+"/"+count+"）";
     if(step)step.disabled=idx>=count-1;
     if(latest)latest.disabled=idx>=count-1;};
   setInterval(()=>{addCtl();syncReplayCtl();},600);
   /* zoom keeps centre: scroll to middle of enlarged chart */
   const origApply=applyTideZoom;
   applyTideZoom=function(){origApply();
-    if(tideZoom>1)requestAnimationFrame(()=>{
-      card.scrollLeft=(card.scrollWidth-card.clientWidth)/2;});};
+    if(tideZoom>1)requestAnimationFrame(()=>{const sc=q(".tide-scroll");
+      if(sc)sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;});};
   /* back-to-top must not cover the chart while it is on screen */
   const topBtn=q("#backTop");
   if(topBtn&&"IntersectionObserver" in window){
