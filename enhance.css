@@ -1157,3 +1157,24 @@ div.row[data-stock],div.row[data-sector]{cursor:pointer}
   line-height:1.45;max-width:100%}
 #screenRows .row .name{white-space:normal;overflow-wrap:anywhere}
 #screenRows .row>span:first-child{min-width:0;overflow:visible}
+
+
+/* ===== z24: card-bottom distance line (.pbar-dist) wraps, never clipped =====
+   Exact element: span.pbar-dist inside span.pbar-state at the bottom of
+   priceBar() (strategy/value/watch/overview/detail cards) -- NOT the
+   strategy .sub line fixed in z23. It was a long inline-block
+   ("距買入區上緣 +0.6%（正=高於上緣、負=低於上緣）· 距目標 +17.0% · 錨點 …")
+   sitting after a nowrap state <mark> in a flex row; on narrow phones the
+   flex item could not shrink below its content and the card's
+   overflow-x:hidden cut the right end. Text shortened in enhance.js to
+   "距上緣 +0.6% · 距目標 +17.0%" (sign meaning + anchor date remain in the
+   bar-info sheet and aria-label); CSS lets both mark and dist wrap. */
+.pbar,.pbar-slot,.cand-main{max-width:100%;box-sizing:border-box}
+.pbar-state{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;
+  min-width:0;max-width:100%;overflow:visible}
+.pbar-state mark{flex:0 1 auto;min-width:0;max-width:100%;
+  white-space:normal;overflow-wrap:anywhere}
+.pbar-dist{flex:1 1 auto;min-width:0;max-width:100%;margin-left:0;
+  white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;overflow-wrap:anywhere;
+  word-break:break-word;line-height:1.45}

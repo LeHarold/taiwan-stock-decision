@@ -387,3 +387,10 @@
 - 策略篩選榜列 sub 行（族群·價格·漲跌·異常）手機窄寬仍被裁：CSS 明示 white-space:normal/overflow:visible/text-overflow:clip/overflow-wrap:anywhere/word-break:break-word，name 同步可換行，左欄 min-width:0。
 - 文案縮短：sub 移除與 tag 重複的即時標籤與「漲跌/封頂」字樣（例：半導體 · 2,145.00 -2.28% · 異常>99倍；無即時價保留「收盤」）；右欄 caption「N 日法人估算金額」縮為「N日法人估算」。兩處 renderScreenRows 同步。
 - 資產 20261222z23、SW v50。JS 語法檢查與 live 驗證見本輪報告。
+
+
+## 2026-12-22z24 卡片底部距離行裁切修正（公開版 only）
+- 精確元素：priceBar() 底部 `span.pbar-state > span.pbar-dist`（策略/價值/觀察/總覽/詳情卡共用），與 z23 修的策略 `.sub` 行是不同元素。原文「距買入區上緣 +0.6%（正=高於上緣、負=低於上緣）· 距目標 +17.0% · 錨點 日期」為長 inline-block，跟在 nowrap 狀態 mark 後的 flex 列中，窄手機 flex item 無法縮到內容以下，右端被卡片 overflow-x:hidden 裁掉。
+- 文案縮短為「距上緣 +0.6% · 距目標 +17.0%」（已高於目標時「距上緣 X% · 已高於目標 Y%」）；正負號意義與錨點日期保留在 bar 資訊 sheet 與 aria-label。
+- CSS：.pbar-state flex-wrap、mark 可換行（flex 0 1 auto、white-space normal）、.pbar-dist flex 1 1 auto min-width 0 max-width 100% white-space normal overflow visible overflow-wrap anywhere；.pbar/.pbar-slot/.cand-main max-width 100% box-sizing。
+- 資產 20261222z24、SW v51。JS 語法檢查與 live 驗證見本輪報告。

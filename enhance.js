@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z23";
+window.__enhanceLoaded="20261222z24";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -541,7 +541,7 @@ function priceBar(price,lv,compact=true){
     <span class="pbar-track block">${seg(lo,lv.stop,"rgba(23,122,85,.85)")}${seg(lv.stop,lv.buyLo,"rgba(58,169,126,.40)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.70)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.65)")}${seg(lv.chase,hi,"rgba(100,116,139,.45)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
     <span class="pbar-legend bar-legend"><span class="bar-legend-item"><i style="background:rgba(23,122,85,.85)"></i><span class="nb">停損下（&lt;${F(lv.stop,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(58,169,126,.40)"></i><span class="nb">停損–買入（${F(lv.stop,2)}–${F(lv.buyLo,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i><span class="nb">買入區（${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.65)"></i><span class="nb">追價區（${F(lv.buyHi,2)}–${F(lv.chase,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(100,116,139,.45)"></i><span class="nb">追價後（&gt;${F(lv.chase,2)}；</span><span class="nb">停利1 ${F(lv.tp1,2)}</span>、<span class="nb">目標 ${F(lv.tp2,2)}</span>）</span></span>
-    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}%（正=高於上緣、負=低於上緣）· ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}${lv.anchorDate?` · 錨點 ${esc2(lv.anchorDate)}`:""}</span></span></span>`;
+    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距上緣 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}</span></span></span>`;
 }
 function adviceFor(price,lv){
   if(!lv||!isFinite(price))return"資料不足";
@@ -1003,7 +1003,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z23。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z24。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
