@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z31"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z32"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -422,13 +422,18 @@ function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){
 
 /* ---------- 資料抓取：證交所直抓，期交所/櫃買走公開代理備援 ---------- */
 function fetchJSON(url,timeout){
-  return new Promise(function(resolve,reject){
-    var ctrl=("AbortController" in window)?new AbortController():null;
-    var t=setTimeout(function(){if(ctrl)ctrl.abort()},timeout||20000);
-    fetch(url,ctrl?{signal:ctrl.signal}:{}).then(function(r){
-      clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r.json();
-    }).then(resolve,function(e){clearTimeout(t);reject(e)});
+  var ms=timeout||20000;
+  var ctrl=("AbortController" in window)?new AbortController():null;
+  var t=setTimeout(function(){if(ctrl)try{ctrl.abort()}catch(_){}},ms);
+  var req=fetch(url,ctrl?{signal:ctrl.signal}:{}).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status);return r.json();
   });
+  /* Hard race: abort can be ignored by a stuck SW/half-open connection,
+     which left stock detail spinning forever. Always settle by ms+500. */
+  var guard=new Promise(function(_,rej){setTimeout(function(){
+    rej(new Error("timeout "+Math.round(ms/1000)+"s"));},ms+500)});
+  return Promise.race([req,guard]).then(function(v){clearTimeout(t);return v},
+    function(e){clearTimeout(t);throw e});
 }
 var PROXIES=[
   function(u){return "https://api.allorigins.win/raw?url="+encodeURIComponent(u)},
@@ -998,12 +1003,17 @@ var _idbP=null;
 function histDB(){
   if(_idbP)return _idbP;
   _idbP=new Promise(function(res){
+    var done=false,finish=function(v){if(!done){done=true;res(v)}};
+    /* IndexedDB open can hang (blocked by another tab / browser state)
+       with no error event; never let cache block the detail sheet. */
+    setTimeout(function(){finish(null)},1500);
     try{
       var rq=indexedDB.open("tw-stock-cache",1);
       rq.onupgradeneeded=function(){rq.result.createObjectStore("history",{keyPath:"code"})};
-      rq.onsuccess=function(){res(rq.result)};
-      rq.onerror=function(){res(null)};
-    }catch(e){res(null)}
+      rq.onsuccess=function(){finish(rq.result)};
+      rq.onerror=function(){finish(null)};
+      rq.onblocked=function(){finish(null)};
+    }catch(e){finish(null)}
   });
   return _idbP;
 }
@@ -1031,14 +1041,16 @@ function histDBGet(code){
   return histDB().then(function(db){
     if(!db)return null;
     return new Promise(function(res){
+      var done=false,finish=function(v){if(!done){done=true;res(v)}};
+      setTimeout(function(){finish(null)},1500);
       try{
         var rq=db.transaction("history","readonly").objectStore("history").get(code);
         rq.onsuccess=function(){
           var rec=rq.result||null;
           if(rec)rec.bars=expandBars(rec.bars);
-          res(rec);};
-        rq.onerror=function(){res(null)};
-      }catch(e){res(null)}
+          finish(rec);};
+        rq.onerror=function(){finish(null)};
+      }catch(e){finish(null)}
     });
   }).catch(function(){return null});
 }
@@ -1073,7 +1085,7 @@ function loadWorkerHistory(code,market,since){
   if(typeof apiFetch!=="function")return Promise.resolve([]);
   var url="/api/history?code="+encodeURIComponent(code)+"&market="+(market||"auto")
     +(since?"&since="+encodeURIComponent(since):"");
-  return apiFetch(url,null,45000)
+  return apiFetch(url,null,15000)
     .then(function(d){
       var bars=(d&&d.bars)||[];
       bars=bars.filter(function(b){return b&&isFinite(b.close)})
@@ -2269,7 +2281,7 @@ function backendSectorHistory(){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z31",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z32",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2538,7 +2550,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z31",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z32",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2793,5 +2805,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z31"></script></body>
+<script src="enhance.js?v=20261222z32"></script></body>
 </html>

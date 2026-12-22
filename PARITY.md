@@ -448,3 +448,8 @@
 ## 2026-12-22z31 快取容量上限（免費額度保護，公開版 only）
 - 使用者關心資料庫大小/免費額度。歷史快取只存查詢過的個股，改精簡陣列格式 [yyyymmdd,open,high,low,close,vol]（約 38B/根，原物件約 85B），每股上限 260 根（約 9KB/股），最多保留 60 檔（LRU 淘汰最久未用），90 天未用自動刪除。最壞情況約 0.6MB，存在使用者瀏覽器 IndexedDB（配額通常數百 MB、免費）；Worker KV 完全不用於歷史快取，無雲端額度消耗。舊格式快取可讀（自動相容）。
 - 資產 20261222z31、SW v58。JS 語法全過；Node 實測 compact/expand roundtrip 與容量。未 live 瀏覽器驗證（需父層實開）。
+
+## 2026-12-22z32 頁尾版號＋詳情卡住逾時保護（公開版 only）
+- 查證：GitHub main head 已是 z31（50fe268）、Pages 線上 index/enhance/sw md5 與本地一致且含 z31，部署未缺檔；「live 仍 z29」是 enhance.js 頁尾版號寫死 z29 未隨版更新，誤導判斷。本輪頁尾改 z32。
+- 詳情卡住保護：IndexedDB open/get 加 1.5 秒逾時與 onblocked（快取被其他分頁/瀏覽器狀態卡住時不再擋詳情，改直接抓 Worker）；fetchJSON 改硬逾時 race（abort 被忽略也必定 settle，備援路徑不再無限轉圈）；Worker history 逾時 45 秒降 15 秒。
+- 資產 20261222z32、SW v59。JS 語法全過（enhance＋index 內嵌＋sw）；Worker history 2330/3680 實測快速回應。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度確認頁尾 z32 與詳情開啟）。
