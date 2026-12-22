@@ -5,7 +5,7 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v40-20261222z13";
+var CACHE = "tw-decision-shell-v41-20261222z14";
 var SHELL = [
   "./",
   "./index.html",
@@ -42,6 +42,12 @@ self.addEventListener("fetch", function (event) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
 
+  /* API 一律不攔截（明確排除，先於任何快取邏輯）：Worker /api/*、
+     workers.dev、MIS 直連都直接走網路。舊 SW 若攔截跨域 API，fetch
+     可能卡在 SW 裡永遠不回（batch1 fetching 卡住、curl 卻很快）。 */
+  if (url.pathname.indexOf("/api/") > -1) return;
+  if (/\.workers\.dev$/.test(url.hostname)) return;
+  if (url.hostname === "mis.twse.com.tw") return;
   /* 跨域（證交所/期交所/CORS 代理/字型）：不攔截、不快取，永遠抓最新 */
   if (url.origin !== self.location.origin) return;
 

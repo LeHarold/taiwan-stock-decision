@@ -72,7 +72,7 @@ function intraCachePut(ctx, e, item) {
     if (ctx?.waitUntil) ctx.waitUntil(put.catch(() => {})); else put.catch(() => {});
   } catch (_) {}
 }
-async function intraday(entries, ctx) {
+async function intraday(entries, ctx, opts = {}) {
   /* entries: {ex:"tse"|"otc", code}. MIS covers 上市 (tse_) and 上櫃
      (otc_); index codes t00 (加權) / o00 (櫃買). */
   const num = (o, k) => { const v = parseFloat(String(o?.[k] ?? "").replace(/,/g, ""));
@@ -86,7 +86,7 @@ async function intraday(entries, ctx) {
   const byKey = new Map(), staleByKey = new Map(), misses = [];
   let cacheHits = 0;
   await Promise.all(uniq.map(async e => {
-    const hit = await intraCacheGet(e);
+    const hit = opts.bypassCache ? null : await intraCacheGet(e);
     if (hit && !hit.stale) { byKey.set(`${e.ex}:${e.code}`, { ...hit.item, cached: true }); cacheHits++; }
     else { if (hit) staleByKey.set(`${e.ex}:${e.code}`, hit.item); misses.push(e); }
   }));
@@ -181,7 +181,10 @@ export default {
           fetchData(env, "snapshot.json"), fetchData(env, "sector-history.json")]);
         return json(req, { snapshot, sector_history });
       }
-      if (u.pathname === "/api/intraday") {
+      if (u.pathname === "/api/intraday" || u.pathname === "/api/live") {
+        /* /api/live: alternative route — direct MIS via Worker (same per-symbol cache;
+           measured bypass-cache MIS 36s, cache is the fast path). Frontend retries here when the
+           primary /api/intraday fetch stalls in the browser. */
         /* symbols=2330,otc:3680,tse:t00 — plain code = 上市 (back-compat) */
         const entries = (u.searchParams.get("symbols") || "").split(",")
           .map(s => s.trim()).map(s => {
@@ -190,7 +193,7 @@ export default {
             return /^[0-9A-Za-z]{4,6}$/.test(s) ? { ex: "tse", code: s } : null;
           }).filter(Boolean).slice(0, 120);
         if (!entries.length) return json(req, { error: "symbols required, e.g. ?symbols=2330,otc:3680,tse:t00" }, 400);
-        return json(req, await intraday(entries, ctx));
+        return json(req, await intraday(entries, ctx, {}));
       }
       if (u.pathname === "/api/records" && req.method === "GET") {
         const denied = recordsAuth(req, env); if (denied) return denied;

@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z13"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z14"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2008,14 +2008,30 @@ function apiFetch(path,opts,timeout){
   if(opts.body)headers["Content-Type"]="application/json";
   if(BACKEND.token&&!pub)headers["Authorization"]="Bearer "+BACKEND.token;
   var ctrl=("AbortController" in window)?new AbortController():null;
-  var t=setTimeout(function(){if(ctrl)ctrl.abort()},timeout||10000);
-  return fetch(base+path,{method:opts.method||"GET",headers:headers,
+  var ms=timeout||10000, host=""; try{host=new URL(base).hostname}catch(_){host=base}
+  /* Hard timeout via Promise.race, not AbortController alone: a fetch stuck
+     in a service worker / half-open connection can ignore abort and hang
+     the pill on "fetching" forever (batch1 5 symbols, curl fast). The race
+     always rejects with a named, diagnosable error. cache:no-store +
+     credentials:omit keep the public GET a simple CORS request that no
+     HTTP cache or cookie state can stall. */
+  var timedOut=false;
+  var t=setTimeout(function(){timedOut=true;if(ctrl)try{ctrl.abort()}catch(_){}},ms);
+  var req=fetch(base+path,{method:opts.method||"GET",headers:headers,
     body:opts.body?JSON.stringify(opts.body):undefined,
+    mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",
     signal:ctrl?ctrl.signal:undefined}).then(function(r){
-      clearTimeout(t);
-      if(!r.ok)throw new Error("HTTP "+r.status);
+      if(!r.ok)throw new Error("HTTP "+r.status+" "+host+path.split("?")[0]);
       return r.json();
-    },function(e){clearTimeout(t);throw e});
+    },function(e){
+      if(timedOut)throw new Error("timeout "+Math.round(ms/1000)+"s "+host+path.split("?")[0]);
+      throw new Error(((e&&e.name)||"fetch")+" "+((e&&e.message)||e)+" "+host+path.split("?")[0]);
+    });
+  var guard=new Promise(function(_,rej){setTimeout(function(){
+    rej(new Error("timeout "+Math.round(ms/1000)+"s "+host+path.split("?")[0]+" (abort ignored)"));
+  },ms+500)});
+  return Promise.race([req,guard]).then(function(v){clearTimeout(t);return v},
+    function(e){clearTimeout(t);throw e});
 }
 function backendSnapshot(){
   return apiFetch("/api/snapshot",null,8000).then(function(s){
@@ -2055,7 +2071,7 @@ function renderBackendUI(msg){
 
 /* Always-visible intraday diagnostic: survives enhance.js failing to load,
    so a stuck page shows WHERE it is stuck instead of silently showing close. */
-window.__intraDbg={ver:"20261222z13",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z14",enhance:false,last:"init",err:"",count:0,at:""};
 function intraDebug(msg,err){
   var d=window.__intraDbg; if(msg)d.last=msg; if(err!=null)d.err=err;
   d.count=Object.keys(BACKEND.intraday||{}).length;
@@ -2173,8 +2189,12 @@ function pollIntraday(force){
   }
   function fetchBatch(list,idx,retried){
     var path="/api/intraday?symbols="+encodeURIComponent(list.join(","));
+    var t0=Date.now(), tick=setInterval(function(){
+      intraDebug("fetching batch "+(idx+1)+"/"+batches.length+"（"+list.length+" 檔）已等 "
+        +Math.round((Date.now()-t0)/1000)+"s…","");},1000);
+    function doneTick(){clearInterval(tick)}
     intraDebug("fetching batch "+(idx+1)+"/"+batches.length+"（"+list.length+" 檔）…","");
-    return apiFetch(path,null,45000).then(function(d){
+    return apiFetch(path,null,idx===0?35000:40000).then(function(d){doneTick();
         var got=apply(d);
         if(!retried&&d.mis_failed_chunks&&got<list.length){
           intraDebug("batch "+(idx+1)+" MIS 失敗，重試一次","");
@@ -2183,20 +2203,37 @@ function pollIntraday(force){
         batchDone++;return got;}).catch(function(e){
         /* stale saved apiBase / blocked host: retry once on default Worker,
            with its own timeout (an unbounded fallback fetch hung forever) */
-        if(DEFAULT_BACKEND&&BACKEND.base&&BACKEND.base!==DEFAULT_BACKEND){
-          intraDebug("改用預設後端重試 batch "+(idx+1),String(e&&e.message||e).slice(0,60));
+        /* Alternative route: Worker /api/live = direct MIS, bypasses the
+           plain simple fetch (no custom
+           headers) + cache-bust. Covers a stuck /api/intraday connection,
+           SW/cache stall, or a stale saved apiBase host. */
+        var altBase=DEFAULT_BACKEND||BACKEND.base;
+        if(altBase){
+          intraDebug("batch "+(idx+1)+" 主路線失敗，改備援 /api/live 重試",
+            String(e&&e.message||e).slice(0,70));
+          var altPath="/api/live?symbols="+encodeURIComponent(list.join(","))
+            +"&_="+Date.now();
           var ctrl=("AbortController" in window)?new AbortController():null;
-          var t=setTimeout(function(){if(ctrl)ctrl.abort()},45000);
-          return fetch(DEFAULT_BACKEND+path,{headers:{"Accept":"application/json"},
+          var t=setTimeout(function(){if(ctrl)try{ctrl.abort()}catch(_){}},35000);
+          var altReq=fetch(altBase+altPath,{mode:"cors",credentials:"omit",
+              cache:"no-store",referrerPolicy:"no-referrer",
               signal:ctrl?ctrl.signal:undefined})
-            .then(function(r){clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()},
-                  function(err){clearTimeout(t);throw err})
-            .then(function(d){batchDone++;return apply(d)});
+            .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status+" /api/live");return r.json()});
+          var altGuard=new Promise(function(_,rej){setTimeout(function(){
+            rej(new Error("timeout 35s /api/live"));},35500)});
+          return Promise.race([altReq,altGuard])
+            .then(function(d){doneTick();clearTimeout(t);batchDone++;return apply(d)},
+                  function(err){doneTick();clearTimeout(t);
+                    throw new Error(String(e&&e.message||e).slice(0,50)
+                      +" | alt: "+String(err&&err.message||err).slice(0,50));});
         }
+        doneTick();
         throw e;
       }).catch(function(e){
+        doneTick();
         batchDone++;batchFailed++;
-        intraDebug("batch "+(idx+1)+" failed（已套用 "+applied+" 檔）",String(e&&e.message||e).slice(0,80));
+        intraDebug("batch "+(idx+1)+" failed "+Math.round((Date.now()-t0)/1000)+"s（已套用 "+applied+" 檔）",String(e&&e.message||e).slice(0,110));
+        setIntraPill("盤中 MIS 失敗："+String(e&&e.message||e).slice(0,60));
         console.warn("intraday batch",idx,e);
         return 0;});
   }
@@ -2353,7 +2390,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z13",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z14",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2607,5 +2644,5 @@ if((BACKEND.base||DEFAULT_BACKEND)&&inTradingWindow())startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z13"></script></body>
+<script src="enhance.js?v=20261222z14"></script></body>
 </html>

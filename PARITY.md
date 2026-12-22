@@ -310,3 +310,11 @@
 - 前端拆批：優先集先抓（上限 5 檔：加權/櫃買指數＋個股詳情/搜尋＋觀察/持股），其餘每 8 檔一批平行抓（最多 2 批同時，MIS 對 3+ 同時請求限流，實測 2 並發 44/44 套用），每批到就 apply＋render＋診斷 pill 顯示 applied 檔數與批次進度；單批失敗不擋其他批（下輪 45 秒補），全部失敗且無舊價才 15 秒重試；預設後端 fallback 補上 45 秒 timeout（原無 timeout 可永久卡住）；單批 timeout 60→45 秒。
 - Worker 逐檔快取：每檔 Cache API（s-maxage=40）＋isolate 記憶體快取（40 秒新鮮、MIS 失敗時 5 分鐘內 stale 備援並標 stale）；miss 才打 MIS、每 8 檔平行 chunk、35 秒 abort；回應含 requested/cache_hits/stale_served/mis_chunks/mis_failed_chunks。重複輪詢與重疊名單多數命中快取，不再整批重打 MIS。
 - 資產版本 20261222z13、SW cache v40。JS 語法全過（enhance＋index 內嵌＋sw＋worker）；live 驗證待父層實開（子代理無瀏覽器），Worker 以 API 實測 cache_hits。
+
+## 2026-12-22z14 batch1 fetching 卡住（瀏覽器專屬）修正
+- 症狀：batch1 5 檔在真瀏覽器 stuck fetching，curl 同端點快（約 8s）。指向瀏覽器端 fetch 卡在 SW/半開連線/快取，而非 Worker/MIS 本身。
+- SW 明確排除 API：fetch handler 最前面 return /api/*、*.workers.dev、mis.twse.com.tw，先於任何快取邏輯（舊版僅以跨域 return，舊 SW 控制頁面時仍可能攔截）；cache v41 強制換版。
+- apiFetch 硬逾時：Promise.race 逾時保證 reject（AbortController 被忽略也不卡死），錯誤訊息含 timeout 秒數＋host＋path；公開 GET 改 cache:no-store＋credentials:omit＋referrerPolicy:no-referrer（simple CORS request，不被 HTTP cache/cookie 狀態拖住）。
+- 診斷 pill：fetching 顯示已等秒數（每秒更新）；失敗 pill 直接顯示錯誤文字（主路線＋備援兩段錯誤），不再只寫 fetching。
+- 備援路線：主路線失敗/逾時（batch1 35s、其餘 40s；實測 bypass-cache MIS 可達 36s，逾時不可太短）改打 Worker /api/live（direct MIS、同 per-symbol cache、plain fetch＋cache-bust、35s 硬逾時）；Worker 新增 /api/live alias 並部署（保留 KV 綁定與 secret）。
+- 資產版本 20261222z14、SW cache v41。JS 語法全過；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
