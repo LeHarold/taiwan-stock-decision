@@ -453,3 +453,8 @@
 - 查證：GitHub main head 已是 z31（50fe268）、Pages 線上 index/enhance/sw md5 與本地一致且含 z31，部署未缺檔；「live 仍 z29」是 enhance.js 頁尾版號寫死 z29 未隨版更新，誤導判斷。本輪頁尾改 z32。
 - 詳情卡住保護：IndexedDB open/get 加 1.5 秒逾時與 onblocked（快取被其他分頁/瀏覽器狀態卡住時不再擋詳情，改直接抓 Worker）；fetchJSON 改硬逾時 race（abort 被忽略也必定 settle，備援路徑不再無限轉圈）；Worker history 逾時 45 秒降 15 秒。
 - 資產 20261222z32、SW v59。JS 語法全過（enhance＋index 內嵌＋sw）；Worker history 2330/3680 實測快速回應。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度確認頁尾 z32 與詳情開啟）。
+
+## 2026-12-22z33 個股詳情無限迴圈修正（公開版 only）
+- 根因（jsdom 重現確認）：enhance.js 詳情 MutationObserver（#sheetBox childList/subtree）每次觸發都先呼叫 syncWatchButtons()，其無條件 `textContent=` 即使同值也替換文字節點、產生 childList mutation，觀察者被自己再次觸發，形成微任務無限迴圈；詳情一渲染（#addWatchBtn 出現）主執行緒即凍結、頁面無回應/分頁消失。與歷史抓取無關，故 z30–z32 逾時保護未解決。
+- 修：syncWatchButtons 改冪等（值未變不寫 DOM）；詳情觀察者在寫 DOM 前先以 dataset.enh 守衛跳出；forecast 觀察者 try/finally 釋放 detailBusy。
+- 驗證：jsdom 修前觀察者 >50 次不停、修後 2 次終止且 ☆/🔔 正常；JS 語法全過（enhance＋index 內嵌＋sw）。資產 20261222z33、SW v60。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度確認詳情開啟不卡、頁尾 z33）。

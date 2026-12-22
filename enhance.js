@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z32";
+window.__enhanceLoaded="20261222z33";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -33,22 +33,22 @@ const iPct=(it,fb)=>window.intraPct?intraPct(it,fb):(it&&typeof it.pct==="number
    Used by value rows, stock detail, map, watch rows, batch. */
 const isWatching=code=>(window.state?.watch||[]).some(w=>w.code===code);
 function watchBtnLabel(on){return on?"★":"☆";} /* z28 icon-only, title/aria carry wording */
+function _setText(el,v){if(el&&el.textContent!==v)el.textContent=v;}
+function _setAttr(el,k,v){if(el&&el.getAttribute(k)!==v)el.setAttribute(k,v);}
+function _syncOneWatchBtn(b,on,addTitle){
+  _setText(b,watchBtnLabel(on));
+  if(b.classList.contains("on")!==on)b.classList.toggle("on",on);
+  if(!b.classList.contains("icon-btn"))b.classList.add("icon-btn");
+  _setAttr(b,"aria-label",on?"觀察中，再點一次取消觀察":"加入觀察");
+  _setAttr(b,"aria-pressed",on?"true":"false");
+  const t=on?"再點一次取消觀察":addTitle;if(b.title!==t)b.title=t;
+}
 function syncWatchButtons(){
-  qa("[data-add-watch]").forEach(b=>{const on=isWatching(b.dataset.addWatch);
-    b.textContent=watchBtnLabel(on);b.classList.toggle("on",on);b.classList.add("icon-btn");
-    b.setAttribute("aria-label",on?"觀察中，再點一次取消觀察":"加入觀察");
-    b.setAttribute("aria-pressed",on?"true":"false");
-    b.title=on?"再點一次取消觀察":"加入觀察名單";});
+  qa("[data-add-watch]").forEach(b=>_syncOneWatchBtn(b,isWatching(b.dataset.addWatch),"加入觀察名單"));
   const dw=q("#addWatchBtn");
-  if(dw&&window.detail&&detail.code){const on=isWatching(detail.code);
-    dw.textContent=watchBtnLabel(on);dw.classList.toggle("on",on);dw.classList.add("icon-btn");
-    dw.title=on?"再點一次取消觀察":"加入觀察";dw.setAttribute("aria-label",dw.title);
-    dw.setAttribute("aria-pressed",on?"true":"false");}
+  if(dw&&window.detail&&detail.code)_syncOneWatchBtn(dw,isWatching(detail.code),"加入觀察");
   const mw=q("#mapAddWatch");
-  if(mw&&mw.dataset.code){const on=isWatching(mw.dataset.code);
-    mw.textContent=watchBtnLabel(on);mw.classList.toggle("on",on);mw.classList.add("icon-btn");
-    mw.title=on?"再點一次取消觀察":"加入觀察";mw.setAttribute("aria-label",mw.title);
-    mw.setAttribute("aria-pressed",on?"true":"false");}
+  if(mw&&mw.dataset.code)_syncOneWatchBtn(mw,isWatching(mw.dataset.code),"加入觀察");
 }
 function toggleWatch(code,note){
   if(!code)return false;
@@ -1079,7 +1079,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z32。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z33。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -2164,6 +2164,7 @@ new MutationObserver(async()=>{
   if(body.querySelector("#parityForecast")||!body.querySelector(".k-wrap"))return;
   if(!window.detail||!detail.bars||detail.bars.length<80)return;
   detailBusy=true;
+  try{
   const bars=detail.bars,lv=levels(bars),s=M.stocks[detail.code];
   const _dit=window.intraOf?intraOf(detail.code):null;
   const price=_dit?_dit.price:(s?s.close:bars[bars.length-1].close);
@@ -2217,7 +2218,7 @@ new MutationObserver(async()=>{
     </div>
     <p class="small muted" style="line-height:1.7">方法：近 60 日對數報酬漂移＋波動推估區間。對答案回測（過去 ${tot} 次 5 日方向）：模型命中 ${tot?F(hit/tot*100,0):"—"}%，
     天真基準（永遠猜漲）${tot?F(naive/tot*100,0):"—"}%。命中率接近基準時，預測沒有額外價值，請勿據此交易。</p>`;
-  body.appendChild(div);detailBusy=false;scheduleGloss();
+  body.appendChild(div);scheduleGloss();}catch(e){console.warn("detail forecast",e);}finally{detailBusy=false;}
 }).observe(q("#sheetBox"),{childList:true,subtree:true});
 
 /* price bars on existing rows */
@@ -2932,9 +2933,13 @@ new MutationObserver(()=>{qa("#valueRows .cand-row").forEach(row=>{
 /* --- stock detail: add-to-watch state + alert shortcut --- */
 new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn)return;
   const code=window.detail&&detail.code;if(!code)return;
+  /* z33: MUST bail before writing DOM. Previously syncWatchButtons()
+     rewrote textContent on every mutation; the #sheetBox childList
+     observer then fired again forever (microtask loop), freezing the
+     page as soon as detail rendered. Idempotent sync + this guard. */
+  if(btn.dataset.enh===code)return;btn.dataset.enh=code;
   syncWatchButtons();
   btn.onclick=ev=>{ev.preventDefault();ev.stopPropagation();toggleWatch(code,"個股詳情");};
-  if(btn.dataset.enh===code)return;btn.dataset.enh=code;
   const ab=document.createElement("button");ab.type="button";ab.textContent="🔔";ab.className="icon-btn";ab.title="設定提醒（看掛單參考）";ab.setAttribute("aria-label",ab.title);
   ab.onclick=()=>{closeSheet();openReminderFor(code);};
   btn.parentNode.appendChild(ab);
