@@ -444,3 +444,7 @@
 - Worker 已部署 since 支援（保留 KV RECORDS 綁定與 API_TOKEN secret）：實測 `history?code=2330&market=tse&since=2026-12-20` 回 2 根（12/21、12/22）、total 257、last_date 2026-12-22；health 200、records 無 token 401。
 - 資產 20261222z30、SW v57。JS 語法全過（enhance＋index 內嵌 5 段＋sw＋worker）。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：首次開 2330/3680 詳情、重開看快取標籤與增量、頁尾 z30）。
 - 仍差：快取在各裝置本機 IndexedDB，不跨裝置；清除網站資料會清掉快取（下次重新全量抓）；空間版依指示未同步。
+
+## 2026-12-22z31 快取容量上限（免費額度保護，公開版 only）
+- 使用者關心資料庫大小/免費額度。歷史快取只存查詢過的個股，改精簡陣列格式 [yyyymmdd,open,high,low,close,vol]（約 38B/根，原物件約 85B），每股上限 260 根（約 9KB/股），最多保留 60 檔（LRU 淘汰最久未用），90 天未用自動刪除。最壞情況約 0.6MB，存在使用者瀏覽器 IndexedDB（配額通常數百 MB、免費）；Worker KV 完全不用於歷史快取，無雲端額度消耗。舊格式快取可讀（自動相容）。
+- 資產 20261222z31、SW v58。JS 語法全過；Node 實測 compact/expand roundtrip 與容量。未 live 瀏覽器驗證（需父層實開）。

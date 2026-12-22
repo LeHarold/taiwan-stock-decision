@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z30"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z31"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1007,13 +1007,36 @@ function histDB(){
   });
   return _idbP;
 }
+/* Compact storage: bars as [yyyymmdd,open,high,low,close,vol] arrays
+   (~38B/bar vs ~85B objects). Caps keep the cache tiny and free:
+   max 60 queried stocks (LRU prune), max 260 bars/stock (~9KB),
+   entries unused >90 days deleted. Worst case ~0.6MB total in the
+   browser's IndexedDB (quota is typically hundreds of MB, free);
+   Worker KV is not used for history at all. */
+var HIST_MAX_STOCKS=60,HIST_MAX_BARS=260,HIST_TTL_MS=90*24*3600e3;
+function compactBars(bars){
+  return bars.slice(-HIST_MAX_BARS).map(function(b){
+    return [String(b.date).replace(/-/g,""),b.open,b.high,b.low,b.close,
+      Math.round(b.vol||0)];});
+}
+function expandBars(rows){
+  if(!rows||!rows.length)return null;
+  if(!Array.isArray(rows[0]))return rows; /* legacy object format */
+  return rows.map(function(r){
+    var d=String(r[0]);
+    return {date:d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8),
+      open:r[1],high:r[2],low:r[3],close:r[4],vol:r[5]||0};});
+}
 function histDBGet(code){
   return histDB().then(function(db){
     if(!db)return null;
     return new Promise(function(res){
       try{
         var rq=db.transaction("history","readonly").objectStore("history").get(code);
-        rq.onsuccess=function(){res(rq.result||null)};
+        rq.onsuccess=function(){
+          var rec=rq.result||null;
+          if(rec)rec.bars=expandBars(rec.bars);
+          res(rec);};
         rq.onerror=function(){res(null)};
       }catch(e){res(null)}
     });
@@ -1023,15 +1046,28 @@ function histDBPut(code,bars,source){
   if(!bars||bars.length<20)return;
   histDB().then(function(db){
     if(!db)return;
-    try{db.transaction("history","readwrite").objectStore("history").put(
-      {code:code,bars:bars.slice(-320),source:source||"",lastDate:bars[bars.length-1].date,
-       updatedAt:new Date().toISOString()});}catch(e){}
+    try{
+      var store=db.transaction("history","readwrite").objectStore("history");
+      store.put({code:code,bars:compactBars(bars),source:source||"",
+        lastDate:bars[bars.length-1].date,updatedAt:new Date().toISOString()});
+      /* Prune: TTL + LRU cap, so the cache can never grow unbounded. */
+      var all=store.getAll();
+      all.onsuccess=function(){
+        var rows=(all.result||[]).sort(function(a,b){
+          return String(a.updatedAt)<String(b.updatedAt)?-1:1});
+        var now=Date.now(),keep=[];
+        rows.forEach(function(r){
+          if(now-Date.parse(r.updatedAt||0)>HIST_TTL_MS)store.delete(r.code);
+          else keep.push(r);});
+        while(keep.length>HIST_MAX_STOCKS)store.delete(keep.shift().code);
+      };
+    }catch(e){}
   });
 }
 function mergeBars(a,b){
   var seen={};
   (a||[]).concat(b||[]).forEach(function(x){if(x&&x.date&&isFinite(x.close))seen[x.date]=x});
-  return Object.keys(seen).sort().map(function(d){return seen[d]}).slice(-320);
+  return Object.keys(seen).sort().map(function(d){return seen[d]}).slice(-260);
 }
 function loadWorkerHistory(code,market,since){
   if(typeof apiFetch!=="function")return Promise.resolve([]);
@@ -2233,7 +2269,7 @@ function backendSectorHistory(){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z30",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z31",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2502,7 +2538,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z30",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z31",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2757,5 +2793,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z30"></script></body>
+<script src="enhance.js?v=20261222z31"></script></body>
 </html>
