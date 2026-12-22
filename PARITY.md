@@ -382,3 +382,8 @@
 ## 2026-12-22z22 策略卡右緣裁切修正（公開版 only）
 - 策略篩選榜列（button.row：左名稱/標籤/sub＋右金額 span＋全寬 pbar-slot）右欄無 flex 約束，caption「N 日法人估算金額」與金額在手機窄寬可推出卡片右 padding 被裁。修：#tab-chip 卡片 overflow-x hidden；列 box-sizing/width 100%/padding-right 6px；左欄 flex:1 min-width:0、name/sub overflow-wrap anywhere；右欄 flex:0 1 auto max-width 42%（≤480px 38%）、金額 block nowrap ellipsis、caption 可斷行；pbar-slot min/max-width 約束；洞察 sig/回測卡長文 overflow-wrap anywhere。
 - 資產 20261222z22、SW v49。JS 語法全過；未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度策略頁看右側金額/caption 完整）。
+
+## 2026-12-22z23 策略卡 sub 行換行不裁切（公開版 only）
+- 策略篩選榜列 sub 行（族群·價格·漲跌·異常）手機窄寬仍被裁：CSS 明示 white-space:normal/overflow:visible/text-overflow:clip/overflow-wrap:anywhere/word-break:break-word，name 同步可換行，左欄 min-width:0。
+- 文案縮短：sub 移除與 tag 重複的即時標籤與「漲跌/封頂」字樣（例：半導體 · 2,145.00 -2.28% · 異常>99倍；無即時價保留「收盤」）；右欄 caption「N 日法人估算金額」縮為「N日法人估算」。兩處 renderScreenRows 同步。
+- 資產 20261222z23、SW v50。JS 語法檢查與 live 驗證見本輪報告。

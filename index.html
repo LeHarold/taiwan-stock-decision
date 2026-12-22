@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z22"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z23"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1236,8 +1236,8 @@ function renderScreen(kind){
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
       +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?esc(intraTag(it))+" ":"收盤 ")+fmt2(px)+" · 漲跌 "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
-      +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?"":"收盤 ")+fmt2(px)+" "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常"+(x.v>=99?">99":fmt(x.v,1))+"倍":"")+'</div></span>'
+      +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+'日法人估算</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
 function sectorAgg(){
@@ -1418,8 +1418,8 @@ function renderScreen(kind){
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
       +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?esc(intraTag(it))+" ":"收盤 ")+fmt2(px)+" · 漲跌 "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
-      +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?"":"收盤 ")+fmt2(px)+" "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常"+(x.v>=99?">99":fmt(x.v,1))+"倍":"")+'</div></span>'
+      +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+'日法人估算</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
 function sectorAgg(){
@@ -2233,7 +2233,7 @@ function renderBackendUI(msg){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z22",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z23",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2624,7 +2624,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z22",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z23",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2880,5 +2880,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z22"></script></body>
+<script src="enhance.js?v=20261222z23"></script></body>
 </html>

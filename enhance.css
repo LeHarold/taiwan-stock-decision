@@ -1150,3 +1150,10 @@ div.row[data-stock],div.row[data-sector]{cursor:pointer}
   #screenRows .row{padding-left:0;padding-right:4px}
   #screenRows .row>span:nth-child(2){max-width:38%}
 }
+
+/* ===== z23: strategy card sub line wraps, never clipped ===== */
+#screenRows .row .sub{white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;overflow-wrap:anywhere;word-break:break-word;
+  line-height:1.45;max-width:100%}
+#screenRows .row .name{white-space:normal;overflow-wrap:anywhere}
+#screenRows .row>span:first-child{min-width:0;overflow:visible}
