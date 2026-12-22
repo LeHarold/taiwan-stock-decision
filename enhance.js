@@ -203,6 +203,84 @@ const finOf=code=>{const r=window.FIN.byCode[code];
 const mcapOf=(code,px)=>{const f=finOf(code);
   return f&&f.shares&&isFinite(px)?px*f.shares:null;};
 
+
+/* ---------- Click any bar: interval values + plain meaning ---------- */
+const barInfoAttr=o=>` data-barinfo="${encodeURIComponent(JSON.stringify(o))}" tabindex="0" role="button" aria-haspopup="dialog" title="點看區間數值與意義"`;
+function showBarInfo(info){
+  let ov=q("#barInfoOv");
+  if(!ov){ov=document.createElement("div");ov.id="barInfoOv";ov.className="barinfo-ov";
+    ov.innerHTML=`<div class="barinfo-box" role="dialog" aria-modal="true"></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-barinfo-close]"))closeBarInfo();});}
+  const seg=info.segments||[];
+  ov.querySelector(".barinfo-box").innerHTML=`
+    <div class="barinfo-head"><h3>${esc2(info.title||"區間說明")}</h3>
+      <button type="button" class="btn" data-barinfo-close>關閉</button></div>
+    ${info.current?`<p class="barinfo-current">${info.current}</p>`:""}
+    <div class="barinfo-segs">${seg.map(s=>`<div class="barinfo-seg${s.active?" active":""}">
+      <span class="barinfo-dot" style="background:${s.color||"var(--muted)"}"></span>
+      <span class="barinfo-main"><b>${esc2(s.name)}</b> <span class="mono">${esc2(s.range||"")}</span>
+      ${s.active?'<mark class="hl-warn">目前在這裡</mark>':""}
+      <span class="barinfo-mean">${esc2(s.meaning||"")}</span></span></div>`).join("")}</div>
+    ${info.note?`<p class="small muted" style="line-height:1.7">${esc2(info.note)}</p>`:""}`;
+  ov.classList.add("on");document.body.classList.add("barinfo-open");
+  const b=ov.querySelector("[data-barinfo-close]");if(b)b.focus({preventScroll:true});
+}
+function closeBarInfo(){const ov=q("#barInfoOv");if(ov)ov.classList.remove("on");
+  document.body.classList.remove("barinfo-open");}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeBarInfo();});
+/* Capture phase: bar tap wins over the row's open-stock click. */
+document.addEventListener("click",e=>{
+  const el=e.target.closest&&e.target.closest("[data-barinfo]");
+  if(!el)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  try{showBarInfo(JSON.parse(decodeURIComponent(el.dataset.barinfo)));}catch(_){}
+},true);
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"&&e.key!==" ")return;
+  const el=e.target.closest&&e.target.closest("[data-barinfo]");
+  if(!el)return;e.preventDefault();e.stopPropagation();
+  try{showBarInfo(JSON.parse(decodeURIComponent(el.dataset.barinfo)));}catch(_){}
+},true);
+const distPct=(price,v)=>(v-price)/price*100;
+function priceBarInfo(price,lv,state){
+  const d=v=>`${F(v,2)}（距現價 ${SF(distPct(price,v),1)}%）`;
+  return {title:"價格位置 bar",
+    current:`現價 <b class="mono">${F(price,2)}</b> · ${esc2(state)}。點 bar 只看說明，不會開啟個股頁。`,
+    segments:[
+      {name:"停損前（綠）",range:`< ${F(lv.buyLo,2)}`,color:"rgba(58,169,126,.8)",
+       active:price<lv.buyLo,
+       meaning:`價格低於買入區下緣。停損點 ${d(lv.stop)}：跌破代表原進場理由失效，依紀律出場/減碼，不要攤平硬凹。`},
+      {name:"買入區（紅）",range:`${F(lv.buyLo,2)} – ${F(lv.buyHi,2)}`,color:"rgba(224,90,107,.85)",
+       active:price>=lv.buyLo&&price<=lv.buyHi,
+       meaning:`計畫分批進場的價格帶。下緣距現價 ${SF(distPct(price,lv.buyLo),1)}%、上緣 ${SF(distPct(price,lv.buyHi),1)}%。在區內才依計畫分批，區外不追。`},
+      {name:"追價區（黃）",range:`${F(lv.buyHi,2)} – ${F(lv.chase,2)}`,color:"rgba(232,179,60,.9)",
+       active:price>lv.buyHi&&price<=lv.chase,
+       meaning:`已高於買入區、未過追價上限 ${d(lv.chase)}。新買成本變差、停損距離拉大；已有部位續抱觀察，新部位等回買入區較划算。`},
+      {name:"追價後（淡紅）",range:`> ${F(lv.chase,2)}`,color:"rgba(224,90,107,.45)",
+       active:price>lv.chase,
+       meaning:`高於追價上限，不追價。停利1 ${d(lv.tp1)}、目標 ${d(lv.tp2)}：接近/到達時考慮分批停利或上移停損保護獲利。`}],
+    note:`關鍵價位：停損 ${F(lv.stop,2)} · 買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)} · 追價上限 ${F(lv.chase,2)} · 停利1 ${F(lv.tp1,2)} · 目標 ${F(lv.tp2,2)}。價位依近月 K 線均線/支撐壓力估算，是紀律參考、不是保證會到的價格。`};
+}
+
+
+/* Static temperature gauge (index.html) gets the same tap info. */
+(function(){const g=q(".gauge #tempNeedle")?.closest(".gauge");if(!g||g.dataset.barinfo)return;
+  const paint=()=>{try{const t=tempCalc();if(!t||!isFinite(t.score))return;
+    g.classList.add("bar-tap");
+    g.dataset.barinfo=encodeURIComponent(JSON.stringify({title:"市場溫度 bar",
+      current:`目前 <b class="mono">${t.score}/100</b> · ${esc2(t.label)}。`,
+      segments:[
+        {name:"冰點區",range:"0 – 25",color:"#2ebd85",active:t.score<25,meaning:"市場很冷，分批觀察買入區，不一次押滿。"},
+        {name:"偏空",range:"25 – 42",color:"#7ac74f",active:t.score>=25&&t.score<42,meaning:"氣氛偏弱，新部位保守、停損收緊。"},
+        {name:"中性",range:"42 – 58",color:"#f0b90b",active:t.score>=42&&t.score<58,meaning:"多空拉鋸，照個股買入區與紀律操作。"},
+        {name:"偏多",range:"58 – 75",color:"#f08a4b",active:t.score>=58&&t.score<75,meaning:"順勢有利，仍只在買入區分批、不追價。"},
+        {name:"過熱區",range:"75 – 100",color:"#f6465d",active:t.score>=75,meaning:"過熱留意追高，已有部位考慮上移停損/分批停利。"}],
+      note:"組成："+(t.why||"")+"。溫度是紀律參考，不是預測。"}));
+    g.setAttribute("tabindex","0");g.setAttribute("role","button");
+  }catch(_){}};
+  paint();setInterval(paint,60000);})();
+
 /* price position bar: Space style 停損—買入區—現價—停利1—停利2 zones */
 function enrichLevels(lv){
   if(!lv)return null;
@@ -227,7 +305,7 @@ function priceBar(price,lv,compact=true){
   const distBuy=(price-lv.buyHi)/lv.buyHi*100,distTarget=(lv.tp2-price)/price*100;
   const state=price<=lv.stop?"已跌破停損":price<lv.buyLo?"低於買入區（接近停損，謹慎）":price<=lv.buyHi?"在買入區":price>lv.chase?"高於追價上限（不追價）":"買入區上方、未過追價上限";
   const tone=price<=lv.stop?"bear":price<lv.buyLo?"warn":price<=lv.buyHi?"bull":price>lv.chase?"warn":"warn";
-  return `<span class="pbar block" role="img" aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；距買入區上緣 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
+  return `<span class="pbar block bar-tap"${barInfoAttr(priceBarInfo(price,lv,state))} aria-label="價格位置：現價 ${F(price,2)}，${state}；停損 ${F(lv.stop,2)}，買入區 ${F(lv.buyLo,2)} 到 ${F(lv.buyHi,2)}，停利1 ${F(lv.tp1,2)}，目標 ${F(lv.tp2,2)}；距買入區上緣 ${SF(distBuy,1)}%，距目標 ${SF(distTarget,1)}%">
     <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
     <span class="pbar-track block">${seg(lo,lv.buyLo,"rgba(58,169,126,.50)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.60)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.55)")}${seg(lv.chase,hi,"rgba(224,90,107,.20)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
@@ -423,10 +501,22 @@ function renderParity(){
   const zone=!iSer?"":distHi>=-3?"高點附近":distHi>=-10?"回檔區":distHi>=-20?"修正區":"空頭區（距高點逾 20%）";
   const zoneTone=distHi>=-3?"bull":distHi>=-20?"warn":"bear";
   const iz=(a,b,bg)=>`<span class="iz" style="left:${iPos(a)}%;width:${Math.max(0,iPos(b)-iPos(a))}%;background:${bg}"></span>`;
+  const idxInfo=iSer?{title:"指數位置 bar（近 120 日）",
+    current:`今日指數 <b class="mono">${F(idx.value,0)}</b> · ${esc2(zone)} · 距 120 日高點 ${SF(distHi,1)}%、距低點 ${SF(distLo,1)}%。`,
+    segments:[
+      {name:"空頭/低點區（綠）",range:`${F(iLo,0)} – ${F(iHi*0.8,0)}`,color:"rgba(58,169,126,.8)",active:idx.value<iHi*0.8,
+       meaning:"低於 120 日高點 80%（跌逾 20%）。趨勢偏空，買入訊號降級、部位保守，等止跌確認再分批。"},
+      {name:"修正區（黃）",range:`${F(iHi*0.8,0)} – ${F(iHi*0.9,0)}`,color:"rgba(232,179,60,.9)",active:idx.value>=iHi*0.8&&idx.value<iHi*0.9,
+       meaning:"距高點 -20%~-10%。中期修正，挑買入區的好股分批，不一次押滿。"},
+      {name:"回檔區（淡紅）",range:`${F(iHi*0.9,0)} – ${F(iHi*0.97,0)}`,color:"rgba(224,90,107,.55)",active:idx.value>=iHi*0.9&&idx.value<iHi*0.97,
+       meaning:"距高點 -10%~-3%。正常回檔，守月線/季線時順勢操作、回買入區分批。"},
+      {name:"高點附近（紅）",range:`${F(iHi*0.97,0)} – ${F(iHi,0)}`,color:"rgba(224,90,107,.9)",active:idx.value>=iHi*0.97,
+       meaning:"距高點 3% 內。趨勢最強但追高風險也最高，只在買入區進場、停損先寫好。"}],
+    note:`120 日高 ${F(iHi,0)} / 低 ${F(iLo,0)} · 月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}。區間以收盤價計。`}:null;
   const idxBar=iSer?`
     <div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span>
       <span>距高點 ${SF(distHi,1)}% · 距低點 ${SF(distLo,1)}% · ${hl(zone,zoneTone)}</span></div>
-    <div class="idxbar" role="img" aria-label="指數位置：今日 ${F(idx.value,0)}，${zone}，距高點 ${SF(distHi,1)}%，距低點 ${SF(distLo,1)}%">
+    <div class="idxbar bar-tap"${barInfoAttr(idxInfo)} aria-label="指數位置：今日 ${F(idx.value,0)}，${zone}，距高點 ${SF(distHi,1)}%，距低點 ${SF(distLo,1)}%">
       ${iz(iLo,iHi*0.8,"rgba(58,169,126,.50)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.45)")}
       ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.35)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.65)")}
       <span class="idxmark" style="left:${iPos(idx.value).toFixed(1)}%"><b style="transform:translateX(-50%)">今日 ${F(idx.value,0)}</b></span></div>
@@ -496,7 +586,16 @@ function renderParity(){
     ${(crossAsset&&crossAsset.length)?crossAsset.slice().sort((a,b)=>b.pct-a.pct).map(x=>`
       <div class="flowrow"><div class="flowhead"><span class="flowname">${esc2(x.name)} <span class="muted">${esc2(x.proxy==="^TWII"?"加權指數 ^TWII":x.proxy||"")}</span>${x.last_date?` <span class="muted small">· ${dateLabel(x.last_date)}</span>`:""}</span>
       <span class="flowval mono"><b class="${CL(x.pct)}">${SF(x.pct)}%</b><span class="small muted">近月 ${isFinite(x.pctM)?SF(x.pctM)+"%":"—"}</span></span></div>
-      <span class="track"><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"#c22f45":"#177a55"}"></span></span></div>`).join("")
+      <span class="track bar-tap"${barInfoAttr({title:"本週錢去哪了 · "+x.name,
+        current:`${esc2(x.name)}（${esc2(x.proxy||"")}）近 5 個交易日 <b class="mono">${SF(x.pct)}%</b> · 近月 ${isFinite(x.pctM)?SF(x.pctM)+"%":"—"}${x.last_date?" · 資料日 "+dateLabel(x.last_date):""}。`,
+        segments:[
+          {name:"左半（綠，負）",range:`${SF(-maxFlow,1)}% – 0%`,color:"#177a55",active:x.pct<0,
+           meaning:"近 5 日下跌，資金相對流出/避開這個資產。bar 越往左跌越多，長度與本組最強者同尺度比較。"},
+          {name:"中央線",range:"0%",color:"var(--muted)",active:Math.abs(x.pct)<0.05,
+           meaning:"近 5 日不漲不跌，資金方向中性。"},
+          {name:"右半（紅，正）",range:`0% – ${SF(maxFlow,1)}%`,color:"#c22f45",active:x.pct>0,
+           meaning:"近 5 日上漲，資金相對流入。bar 越往右漲越多；跟其他列比長短就是本週資金強弱排序。"}],
+        note:"ETF 代理法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數；各市場交易日不同，只看資金方向，不宜直接比絕對報酬。"})}><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"#c22f45":"#177a55"}"></span></span></div>`).join("")
       +`<p class="small muted">方法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數，Yahoo Finance 日線近 5 個交易日漲跌（各市場交易日不同，僅看資金方向）。本週最強 ${esc2(crossAsset.slice().sort((a,b)=>b.pct-a.pct)[0].name)} ${SF(Math.max(...crossAsset.map(x=>x.pct)))}%、最弱 ${esc2(crossAsset.slice().sort((a,b)=>a.pct-b.pct)[0].name)} ${SF(Math.min(...crossAsset.map(x=>x.pct)))}%。</p>`
       :'<div class="muted">跨資產資料缺口（Yahoo 抓取失敗），下次排程補齊，不造假。</div>'}</div>
   </div>
@@ -504,7 +603,20 @@ function renderParity(){
       <div class="card"><div class="kicker">市場溫度</div>
         <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big mono">${temp.score}</span>
         <span style="font-weight:700;font-size:1.15rem">${esc2(temp.label)}</span><span class="muted small">${dateLabel(M.date)}</span></div>
-        <div class="gauge"><i style="left:${temp.score}%"></i></div>
+        <div class="gauge bar-tap"${barInfoAttr({title:"市場溫度 bar",
+        current:`目前 <b class="mono">${temp.score}/100</b> · ${esc2(temp.label)} · 計入 ${temp.counted||"—"}/5 分項${temp.missing&&temp.missing.length?"（缺 "+temp.missing.join("、")+"，暫定）":""}。`,
+        segments:[
+          {name:"冰點區",range:"0 – 25",color:"#2ebd85",active:temp.score<25,
+           meaning:"市場很冷、賣壓重。紀律是分批觀察買入區，不一次押滿，也不因恐慌亂砍好股。"},
+          {name:"偏空",range:"25 – 42",color:"#7ac74f",active:temp.score>=25&&temp.score<42,
+           meaning:"氣氛偏弱，新部位保守、停損收緊，等溫度回升或價格進買入區。"},
+          {name:"中性",range:"42 – 58",color:"#f0b90b",active:temp.score>=42&&temp.score<58,
+           meaning:"多空拉鋸，照個股買入區與紀律操作，不靠大盤方向加碼。"},
+          {name:"偏多",range:"58 – 75",color:"#f08a4b",active:temp.score>=58&&temp.score<75,
+           meaning:"氣氛偏熱、順勢有利，但仍只在買入區分批，不追價。"},
+          {name:"過熱區",range:"75 – 100",color:"#f6465d",active:temp.score>=75,
+           meaning:"過熱留意追高：新買成本差、回檔風險大，已有部位考慮上移停損/分批停利。"}],
+        note:"組成："+(temp.why||"")+"。權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5，基準 50。溫度是紀律參考，不是預測。"})}><i style="left:${temp.score}%"></i></div>
         <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
         <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。計入 ${temp.counted||"—"}/5${temp.missing&&temp.missing.length?"，缺："+esc2(temp.missing.join("、"))+"（權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5）":""}。溫度是紀律參考，不是預測。</p></div>
       <div class="card"><div class="kicker">加權指數 · 收盤定版</div>
@@ -599,7 +711,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22w。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22x。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);

@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222w"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222x"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1484,7 +1484,7 @@ function renderSectors(day){
                :CY+Math.pow(Math.abs(v)/Math.abs(loY),EY)*(MT+PH-CY);}
   var colors=function(g){return g.amt>=0?(g.pct>=0?"#f6465d":"#f0b90b"):(g.pct>=0?"#4c8dff":"#2ebd85")};
   var domainSig=[loX,hiX,loY,hiY,Math.round(refA/1e8)].join("/");
-  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為壓縮刻度（中心攤開）、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 成交金額前 16 大泡泡內標名＋法人金額＋漲跌%（中泡泡標名＋金額、小泡泡只標名），其餘看下方清單，圓越大成交金額越大"
+  var caption="資料日 "+dateLabel(dateStr)+" · 法人金額＝（外資＋投信股數）× 收盤價估算 · 顯示成交金額前 20 大板塊（與下方清單同 20 族群） · 軸為壓縮刻度（中心攤開）、範圍依近 20 日主要分布固定（超出範圍的回放泡泡貼邊，數值看標籤）· 成交金額前 16 大泡泡內標名＋法人金額＋漲跌%（中泡泡標名＋金額、小泡泡只標名），其餘看下方清單；圓越大代表成交金額越大。點泡泡看成分股，點下方廣度 bar 看區間意義。"
     +(replay?" · 回放 "+(SECTOR_HIST.idx+1)+"/"+sectorReplayCount():"")
     +(virtualToday?" · 今日靜態圖（歷史檔尚未更新到今日，排程會補上）":"");
   var card=$("bubbleCard");
@@ -1574,7 +1574,7 @@ function renderSectors(day){
     var bp=g.total?Math.round(g.buy/g.total*100):0;
     return '<button type="button" class="row sector-row" data-sector="'+esc(g.name)+'">'
       +'<span class="sr-main"><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超</div></span>"
-      +'<span class="sr-barwrap"><span class="sr-bar"><i style="width:'+bp+'%" class="'+(g.amt>=0?"sr-pos":"sr-neg")+'"></i></span><small class="muted">廣度 '+bp+"%</small></span>"
+      +'<span class="sr-barwrap"><span class="sr-bar bar-tap" tabindex="0" role="button" aria-haspopup="dialog" title="點看區間數值與意義" data-barinfo="'+encodeURIComponent(JSON.stringify({title:"族群廣度 bar · "+g.name,current:"<b>"+g.name+"</b>："+g.buy+"/"+g.total+" 檔法人買超，廣度 <b class=\"mono\">"+bp+"%</b>，法人金額 "+yi(g.amt)+"，板塊漲跌 "+signFmt(g.pct,2)+"%。",segments:[{name:"低廣度",range:"0% – 40%",color:"#2ebd85",active:bp<40,meaning:"少數股票被法人買，族群漲跌可能被單一權值股帶動，訊號較不可靠。"},{name:"中廣度",range:"40% – 60%",color:"#f0b90b",active:bp>=40&&bp<60,meaning:"買賣家數拉鋸，方向未明，等廣度突破再加力道。"},{name:"高廣度",range:"60% – 100%",color:"#f6465d",active:bp>=60,meaning:"多數股票同步被法人買，族群資金共識強，訊號比只看金額可靠。"}],note:"廣度＝法人買超家數 ÷ 族群總家數。bar 顏色看法人金額正負（紅買超、綠賣超），長度看廣度。"}))+'"><i style="width:'+bp+'%" class="'+(g.amt>=0?"sr-pos":"sr-neg")+'"></i></span><small class="muted">廣度 '+bp+"%</small></span>"
       +'<span class="sr-meta"><span class="sr-k">成交</span> <b class="mono">'+yi(g.amount).replace("+","")+'</b>'
       +(g.top?'<div class="sub">最大貢獻 '+esc(g.top.code)+" "+esc(g.top.name)+' <span class="mono '+cls(g.topAmt)+'">'+yi(g.topAmt)+"</span></div>":"")+"</span>"
       +'<span class="sr-amt"><b class="mono '+cls(g.amt)+'">'+yi(g.amt)+'</b><div class="mono small '+cls(g.pct)+'">'+signFmt(g.pct,2)+"%</div></span></button>";
@@ -2178,7 +2178,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222w",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222x",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2429,5 +2429,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222w"></script></body>
+<script src="enhance.js?v=20261222x"></script></body>
 </html>

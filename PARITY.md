@@ -223,3 +223,10 @@
 - 工具列提示：hint 改整列換行顯示，不再 nowrap ellipsis 截斷。
 - 雙擊/pinch 錨點：改精確數學（svg 寬=clientWidth×zoom）計算內容比例、clamp scroll 範圍、rAF 二次校正，避免舊 rect 比例漏 offset 與 pre-zoom scroll clamp 偏移。
 - 資產版本 20261222w、SW cache v25。JS 語法全過（enhance＋index 內嵌 5 段）；未 live 瀏覽器截圖複查（需父層實開）。
+
+## 2026-12-22x 點 bar 看區間數值與意義（新功能，公開版先行）
+- 使用者要求：點擊 bar 顯示區間數值及意義。實作統一 bar-info bottom sheet（overlay 點外/關閉鈕/Esc 關閉，z120 蓋在個股 sheet 之上）：每段色點＋區間數值＋白話意義，目前所在段高亮「目前在這裡」，頂部顯示目前值/狀態，底部註明公式/口徑。
+- 涵蓋：價格位置 bar（停損前/買入區/追價區/追價後，含停損/買入上下緣/追價上限/停利1/目標與距現價%）、指數位置 bar（空頭/修正/回檔/高點附近數值、月季線、52週高低）、跨資產發散 bar（±尺度、近5日/近月、資料日）、市場溫度 gauge（0-25冰點/25-42偏空/42-58中性/58-75偏多/75-100過熱＋組成權重，含 index 靜態 gauge）、族群廣度 bar（低/中/高廣度、買超家數、法人金額）。
+- 不破壞列點擊：bar 點擊 capture phase stopPropagation，點 bar 只開說明、不開個股/族群；鍵盤 Enter/Space 亦可開。
+- 潮汐 caption 截斷句補完：「圓越大代表成交金額越大。點泡泡看成分股，點下方廣度 bar 看區間意義。」
+- 資產版本 20261222x、SW cache v26。JS 語法全過（enhance＋index 內嵌 5 段）；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
