@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222n"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222o"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -160,10 +160,10 @@ text.b-label{transition:x .5s ease,y .5s ease}
         <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono">—</div><div class="small">融資 —</div></div>
       </div>
       <div class="grid g2" style="margin-top:12px">
-        <div class="notice"><b>明天轉弱情境</b>：載入中…</div>
-        <div class="notice"><b>明天轉穩情境</b>：載入中…</div>
+        <div class="scenario weak"><b>明天轉弱情境</b><p>載入中…</p></div>
+        <div class="scenario stable"><b>明天轉穩情境</b><p>載入中…</p></div>
       </div>
-      <div class="fresh"><span class="pill">行情載入中</span><span class="pill">法人載入中</span><span class="pill">融資載入中</span></div>
+      <div class="fresh-text"><p><b>資料新鮮度</b><span>載入中…</span></p></div>
     </div></section>
   </div>
   <div id="legacyDecision" hidden>
@@ -1933,7 +1933,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222n",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222o",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2184,5 +2184,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222n"></script></body>
+<script src="enhance.js?v=20261222o"></script></body>
 </html>

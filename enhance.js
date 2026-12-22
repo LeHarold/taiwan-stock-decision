@@ -332,7 +332,7 @@ async function loadExtras(){
     if(!crossAsset&&snap&&snap.cross_asset&&snap.cross_asset.items
         &&snap.cross_asset.items.length){
       crossAsset=snap.cross_asset.items.map(x=>({name:x.name,proxy:x.proxy,
-        sym:x.symbol,pct:x.pct,pctM:x.pctM==null?NaN:x.pctM}));
+        sym:x.symbol,pct:x.pct,pctM:x.pctM==null?NaN:x.pctM,last_date:x.last_date}));
     }
   }
   if(!indexSeries){
@@ -348,13 +348,19 @@ async function loadExtras(){
       ["UUP","美元 UUP","美元指數 ETF"],["TLT","美債 TLT","20年期以上美債 ETF"],["GLD","黃金 GLD","黃金 ETF"]];
     crossAsset=[];
     for(const [sym,name,proxy] of syms){
-      try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=1d`;
+      try{const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`;
         const d=await fetchJSON2(u,10000).catch(()=>fetchViaProxy(u,12000));
-        const closes=d.chart.result[0].indicators.quote[0].close.filter(v=>v!=null);
+        const rr=d.chart.result[0],raw=rr.indicators.quote[0].close;
+        let pairs=(rr.timestamp||[]).map((t,i)=>({d:new Date(t*1000).toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"}).replace(/-/g,""),c:raw[i]})).filter(x=>x.c!=null);
+        /* Space window: overseas assets end at last close BEFORE the
+           Taiwan judgment date (US session that calendar day has not
+           closed at Taiwan post-close time); TWII ends on judgment day. */
+        if(window.M&&M.date)pairs=pairs.filter(x=>sym==="^TWII"?x.d<=M.date:x.d<M.date);
+        const closes=pairs.map(x=>x.c);
         const last=closes[closes.length-1],prev=closes[Math.max(0,closes.length-6)];
         const prevM=closes[Math.max(0,closes.length-21)];
         crossAsset.push({name,proxy,sym,pct:(last-prev)/prev*100,
-          pctM:prevM?(last-prevM)/prevM*100:NaN});
+          pctM:prevM?(last-prevM)/prevM*100:NaN,last_date:pairs.length?pairs[pairs.length-1].d:null});
       }catch(e){/* labelled gap below */}
     }
   }
@@ -462,25 +468,26 @@ function renderParity(){
       <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">${F(M.turnover/1e8,0)} 億</div><div class="small">上漲 ${F(breadthPct,0)}%（${M.breadth?M.breadth.up+"/"+(M.breadth.up+M.breadth.down):"—"}）</div></div>
       <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small">融資 ${isFinite(M.marginChg)?YI(M.marginChg):"未公布"}</div></div>
     </div>
-    <div class="grid g2" style="margin-top:12px">
-      <div class="notice"><b>明天轉弱情境</b>：指數跌破月線 ${isFinite(iMa20)?F(iMa20,0):"—"}（現距 ${isFinite(iMa20)?SF((idx.value-iMa20)/iMa20*100,1)+"%":"—"}）、上漲家數比跌破 40%（現 ${F(breadthPct,0)}%）或外資轉賣超 → 降溫防守。</div>
-      <div class="notice"><b>明天轉穩情境</b>：指數守住月線 ${isFinite(iMa20)?F(iMa20,0):"—"} 且法人續買（今日外資 ${YI(M.foreignNet)}）→ 結構延續；高於追價上限仍不追。</div>
+    <div class="scenarios">
+      <div class="scenario weak"><b>明天轉弱情境</b><p>指數收破月線 ${isFinite(iMa20)?hl(F(iMa20,0),"bear"):"—"}（現距 ${isFinite(iMa20)?SF((idx.value-iMa20)/iMa20*100,1)+"%":"—"}）或外資轉賣超 → 降新部位、停損收緊，買入區訊號降級觀察。</p></div>
+      <div class="scenario stable"><b>明天轉穩情境</b><p>守住月線 ${isFinite(iMa20)?hl(F(iMa20,0),"bull"):"—"} 且法人買超族群（${esc2(topNames)}）延續 → 觀察股進買入區可依計畫分批，不追高。</p></div>
     </div>
-    <div class="fresh">
-      <span class="pill">行情 ${dateLabel(M.date)}</span><span class="pill">法人 ${CHIP.loaded?dateLabel(CHIP.days[0].date):"載入中"}</span>
-      <span class="pill">融資逐檔 ${marginRows&&marginRows.length?dateLabel(M.date):"缺口"}</span>
-      <span class="pill">大戶 ${bigTop.length?dateLabel(bigTop[0].date):"缺口"}</span>
-      <span class="pill">族群回放 ${days.length} 日</span>
+    <nav class="actnav" aria-label="三幕導覽"><a href="#act1">第一幕 市場</a><span aria-hidden="true">→</span><a href="#act2">第二幕 族群</a><span aria-hidden="true">→</span><a href="#act3">第三幕 個股</a></nav>
+    <p class="capital-line">總資金 ${F(state.settings.capital)} 元 · 單筆風險 1R（${state.settings.riskPct}%）= ${F(state.settings.capital*state.settings.riskPct/100)} 元，個股頁自動試算股數</p>
+    <div class="fresh-text">
+      <p><b>資料新鮮度</b><span>收盤 ${dateLabel(M.date)}</span><span>法人 ${CHIP.loaded?dateLabel(CHIP.days[0].date):"載入中"}</span><span>融資 ${marginRows&&marginRows.length?dateLabel(M.date):"缺口"}</span><span>集保大戶 ${bigTop.length?dateLabel(bigTop[0].date):"缺口"}</span></p>
+      <p>下次排程更新 平日 08:30/15:10/16:40/17:05/21:10</p>
+      <p>資料：證交所 MI_INDEX/BFI82U/MI_MARGN/T86、期交所 OpenAPI、TWSE MIS 盤中（延遲數十秒至約 1 分鐘）${temp.missing&&temp.missing.length?"；溫度計入 "+(temp.counted||"—")+"/5 分項（缺"+esc2(temp.missing.join("、"))+"未計入）":""}。教育與研究用途，非投資建議。</p>
+      ${temp.missing&&temp.missing.length?`<p class="provisional">資料未齊（${temp.counted||"—"}/5），結論為暫定；缺項公布後排程自動補齊重算。</p>`:""}
     </div>
   </div></section>
-  <nav class="actnav" aria-label="三幕導覽"><a href="#act1">1 市場</a><a href="#act2">2 族群</a><a href="#act3">3 個股</a></nav>
-  <div class="act" id="act1"><div class="act-head"><span class="no">1</span><h2>今天的盤面環境</h2></div>
+  <div class="act" id="act1">
     <div class="card"><div class="sec-head"><h3 style="margin:0">本週錢去哪了</h3>
-      <span class="muted small">跨資產近 5 個交易日漲跌（近月＝近 20 個交易日）· ETF 代理法</span></div>
+      <span class="muted small">跨資產近 5 個交易日漲跌 · ETF 代理法 · 海外資產取判斷日前最後收盤（日期標於各列）</span></div>
     ${(crossAsset&&crossAsset.length)?crossAsset.slice().sort((a,b)=>b.pct-a.pct).map(x=>`
-      <div class="flowrow"><div class="flowname">${esc2(x.name)}<div class="small muted">${esc2(x.proxy||"")}</div></div>
-      <span class="track"><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"rgba(224,90,107,.75)":"rgba(58,169,126,.75)"}"></span></span>
-      <span class="flowval mono"><b class="${CL(x.pct)}">${SF(x.pct)}%</b><div class="small muted">近月 ${isFinite(x.pctM)?SF(x.pctM)+"%":"—"}</div></span></div>`).join("")
+      <div class="flowrow"><div class="flowhead"><span class="flowname">${esc2(x.name)} <span class="muted">${esc2(x.proxy==="^TWII"?"加權指數 ^TWII":x.proxy||"")}</span>${x.last_date?` <span class="muted small">· ${dateLabel(x.last_date)}</span>`:""}</span>
+      <span class="flowval mono"><b class="${CL(x.pct)}">${SF(x.pct)}%</b><span class="small muted">近月 ${isFinite(x.pctM)?SF(x.pctM)+"%":"—"}</span></span></div>
+      <span class="track"><span class="center"></span><span class="fill" style="left:${x.pct>=0?50:50-Math.abs(x.pct)/maxFlow*50}%;width:${Math.abs(x.pct)/maxFlow*50}%;background:${x.pct>=0?"#c22f45":"#177a55"}"></span></span></div>`).join("")
       +`<p class="small muted">方法：美股 SPY、美債 TLT、美元 UUP、黃金 GLD、台股加權指數，Yahoo Finance 日線近 5 個交易日漲跌（各市場交易日不同，僅看資金方向）。本週最強 ${esc2(crossAsset.slice().sort((a,b)=>b.pct-a.pct)[0].name)} ${SF(Math.max(...crossAsset.map(x=>x.pct)))}%、最弱 ${esc2(crossAsset.slice().sort((a,b)=>a.pct-b.pct)[0].name)} ${SF(Math.min(...crossAsset.map(x=>x.pct)))}%。</p>`
       :'<div class="muted">跨資產資料缺口（Yahoo 抓取失敗），下次排程補齊，不造假。</div>'}</div>
   </div>
@@ -521,8 +528,7 @@ function renderParity(){
       <div class="rows">${(window.SNAP&&SNAP.intl&&SNAP.intl.items||[]).slice(0,7).map(x=>`<div class="row"><span>${esc2(x.name)}<div class="sub">${esc2(x.symbol)} · ${esc2(x.time||"")}</div></span><span style="text-align:right"><b class="mono">${F(x.price,2)}</b><div class="mono small ${CL(x.pct)}">${SF(x.pct)}%</div></span></div>`).join("")||'<div class="muted">國際盤快照缺口，不造假。</div>'}</div>
       <p class="small muted">來源：排程快照（Yahoo Finance 公開圖表資料彙整${window.SNAP&&SNAP.intl&&SNAP.intl.fetched_at?"，抓取 "+esc2(SNAP.intl.fetched_at):""}）；各列日期為該市場最後交易日，期貨為抓取時點報價、非即時串流；漲跌以該市場前一交易日收盤為基準。</p>
     </div>
-  <p class="bridge">大盤看完了，接著看錢流去哪 ↓</p>
-  <div class="act" id="act2"><div class="act-head"><span class="no">2</span><h2>錢正在往哪裡跑？</h2></div>
+  <div class="act" id="act2"><div class="act-hero"><div class="kicker">第二幕 · 族群</div><h2>錢進了哪個族群</h2><p>市場定調之後，看法人資金集中在哪裡——族群熱度決定第三幕挑股的池子。</p></div>
     <div class="card"><h3>族群資金流向（${liveSectors?dateLabel(M.date)+" · 與潮汐圖同口徑":lastDay?dateLabel(lastDay.date)+" · 歷史彙總":"—"}）· 買超前三 / 賣超前三</h3><div class="rows">
       ${[...topSectors.slice(0,3),...sectorSrc.slice().sort((a,b)=>a.amt-b.amt).slice(0,3)].map(s=>`<button type="button" class="row" data-sector="${esc2(s.name)}"><span><span class="name">${esc2(s.name)}</span>
         <div class="sub">買超家數 ${s.buy}/${s.total} 檔</div></span>
@@ -564,8 +570,7 @@ function renderParity(){
       </div>
     </div>
   </div>
-  <p class="bridge">錢流看完了，最後看個股訊號 ↓</p>
-  <div class="act" id="act3"><div class="act-head"><span class="no">3</span><h2>那我該看哪幾檔？</h2></div>
+  <div class="act" id="act3"><div class="act-hero"><div class="kicker">第三幕 · 個股</div><h2>落到你的名單與行動</h2><p>族群定池子之後，只看三件事：你的觀察股有沒有觸發、今天能不能行動、散戶與大戶在做什麼。</p></div>
     <div class="card" style="margin-bottom:12px"><h3>追蹤提醒摘要</h3><p class="small muted">為什麼提醒（法人連買/連賣）→ 什麼情況改變（轉賣超/跌破買入區）→ 想看數據（點開個股頁價格 bar 與籌碼）。</p><div class="rows">
       ${state.watch.map(w=>{const s=M.stocks[w.code];const st=CHIP.loaded?streak(w.code):0;
         return `<button type="button" class="row" data-stock="${w.code}"><span>${w.code} ${esc2(s?s.name:(w.name||""))}
@@ -585,7 +590,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22n。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22o。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1365,6 +1370,7 @@ addEventListener("scroll",()=>{topBtn.classList.toggle("on",scrollY>700);},{pass
 
 /* --- URL hash deep links: #/tab and #/stock/2330 --- */
 const HASH_TABS=["decision","value","watch","sector","chip","map"];
+const HASH_ALIAS={strategy:"chip",overview:"decision",home:"decision",tide:"sector",industry:"map"};
 let hashGuard=false;
 function setHash(h){if(location.hash===h)return;hashGuard=true;
   history.pushState(null,"",h);setTimeout(()=>hashGuard=false,50);}
@@ -1380,7 +1386,7 @@ function applyHash(){const h=location.hash.replace(/^#\/?/,"");
   if(part==="stock"&&arg){const tryOpen=()=>{if(window.M&&M.date&&window.openStock)openStock(arg);
       else setTimeout(tryOpen,600);};tryOpen();return;}
   if(part==="settings"){window.openSettings();return;}
-  if(HASH_TABS.includes(part))goTab(part);}
+  if(HASH_ALIAS[part])goTab(HASH_ALIAS[part]);else if(HASH_TABS.includes(part))goTab(part);}
 addEventListener("hashchange",()=>{if(!hashGuard)applyHash();});
 addEventListener("popstate",()=>{if(!hashGuard)applyHash();});
 setTimeout(applyHash,800);

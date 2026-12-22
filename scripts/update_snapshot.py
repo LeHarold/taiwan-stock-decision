@@ -336,16 +336,28 @@ def fetch_index_series():
     }
 
 
-def fetch_cross_asset(index_series=None):
+def fetch_cross_asset(index_series=None, judgment_date=None):
     """Weekly (5-session) + monthly (20-session) % per cross-asset proxy,
-    same formula the frontend used: last vs close 5 / 20 sessions ago."""
+    same formula the frontend used: last vs close 5 / 20 sessions ago.
+
+    Window alignment with the Space: overseas (US) assets end at the
+    last close STRICTLY BEFORE the Taiwan judgment date, because that
+    calendar day's US session has not closed at Taiwan post-close time
+    (e.g. judgment 20261221 -> SPY/UUP/TLT/GLD end 20261218, matching
+    Space SPY +3.13/UUP +1.06/TLT -1.76/GLD -2.00; including the
+    20261221 US close gives +4.88/-2.01/-2.87/-1.21). ^TWII ends on
+    the judgment date itself."""
     items = []
     for symbol, name, proxy in CROSS_SYMBOLS:
         try:
             if symbol == "^TWII" and index_series:
                 pairs = [(d, c) for d, c in index_series["closes"]]
             else:
-                pairs = fetch_yahoo_closes(symbol, "1mo")
+                pairs = fetch_yahoo_closes(symbol, "3mo")  # need 21 closes after judgment cap
+            if judgment_date:
+                pairs = [(d, c) for d, c in pairs
+                         if d <= judgment_date if symbol == "^TWII"] if symbol == "^TWII" else \
+                        [(d, c) for d, c in pairs if d < judgment_date]
             closes = [c for _, c in pairs]
             if len(closes) < 6:
                 continue
@@ -388,7 +400,7 @@ def main(argv):
         market = fetch_market(date)
         financials = fetch_financials()
         index_series = fetch_index_series()
-        cross_asset = fetch_cross_asset(index_series)
+        cross_asset = fetch_cross_asset(index_series, (market or {}).get("date") or date)
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available

@@ -698,3 +698,38 @@ nav.bottom button span{display:grid;place-items:center;width:22px;height:20px;
 .watch-row{display:block;width:100%}
 .watch-row .pbar{width:100%}
 .sig .pbar-slot{display:block;width:100%}
+
+/* ===== 2026-12-22o Space overview exact: scenarios/actnav/freshness/cross-asset/strategy bar ===== */
+.scenarios{display:grid;gap:10px;margin-top:12px}
+@media(min-width:640px){.scenarios{grid-template-columns:1fr 1fr}}
+.scenario{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}
+.scenario.weak{border-color:rgba(58,169,126,.65)}.scenario.stable{border-color:rgba(224,90,107,.65)}
+.scenario b{font-size:.92rem}.scenario.weak b{color:#177a55}.scenario.stable b{color:#c22f45}
+html[data-theme=dark] .scenario.weak b{color:#3aa97e}html[data-theme=dark] .scenario.stable b{color:#e05a6b}
+.scenario p{margin:4px 0 0;line-height:1.65;color:var(--muted);font-size:.9rem}
+.conclusion-card .actnav{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.conclusion-card .actnav a{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:800;white-space:nowrap}
+.conclusion-card .actnav>span{color:var(--muted);flex:none}
+.capital-line{margin:6px 0 0;color:var(--muted);font-size:.88rem;line-height:1.6}
+.fresh-text{margin-top:10px;font-size:.88rem;line-height:1.7;color:var(--muted)}
+.fresh-text p{margin:2px 0}.fresh-text b{color:var(--text);margin-right:14px}
+.fresh-text span{margin-right:16px;white-space:nowrap}
+.fresh-text .provisional{color:#b97f0e;font-weight:700}
+html[data-theme=dark] .fresh-text .provisional{color:#e8b33c}
+.flowrow{display:block;padding:10px 0;border-top:1px solid var(--line)}
+.flowrow:first-of-type{border-top:0}
+.flowhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.flowname{font-size:.92rem;font-weight:800;min-width:0}
+.flowname .muted{font-weight:400}
+.flowval{flex:none;text-align:right;white-space:nowrap}
+.flowval .small{display:block}
+.flowrow .track{display:block;position:relative;height:10px;margin-top:7px;background:var(--panel2);border-radius:99px}
+.flowrow .track .center{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.flowrow .track .fill{position:absolute;top:0;bottom:0;border-radius:99px}
+#backTop{bottom:calc(72px + env(safe-area-inset-bottom,0px));right:12px;padding:8px 12px;font-size:.85rem;opacity:.94}
+/* strategy bar: last-child amount rule must not capture pbar-slot */
+#screenRows .row>span.pbar-slot,#candidateRows .row>span.pbar-slot,#watchRows .row>span.pbar-slot{flex:1 1 100%!important;width:100%!important;order:3;min-width:0}
+#screenRows .row>span:not(.pbar-slot):last-of-type{flex:none}
+
+#parityOverview .notice{background:var(--panel);border:1px solid var(--line)}
+#parityOverview .act{margin-top:28px}
