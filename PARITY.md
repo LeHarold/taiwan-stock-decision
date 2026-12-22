@@ -192,3 +192,8 @@
 - 移除圖下方重複圖例：靜態 .legend（漲潮/輪動/觀望/退潮）與圖上方 tide-legend 重複，刪除靜態那份。
 - +400億刻度裁切：右邊距 MR 18→34，x 刻度標籤 x 夾擠在 [30,W-30]，最右刻度文字完整入鏡（兩份 renderSectors 同步）。
 - 資產版本 20261222s、SW cache v21。JS 語法檢查全過；未 live 手機截圖複查（需瀏覽器實開）。
+
+## 2026-12-22t 潮汐殘留2：腳註移出縮放容器＋回放列單行
+- 腳註（#bubbleCaption）原在 #bubbleCard 內（22s 已移出 .tide-scroll，但仍在縮放卡容器內）；改由 enhanceTide 移到卡外、固定區段寬度（width/max-width 100%、box-sizing、overflow-wrap anywhere）正常換行，放大/平移圖面時腳註不拉伸不跟著捲。renderSectors 全重繪會在卡內重建腳註，enhanceTide 每次移回卡外；圖缺口（無 svg）時移除殘留腳註不留舊文。
+- 回放控制列單行緊湊：根因全域 label{display:grid} 使「速度」疊在下拉上方、列高不一。改 label.tide-speed inline-flex 橫排（速度文字＋select 同列）、select 與按鈕同高 36px、#tideReplayRow nowrap 不換行；手機 ≤480px 再收緊間距/字級確保單行入鏡。
+- 資產版本 20261222t、SW cache v22。未 live 手機截圖複查（需瀏覽器實開）。

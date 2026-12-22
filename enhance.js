@@ -599,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22s。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22t。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1217,7 +1217,15 @@ async function renderMap(opts){
 let tideZoom=1,tideBusy=false; /* default fit whole chart, never cropped */
 function enhanceTide(){
   const card=q("#bubbleCard");if(!card||tideBusy)return;
-  const svg=card.querySelector("svg");if(!svg)return;
+  const svg=card.querySelector("svg");
+  if(!svg){const stale=q("#bubbleCaption");
+    if(stale&&stale.parentNode!==card)stale.remove();return;}
+  /* Footnote outside the zoom/scroll container: fixed section width, wraps
+     normally, never stretches/pans with the zoomed chart. renderSectors
+     recreates it inside the card on full re-render; move it back out. */
+  const cap=q("#bubbleCaption");
+  if(cap&&cap.parentNode===card){cap.classList.add("tide-footnote");
+    card.parentNode.insertBefore(cap,card.nextSibling);}
   if(!q("#tideZoomCtl")){
     const ctl=document.createElement("div");ctl.id="tideZoomCtl";ctl.className="zoomctl";
     ctl.innerHTML=`<div class="tide-ctl-row"><span class="tide-ctl-label">縮放</span>
@@ -1735,8 +1743,8 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
     r.onclick=()=>{tideZoom=1;applyTideZoom();const sc=q(".tide-scroll");if(sc)sc.scrollTo({left:0,top:0});};
     (q("#tideResetSlot")||ctl).appendChild(r);
     const row=q("#tideReplayRow")||ctl;
-    const sp=document.createElement("label");sp.className="small muted";
-    sp.innerHTML='速度 <select id="replaySpeed" aria-label="回放速度">'
+    const sp=document.createElement("label");sp.className="small muted tide-speed";
+    sp.innerHTML='<span>速度</span><select id="replaySpeed" aria-label="回放速度">'
       +'<option value="2200">慢</option><option value="1400" selected>中</option>'
       +'<option value="800">快</option></select>';
     row.appendChild(sp);

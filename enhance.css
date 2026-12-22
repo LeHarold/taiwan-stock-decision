@@ -870,3 +870,24 @@ circle.b-anchor{fill:var(--panel);stroke:var(--muted);stroke-width:1.2;pointer-e
 #replayNote{flex-basis:auto}
 @media(max-width:480px){.tide-ctl-row{gap:5px}.tide-ctl-row .btn{padding:5px 8px}
  #tideReset{min-width:0}}
+
+/* ===== 2026-12-22t tide residual2: footnote + replay row ===== */
+/* Footnote outside #bubbleCard zoom container: fixed width, normal wrap */
+.tide-footnote,#bubbleCaption{width:100%;max-width:100%;box-sizing:border-box;
+  margin:6px 2px 0;padding:0 2px;white-space:normal;overflow-wrap:anywhere;
+  word-break:break-word;line-height:1.6}
+.tide-scroll{width:100%;min-width:0;box-sizing:border-box}
+#bubbleCard{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+/* Replay controls: single compact row; speed label inline with select,
+   same 36px height as buttons (global label{display:grid} stacked it) */
+#tideReplayRow{flex-wrap:nowrap;align-items:center}
+#tideReplayRow>*{flex:none}
+label.tide-speed{display:inline-flex;flex-direction:row;align-items:center;
+  gap:5px;height:36px;margin:0;white-space:nowrap}
+label.tide-speed select{height:36px;min-height:36px;width:auto;max-width:76px;
+  padding:4px 22px 4px 8px;font-size:.875rem;line-height:1.2}
+#tideReplayRow .btn{height:36px;min-height:36px;display:inline-flex;align-items:center}
+@media(max-width:480px){#tideReplayRow{gap:4px}
+ #tideReplayRow .btn{padding:5px 7px;font-size:.8125rem}
+ label.tide-speed{gap:3px}label.tide-speed select{max-width:64px;padding-right:18px}
+ #tideDateCount{font-size:.75rem}}
