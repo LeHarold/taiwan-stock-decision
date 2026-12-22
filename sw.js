@@ -5,7 +5,7 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v60-20261222z33";
+var CACHE = "tw-decision-shell-v61-20261222z34";
 var SHELL = [
   "./",
   "./index.html",
@@ -111,7 +111,7 @@ self.addEventListener("notificationclick", function (event) {
 /* Web Push（後端推播）：payload 為 JSON {title, body, url}，非 JSON 就當純文字 */
 self.addEventListener("push", function (event) {
   var title = "台股每日決策";
-  var opts = { body: "", icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
+  var opts = { body: "", icon: "icons/icon.svg", badge: "icons/icon.svg" };
   try {
     var d = event.data ? event.data.json() : {};
     if (d.title) title = d.title;

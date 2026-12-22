@@ -1257,4 +1257,61 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 .cand-actions,.watch-actions{display:inline-flex;gap:6px;margin:6px 0 2px;flex-wrap:nowrap}
 .cand-actions .btn,.watch-actions .btn{flex:none}
 .compare-btn{margin-top:4px}
-.cand-price .compare-btn{min-height:38px;padding:0}
+#compareBar{z-index:55}
+.cand-price .compare-btn{min-height:40px;padding:0}
+
+/* ===== 2026-12-22z34: QA P0/P1 polish ===== */
+/* P0-1: inline cost prompt + link button */
+.btn-link{background:none;border:0;padding:0 2px;min-height:0!important;color:var(--blue,#2563eb);text-decoration:underline;cursor:pointer;font-size:inherit;font-weight:600}
+.hold-prompt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.hold-prompt-grid{grid-template-columns:1fr}}
+.hold-cost-edit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.hold-cost-edit input{flex:1 1 120px;min-width:110px;width:auto;min-height:40px;padding:6px 10px}
+
+/* P1-1: mobile compact header (target <=15% of 844px) */
+@media(min-width:641px){.mobile-search-btn{display:none!important}}
+@media(max-width:640px){
+  header.top .topin{padding:5px 10px 3px;gap:5px;flex-wrap:wrap;row-gap:4px}
+  header.top .topin .btn{padding:4px 8px;min-height:36px;font-size:.78rem}
+  header.top .topin .mobile-search-btn{padding:4px 7px;min-width:36px}
+  header.top #marketState{display:none!important}
+  header.top .site-title{font-size:.9rem;flex:1 1 auto}
+  header.top #freshLight{font-size:.68rem;padding:2px 6px}
+  header.top .statusbar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px 4px;font-size:.74rem;line-height:1.35;min-height:0}
+  header.top .statusbar.expanded{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.55}
+  header.top.status-collapsed .statusbar{display:none}
+  header.top:not(.search-open) .searchwrap{display:none}
+  header.top.search-open .searchwrap{padding:4px 10px 6px}
+}
+
+/* P1-1: sticky sheet header + sizing wrap + >=40px touch targets */
+.sheet .box{padding-top:0}
+#glossSheet .box{padding-top:18px}
+.sheet-sticky-head{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel);border-bottom:1px solid var(--line);margin:0 -16px 10px;padding:12px 16px 10px}
+.sheet-head-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.sheet-head-price{font-size:.92rem;font-weight:700;white-space:nowrap}
+.wrap-val{white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+.sizing-row{flex-wrap:wrap;gap:4px 10px}
+.sizing-row .wrap-val{text-align:left}
+@media(min-width:640px){.sizing-row .wrap-val{text-align:right}}
+.icon-btn{width:40px;height:40px;min-height:40px!important;min-width:40px}
+#detailBody .score-tap,.row b.score-tap{min-height:40px;display:inline-flex;align-items:center;padding:6px 8px}
+
+/* P1-2: barinfo / temp formula no horizontal overflow */
+.barinfo-box{overflow-x:hidden}
+.barinfo-formula,.barinfo-formula.mono,.barinfo-box .mono{white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+.barinfo-pts{white-space:nowrap!important}
+
+/* P1-4: clickable map labels, heatmap scroll cue + sticky col, compare table sticky col */
+.leaflet-marker-icon.map-label{pointer-events:auto!important;cursor:pointer}
+.heat-scroll-hint{margin:0 0 6px;font-size:.75rem}
+.heat-table th:first-child{position:sticky;left:0;z-index:2;background:var(--panel2)}
+.heat-table tr:first-child th:first-child{z-index:3}
+.compare-scroll{overflow-x:auto;max-width:100%}
+.compare-table{display:table;width:100%;border-collapse:collapse}
+.compare-table th:first-child,.compare-table td:first-child{position:sticky;left:0;z-index:2;background:var(--panel2);min-width:108px;width:116px;white-space:nowrap}
+.compare-table tr:first-child th:first-child{z-index:3}
+.compare-table td{white-space:normal;overflow-wrap:anywhere;min-width:100px}
+@media(min-width:900px){.sheet .box:has(.compare-table){width:min(940px,95vw)}}
+div.row[tabindex="0"]{cursor:pointer}
+div.row[tabindex="0"]:focus-visible{outline:2px solid var(--amber);outline-offset:-2px;border-radius:8px}

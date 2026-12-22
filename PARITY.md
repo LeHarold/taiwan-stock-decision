@@ -458,3 +458,17 @@
 - 根因（jsdom 重現確認）：enhance.js 詳情 MutationObserver（#sheetBox childList/subtree）每次觸發都先呼叫 syncWatchButtons()，其無條件 `textContent=` 即使同值也替換文字節點、產生 childList mutation，觀察者被自己再次觸發，形成微任務無限迴圈；詳情一渲染（#addWatchBtn 出現）主執行緒即凍結、頁面無回應/分頁消失。與歷史抓取無關，故 z30–z32 逾時保護未解決。
 - 修：syncWatchButtons 改冪等（值未變不寫 DOM）；詳情觀察者在寫 DOM 前先以 dataset.enh 守衛跳出；forecast 觀察者 try/finally 釋放 detailBusy。
 - 驗證：jsdom 修前觀察者 >50 次不停、修後 2 次終止且 ☆/🔔 正常；JS 語法全過（enhance＋index 內嵌＋sw）。資產 20261222z33、SW v60。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度確認詳情開啟不卡、頁尾 z33）。
+
+## 2026-12-22z34 全站 QA 報告 P0+P1 修復（公開版 only）
+- **P0-1 持股損益與加入持股成本**：`renderPortfolio()`（index.html）與 `renderWatchParity()`（enhance.js）改僅以「已填成本>0 且有現價」計算未實現損益與報酬率，未填成本標的獨立標註「另有 X 檔未填成本未計入損益」並提供一鍵跳轉補填；持股列新增「補填成本／改成本」行內輸入。個股詳情「加入持股」改先展開股數＋買進成本（預設帶入目前參考價）確認表單。
+- **P0-2 今日結論分享圖卡重構**：改由結構化即時欄位繪製（標題＋產製時間獨立換行、右上角「暫定」膠囊徽章不壓字、結論卡、2×2 KPI 格含盤後籌碼對齊、動態畫布高度移除底部大片留白）。
+- **P0-3 策略回測過期保護**：`renderScreen` 派發 `strategyChange` 事件；切換策略榜或期間即取消進行中回測、清空舊結果並顯示醒目切換提醒，按鈕同步顯示目前策略與期間。
+- **P0-4 CORS 與 `icon-192.png` 404**：`manifest.webmanifest`、`index.html` apple-touch-icon 與通知圖示全面改用既有 `icons/icon.svg`（遵守不推 PNG 規則）。`taifexFetch` 與 `loadExtras`（TDCC／Yahoo fallback）不再直打無 CORS 標頭來源，統一走 CORS 代理／快照；localhost 跳過 Worker snapshot/sector-history 直接讀本機 `data/*.json` 以免開發時 CORS 報錯。
+- **P1-1 手機頁首瘦身＋sticky 關閉列＋部位試算＋觸控熱區**：≤640px 預設收合搜尋框改放大鏡切換、捲動自動收合狀態列、隱藏冗餘時段 pill；`openStock`/`openSector`/`openCompare` 改 `sticky top:0` 標題列（詳情含即時價與固定關閉鈕）；`部位試算` 自然換行不截斷；`.icon-btn` 與分數膠囊熱區補齊 ≥40px。
+- **P1-2 負數連買／Escape／溢位／巢狀按鈕**：新增 `streakLabel()` 修正「法人連買 -1 日」為「法人賣超 1 日」；統一 `Escape` 依層級關閉 barInfo/名詞/詳情/比較/成分股/搜尋下拉/多選面板；`市場溫度怎麼算` 公式換行防水平捲軸；清除價值候選、策略榜、族群廣度、訊號卡、主題列殘留巢狀 `<button>`／`role="button"`，保留鍵盤 Enter/Space 操作。
+- **P1-3 搜尋分區排序與 ETF 標記**：新增 `isEtfCode()`，ETF（如 `0050`）`sectorOf` 回傳「ETF」不再「未分類」（並排除於 `sectorAgg` 族群潮汐彙總）；全域搜尋分「個股」與「ETF」分區並依市值／成交額排序，搜「半導體」`2330 台積電` 排前段。
+- **P1-4 地圖點字選取／潮汐小泡泡／比較表固定左欄**：地圖 `.map-label` 開放點擊與滑鼠指標並綁定選取事件；潮汐泡泡取消前 16 大隱藏限制並收緊文字 fitW/字級下限；熱力圖新增左右滑動提示與固定左欄；並排比較表固定左欄、非數值列取消 `mono`、桌面 ≥900px 彈窗放寬容納 3 檔並排。
+- **P1-5 資料新鮮度與語境判讀**：`loadMarket(targetDate)` 支援切換檢視上一交易日定版與回到最新交易日（附公布時程提示）；「本週錢去哪了」明示近 5 日累計並區隔 `^TWII` 截止日與今日單日漲跌；族群家數與淨額背離時自動加註權值龍頭影響短評。
+- 資產版本 20261222z34、SW cache v61。驗證狀態：本機靜態檢查＋本機 HTTP（`127.0.0.1:8765`）桌面 `1015×954` 與手機 `390×844` 瀏覽器實測通過（未推 GitHub，待使用者確認）。
+  - 實測收尾再修 4 點：`gloss()` 排除 `[role="button"]`/`.bar-tap`/`.score-tap`/`.pbar` 等避免術語底線嵌套、`stockRow` 改 `div[tabindex="0"]`（四分頁巢狀互動元素計數皆歸 `0`）；`#globalSearch` `Escape` 加 `e.preventDefault()` 防 `type="search"` 原生清空重開熱門選單（桌面/手機 `Escape` 皆可關閉）；`#compareBar` 降為 `z-index: 55` 不再蓋住並排比較彈窗。
+  - 待線上 `github.io` 推播後複測：Worker API（`/api/health`、`/api/intraday`、`/api/history`、`/api/live`）因 CORS 僅允許 `https://leharold.github.io`，本機 `127.0.0.1` 實測如預期被擋，需 push 後於正式網址實測策略回測 10/10 檔與盤中即時零 CORS 報錯。
