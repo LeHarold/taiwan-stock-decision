@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z3"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z4"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -150,7 +150,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
       <p class="small muted">紀律：順勢但不追高——只在買入區分批，超過追價上限就等；停損先寫好再進場。</p>
       <h3>指數位置</h3>
       <div class="posbar" aria-hidden="true"></div>
-      <div class="poslabels"><span>空頭</span><span>修正</span><span>回檔</span><span>高點區</span></div>
+      <div class="bar-legend"><span class="bar-legend-item"><i style="background:rgba(58,169,126,.55)"></i>空頭（&lt;80%）</span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.50)"></i>修正（80–90%）</span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.40)"></i>回檔（90–97%）</span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i>高點區（&gt;97%）</span></div>
       <div class="kpi4">
         <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono">—</div><div class="small muted">計入 —/5 分項</div></div>
         <div class="kpi"><div class="small muted">加權指數</div><div class="v mono">—</div><div class="small mono">—</div></div>
@@ -175,7 +175,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
           <span class="muted small" id="tempDate"></span>
         </div>
         <div class="gauge"><i id="tempNeedle" style="left:50%"></i></div>
-        <div style="display:flex;justify-content:space-between" class="small muted"><span>0 冰點</span><span>50 中性</span><span>100 過熱</span></div>
+        <div class="bar-legend"><span class="bar-legend-item"><i style="background:#2ebd85"></i>冰點（0–25）</span><span class="bar-legend-item"><i style="background:#7ac74f"></i>偏空（25–42）</span><span class="bar-legend-item"><i style="background:#f0b90b"></i>中性（42–58）</span><span class="bar-legend-item"><i style="background:#f08a4b"></i>偏多（58–75）</span><span class="bar-legend-item"><i style="background:#f6465d"></i>過熱（75–100）</span></div>
         <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超、融資變化與外資台指期淨部位加權（公式見頁首「設定」），不是預測。</p>
       </div>
       <div class="card">
@@ -1574,7 +1574,7 @@ function renderSectors(day){
     var bp=g.total?Math.round(g.buy/g.total*100):0;
     return '<button type="button" class="row sector-row" data-sector="'+esc(g.name)+'">'
       +'<span class="sr-main"><span class="name">'+esc(g.name)+'</span><div class="sub">'+g.buy+"/"+g.total+" 檔法人買超</div></span>"
-      +'<span class="sr-barwrap"><span class="sr-bar bar-tap" tabindex="0" role="button" aria-haspopup="dialog" title="點看區間數值與意義" data-barinfo="'+encodeURIComponent(JSON.stringify({title:"族群廣度 bar · "+g.name,current:"<b>"+g.name+"</b>："+g.buy+"/"+g.total+" 檔法人買超，廣度 <b class=\"mono\">"+bp+"%</b>，法人金額 "+yi(g.amt)+"，板塊漲跌 "+signFmt(g.pct,2)+"%。",segments:[{name:"低廣度",range:"0% – 40%",color:"#8b94a7",active:bp<40,meaning:"少數股票被法人買，族群漲跌可能被單一權值股帶動，訊號較不可靠。"},{name:"中廣度",range:"40% – 60%",color:"#8b94a7",active:bp>=40&&bp<60,meaning:"買賣家數拉鋸，方向未明，等廣度突破再加力道。"},{name:"高廣度",range:"60% – 100%",color:"#8b94a7",active:bp>=60,meaning:"多數股票同步被法人買，族群資金共識強，訊號比只看金額可靠。"}],note:"廣度＝法人買超家數 ÷ 族群總家數，bar 長度線性正比於廣度（0–100%），白色刻度線是 40%/60% 區間邊界。bar 顏色不代表廣度區間：紅＝法人金額買超、綠＝賣超（金額正負看右側數字同色）。所以長綠 bar＝多數股票被買、但金額被少數大賣壓過；短紅 bar＝少數股票被大買。"}))+'"><i style="width:'+bp+'%" class="'+(g.amt>0?"sr-pos":g.amt<0?"sr-neg":"")+'"></i><b style="left:40%"></b><b style="left:60%"></b></span><small class="muted">廣度 '+bp+"%</small></span>"
+      +'<span class="sr-barwrap"><span class="sr-bar bar-tap" tabindex="0" role="button" aria-haspopup="dialog" title="點看區間數值與意義" data-barinfo="'+encodeURIComponent(JSON.stringify({title:"族群廣度 bar · "+g.name,current:"<b>"+g.name+"</b>："+g.buy+"/"+g.total+" 檔法人買超，廣度 <b class=\"mono\">"+bp+"%</b>，法人金額 "+yi(g.amt)+"，板塊漲跌 "+signFmt(g.pct,2)+"%。",segments:[{name:"低廣度",range:"0% – 40%",color:"#8b94a7",active:bp<40,meaning:"少數股票被法人買，族群漲跌可能被單一權值股帶動，訊號較不可靠。"},{name:"中廣度",range:"40% – 60%",color:"#8b94a7",active:bp>=40&&bp<60,meaning:"買賣家數拉鋸，方向未明，等廣度突破再加力道。"},{name:"高廣度",range:"60% – 100%",color:"#8b94a7",active:bp>=60,meaning:"多數股票同步被法人買，族群資金共識強，訊號比只看金額可靠。"}],note:"廣度＝法人買超家數 ÷ 族群總家數，bar 長度線性正比於廣度（0–100%），白色刻度線是 40%/60% 區間邊界。bar 顏色不代表廣度區間：紅＝法人金額買超、綠＝賣超（金額正負看右側數字同色）。所以長綠 bar＝多數股票被買、但金額被少數大賣壓過；短紅 bar＝少數股票被大買。"}))+'"><i style="width:'+bp+'%" class="'+(g.amt>0?"sr-pos":g.amt<0?"sr-neg":"")+'"></i><b style="left:40%"></b><b style="left:60%"></b></span><span class="sr-ticks mono"><em style="left:40%">40%</em><em style="left:60%">60%</em></span><small class="muted">廣度 '+bp+"%</small></span>"
       +'<span class="sr-meta"><span class="sr-k">成交</span> <b class="mono">'+yi(g.amount).replace("+","")+'</b>'
       +(g.top?'<div class="sub">最大貢獻 '+esc(g.top.code)+" "+esc(g.top.name)+' <span class="mono '+cls(g.topAmt)+'">'+yi(g.topAmt)+"</span></div>":"")+"</span>"
       +'<span class="sr-amt"><b class="mono '+cls(g.amt)+'">'+yi(g.amt)+'</b><div class="mono small '+cls(g.pct)+'">'+signFmt(g.pct,2)+"%</div></span></button>";
@@ -2186,7 +2186,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z3",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z4",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2438,5 +2438,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z3"></script></body>
+<script src="enhance.js?v=20261222z4"></script></body>
 </html>
