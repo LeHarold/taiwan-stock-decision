@@ -225,7 +225,7 @@ function priceBar(price,lv,compact=true){
     <span class="pbar-ticks">${[["停損",lv.stop],["買入下緣",lv.buyLo],["買入上緣",lv.buyHi],["追價上限",lv.chase],["停利1",lv.tp1],["目標",lv.tp2]].map(([n,v])=>`<i style="left:${pos(v)}%" title="${n} ${F(v,2)}"></i>`).join("")}</span>
     <span class="pbar-labels mono"><span>停損 ${F(lv.stop,2)}</span><span>買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}</span><span>追價 ${F(lv.chase,2)}</span><span>停利1 ${F(lv.tp1,2)}</span><span>目標 ${F(lv.tp2,2)}</span></span>
     <span class="pbar-legend"><i style="background:rgba(58,169,126,.50)"></i>停損前<i style="background:rgba(224,90,107,.60)"></i>買入區<i style="background:rgba(232,179,60,.55)"></i>追價區<i style="background:rgba(224,90,107,.20)"></i>追價後</span>
-    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}% · 距目標 ${SF(distTarget,1)}%</span></span></span>`;
+    <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">距買入區上緣 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}${distBuy<=-1.95?"（買入區上緣封頂現價×1.02，-2.0% 為公式下限）":""}</span></span></span>`;
 }
 function adviceFor(price,lv){
   if(!lv||!isFinite(price))return"資料不足";
@@ -585,7 +585,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22k。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22l。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -723,7 +723,10 @@ function renderValue(){
   const box=q("#valueControls");if(!box)return;
   if(!window.M||!M.date){const sub=q("#valueHeadSub");if(sub)sub.textContent="載入中…";return;}
   const pool=valueState.pool||[];
-  const counts=new Map();pool.forEach(x=>counts.set(x.industry,(counts.get(x.industry)||0)+1));
+  const counts=new Map();
+  pool.filter(x=>vp.filter==="all"?true:vp.filter==="zone"?x.inZone
+    :vp.filter==="fin"?x.industry==="金融保險":x.industry!=="金融保險")
+    .forEach(x=>counts.set(x.industry,(counts.get(x.industry)||0)+1));
   const industries=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"zh-TW"));
   const isDefault=vp.peMax===12&&vp.yieldMin===4&&vp.pbMax===1.5;
   const summary=vp.sectors.length===0?"全部產業":vp.sectors.length===1?vp.sectors[0]:`已選 ${vp.sectors.length} 個`;
@@ -813,7 +816,7 @@ function updateValueHead(){
   const sub=q("#valueHeadSub");if(!sub)return;
   if(!valueState.pool){sub.textContent="載入中…";return;}
   const sortLabel=(SORT_KEYS.find(k=>k[0]===vp.sortKey)||SORT_KEYS[0])[1];
-  sub.textContent=`判斷依據 ${dateLabel(M.date)} · 通過門檻 ${valueState.poolCount} 檔 · 隱藏/排除 ${valueState.hidden} 檔 · 篩選後顯示 ${filteredValueRows().length} 檔 · 依${sortLabel}${vp.sortDir==="asc"?"由小到大":"由大到小"}`;
+  sub.textContent=`判斷依據 ${dateLabel(M.date)} · 通過門檻 ${valueState.poolCount} 檔 · 隱藏/排除 ${valueState.hidden} 檔 · 篩選後顯示 ${filteredValueRows().length} 檔（通過門檻＝隱藏/排除＋候選池；顯示＝再經篩選/產業過濾） · 依${sortLabel}${vp.sortDir==="asc"?"由小到大":"由大到小"}`;
 }
 function candField(label,value,clsName=""){
   return `<span class="cand-field"><span class="cand-label">${label}</span><b class="mono ${clsName}">${value}</b></span>`;
@@ -1341,5 +1344,309 @@ setInterval(async()=>{
 document.addEventListener("click",e=>{
   if(e.target.closest("nav.bottom button"))setTimeout(()=>{scheduleGloss();enhanceTide();},300);
 });
+
+/* ===== 2026-12-22l: P1/P2 fixes + new features (public only) ===== */
+/* --- toast + back-to-top --- */
+const toastEl=document.createElement("div");toastEl.id="toast";toastEl.setAttribute("role","status");
+document.body.appendChild(toastEl);
+let toastTimer=null,toastUndo=null;
+function toast(msg,undoFn){toastEl.innerHTML=`<span>${esc2(msg)}</span>`+(undoFn?'<button type="button" id="toastUndo">復原</button>':"");
+  toastEl.classList.add("on");toastUndo=undoFn||null;
+  const u=q("#toastUndo");if(u)u.onclick=()=>{if(toastUndo)toastUndo();toastEl.classList.remove("on");};
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove("on"),6000);}
+const topBtn=document.createElement("button");topBtn.type="button";topBtn.id="backTop";
+topBtn.textContent="↑ 頂部";topBtn.setAttribute("aria-label","回到頂部");
+topBtn.onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+document.body.appendChild(topBtn);
+addEventListener("scroll",()=>{topBtn.classList.toggle("on",scrollY>700);},{passive:true});
+
+/* --- URL hash deep links: #/tab and #/stock/2330 --- */
+const HASH_TABS=["decision","value","watch","sector","chip","map"];
+let hashGuard=false;
+function setHash(h){if(location.hash===h)return;hashGuard=true;
+  history.pushState(null,"",h);setTimeout(()=>hashGuard=false,50);}
+function goTab(id){if(id==="about"){window.openSettings();setHash("#/settings");return;}
+  const b=q(`nav.bottom button[data-tab="${id}"]`);if(b)b.click();}
+qa("nav.bottom button").forEach(b=>b.addEventListener("click",()=>setHash("#/"+b.dataset.tab)));
+document.addEventListener("click",e=>{const st=e.target.closest("[data-stock]");
+  if(st&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setHash("#/stock/"+st.dataset.stock);},true);
+function applyHash(){const h=location.hash.replace(/^#\/?/,"");
+  if(!h)return;const[part,arg]=h.split("/");
+  if(part==="stock"&&arg){const tryOpen=()=>{if(window.M&&M.date&&window.openStock)openStock(arg);
+      else setTimeout(tryOpen,600);};tryOpen();return;}
+  if(part==="settings"){window.openSettings();return;}
+  if(HASH_TABS.includes(part))goTab(part);}
+addEventListener("hashchange",()=>{if(!hashGuard)applyHash();});
+addEventListener("popstate",()=>{if(!hashGuard)applyHash();});
+setTimeout(applyHash,800);
+
+/* --- settings: back button + token password hardening --- */
+(function(){const about=q("#tab-about");if(!about)return;
+  const back=document.createElement("button");back.type="button";back.className="btn";
+  back.textContent="← 返回總覽";back.style.marginBottom="10px";
+  back.onclick=()=>goTab("decision");about.prepend(back);
+  const tok=about.querySelector('input[name="apiToken"]');
+  if(tok){tok.type="password";tok.autocomplete="new-password";tok.spellcheck=false;}
+})();
+
+/* --- global search: Enter opens first, clear button, coverage note --- */
+(function(){const inp=q("#globalSearch"),box=q("#searchResults");if(!inp||!box)return;
+  inp.placeholder="搜尋代號 / 名稱 / 產業（上市＋上櫃查無時試個股頁）";
+  const wrap=inp.closest(".searchwrap")||inp.parentNode;
+  const clr=document.createElement("button");clr.type="button";clr.id="searchClear";
+  clr.textContent="✕";clr.setAttribute("aria-label","清除搜尋");clr.hidden=true;
+  wrap.appendChild(clr);
+  inp.addEventListener("input",()=>{clr.hidden=!inp.value;});
+  clr.onclick=()=>{inp.value="";clr.hidden=true;box.hidden=true;box.innerHTML="";inp.focus();};
+  inp.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();
+    const first=box.querySelector("[data-stock]");
+    if(first){box.hidden=true;openStock(first.dataset.stock);setHash("#/stock/"+first.dataset.stock);}
+    else if(/^\d{4,6}$/.test(inp.value.trim())){openStock(inp.value.trim());}});
+})();
+
+/* --- data freshness traffic light + completeness (header) --- */
+const freshEl=document.createElement("span");freshEl.id="freshLight";freshEl.className="pill";
+freshEl.title="資料完整度";const topin=q(".topin");if(topin)topin.appendChild(freshEl);
+function taipeiHour(){try{return +new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei",hour:"numeric",hour12:false});}catch(e){return new Date().getHours();}}
+function updateFresh(){if(!window.M||!M.date){freshEl.textContent="● 載入中";freshEl.dataset.lv="warn";return;}
+  const parts=[["行情",!!M.date],["法人",!!(window.CHIP&&CHIP.loaded)],
+    ["財報",!!(window.FIN&&FIN.loaded)],["族群歷史",!!(window.SECTOR_HIST&&SECTOR_HIST.loaded)]];
+  const ok=parts.filter(p=>p[1]).length;
+  freshEl.dataset.lv=ok===parts.length?"ok":ok>=2?"warn":"bad";
+  freshEl.textContent=`● 資料 ${ok}/${parts.length}`;
+  freshEl.title="資料完整度："+parts.map(p=>p[0]+(p[1]?"✓":"載入中/缺口")).join("、")
+    +"。結論在資料未齊時標示暫定，請以完整度為準。";
+  /* pre-market wording fix */
+  const k=q("#parityOverview .kicker");
+  if(k&&/收盤後 30 秒/.test(k.textContent)){
+    const h=taipeiHour();
+    if(h<9)k.textContent=k.textContent.replace("收盤後 30 秒 · 今日結構結論","盤前速覽 · 上一交易日結構結論");
+    else if(h<13)k.textContent=k.textContent.replace("收盤後 30 秒 · 今日結構結論","盤中速覽 · 上一交易日定版結論");
+  }
+}
+setInterval(updateFresh,1500);updateFresh();
+
+/* --- share card: canvas image download (overview conclusion) --- */
+function shareCard(){const c=document.createElement("canvas");c.width=1080;c.height=1350;
+  const x=c.getContext("2d");const dark=document.documentElement.dataset.theme==="dark";
+  x.fillStyle=dark?"#12161f":"#f4f6fa";x.fillRect(0,0,1080,1350);
+  x.fillStyle=dark?"#e8ecf4":"#17202b";x.font="900 54px sans-serif";
+  x.fillText("台股每日決策",64,110);
+  x.font="400 34px sans-serif";x.fillStyle=dark?"#9aa7bd":"#5b6b82";
+  x.fillText("判斷依據 "+(window.M&&M.date?dateLabel(M.date):"")+" 收盤資料",64,168);
+  const concl=(q("#parityOverview .conclusion")||{}).textContent||"";
+  x.fillStyle=dark?"#e8ecf4":"#17202b";x.font="700 44px sans-serif";
+  let line="",y=280;for(const ch of concl){if(x.measureText(line+ch).width>950){x.fillText(line,64,y);y+=64;line=ch;}else line+=ch;}
+  if(line){x.fillText(line,64,y);y+=90;}
+  const kpis=qa("#parityOverview .kpi").slice(0,4).map(k=>k.textContent.replace(/\s+/g," ").trim());
+  x.font="400 38px sans-serif";
+  kpis.forEach(t=>{x.fillText("• "+t,64,y);y+=58;});
+  x.font="400 30px sans-serif";x.fillStyle=dark?"#9aa7bd":"#5b6b82";
+  x.fillText("教育／研究用途，非投資建議。",64,1260);
+  x.fillText("leharold.github.io/taiwan-stock-decision",64,1310);
+  const a=document.createElement("a");a.download="taiwan-stock-decision.png";
+  a.href=c.toDataURL("image/png");a.click();toast("分享圖卡已下載");}
+(function(){const d=q("#tab-decision");if(!d)return;
+  const b=document.createElement("button");b.type="button";b.className="btn settings-link";
+  b.textContent="下載今日結論分享圖卡";b.onclick=shareCard;d.appendChild(b);})();
+
+/* --- price / buy-zone alert thresholds (local notification) --- */
+const ALERT_KEY="tw-alerts-v1";
+const loadAlerts=()=>{try{return JSON.parse(localStorage.getItem(ALERT_KEY)||"[]");}catch(e){return[];}};
+const saveAlerts=a=>{try{localStorage.setItem(ALERT_KEY,JSON.stringify(a));}catch(e){}};
+async function checkAlerts(){const alerts=loadAlerts();if(!alerts.length||!window.M||!M.date)return;
+  let changed=false;
+  for(const a of alerts){if(a.done)continue;const s=M.stocks[a.code];if(!s)continue;
+    let hit=false,msg="";
+    if(a.type==="price"&&isFinite(a.price)){
+      hit=a.dir==="below"?s.close<=a.price:s.close>=a.price;
+      msg=`${a.code} ${s.name} 現價 ${F(s.close,2)}，已${a.dir==="below"?"跌至":"漲至"}提醒價 ${F(a.price,2)}`;}
+    else if(a.type==="zone"){const lv=await levelsFor(a.code).catch(()=>null);
+      if(lv&&s.close<=lv.buyHi&&s.close>lv.stop){hit=true;
+        msg=`${a.code} ${s.name} 現價 ${F(s.close,2)} 已進買入區 ${F(lv.buyLo,2)}–${F(lv.buyHi,2)}`;}}
+    if(hit){a.done=true;changed=true;toast("🔔 "+msg);
+      if(window.showLocalNotification)try{showLocalNotification("台股提醒",msg,"alert-"+a.code+"-"+Date.now());}catch(e){}
+      else if("Notification" in window&&Notification.permission==="granted")
+        try{new Notification("台股提醒",{body:msg});}catch(e){}}
+  }
+  if(changed)saveAlerts(alerts);}
+setInterval(checkAlerts,60000);setTimeout(checkAlerts,5000);
+function renderAlertUI(){const wt=q("#tab-watch");if(!wt||q("#alertCard"))return;
+  const card=document.createElement("div");card.className="card";card.id="alertCard";
+  card.style.marginTop="14px";
+  card.innerHTML=`<h3>到價 / 進買入區提醒（本機通知）</h3>
+    <p class="small muted">網站開啟或背景分頁還在時檢查（每分鐘）；瀏覽器完全關閉不會推播。觸發後自動停用，可刪除重設。</p>
+    <form class="inline" id="alertForm">
+      <label>代號<input name="code" inputmode="numeric" placeholder="例：2330" required></label>
+      <label>類型<select name="type"><option value="zone">進買入區</option>
+        <option value="below">跌至價格</option><option value="above">漲至價格</option></select></label>
+      <label>價格<input name="price" type="number" step="0.01" min="0" placeholder="進買入區免填"></label>
+      <button class="btn primary" type="submit" style="align-self:end">新增提醒</button>
+    </form><div class="rows" id="alertList" style="margin-top:8px"></div>`;
+  wt.appendChild(card);
+  const draw=()=>{const a=loadAlerts();
+    q("#alertList").innerHTML=a.length?a.map((x,i)=>`<div class="row"><span>${x.code} ${esc2((M.stocks[x.code]||{}).name||"")}
+      <span class="tag">${x.type==="zone"?"進買入區":(x.dir==="below"?"跌至 ":"漲至 ")+F(x.price,2)}</span>
+      ${x.done?'<span class="tag sample">已觸發</span>':""}</span>
+      <button type="button" class="btn" data-alert-del="${i}">刪除</button></div>`).join("")
+      :'<div class="muted small">尚無提醒。</div>';
+    qa("[data-alert-del]").forEach(b=>b.onclick=()=>{const arr=loadAlerts();
+      arr.splice(+b.dataset.alertDel,1);saveAlerts(arr);draw();});};
+  draw();card._draw=draw;
+  q("#alertForm").addEventListener("submit",e=>{e.preventDefault();
+    const f=e.target,code=f.code.value.trim(),type=f.type.value,price=parseFloat(f.price.value);
+    if(!/^\d{4,6}$/.test(code)){toast("請輸入正確代號");return;}
+    if(type!=="zone"&&!isFinite(price)){toast("到價提醒請填價格");return;}
+    const a=loadAlerts();
+    a.push(type==="zone"?{code,type:"zone"}:{code,type:"price",dir:type,price});
+    saveAlerts(a);draw();f.reset();toast("提醒已新增");
+    if("Notification" in window&&Notification.permission==="default")
+      Notification.requestPermission().catch(()=>{});
+    checkAlerts();});
+}
+setInterval(renderAlertUI,2000);
+
+/* --- watchlist: search-add autocomplete, delete undo, clear examples --- */
+(function(){const form=q("#watchForm");if(!form)return;
+  const input=form.querySelector('[name="code"]');
+  const dl=document.createElement("datalist");dl.id="watchCodes";document.body.appendChild(dl);
+  input.setAttribute("list","watchCodes");input.placeholder="代號或名稱，例：2330 / 台積電";
+  input.removeAttribute("inputmode");
+  input.addEventListener("input",()=>{const t=input.value.trim().toLowerCase();
+    if(!t||!window.M||!M.list.length)return;
+    dl.innerHTML=M.list.filter(s=>s.code.includes(t)||s.name.toLowerCase().includes(t))
+      .slice(0,12).map(s=>`<option value="${s.code}">${esc2(s.name)}</option>`).join("");});
+  form.addEventListener("submit",e=>{const v=input.value.trim();
+    if(/^\d{4,6}$/.test(v))return; /* original handler */
+    const hit=window.M&&M.list.find(s=>s.name===v||s.name.includes(v));
+    if(hit){input.value=hit.code;return;}
+    e.preventDefault();e.stopImmediatePropagation();toast("查無此代號/名稱，請從建議清單選");},true);
+  const wt=q("#tab-watch");
+  const clearBtn=document.createElement("button");clearBtn.type="button";clearBtn.className="btn";
+  clearBtn.textContent="一鍵清除範例名單";clearBtn.style.margin="10px 0";
+  clearBtn.onclick=()=>{const before=JSON.stringify(state);
+    state.watch=state.watch.filter(w=>!w.sample);
+    state.holdings=state.holdings.filter(h=>!h.sample);save();
+    if(window.renderWatch)renderWatch();if(window.renderPortfolio)renderPortfolio();
+    renderWatchParity();
+    toast("範例已清除",()=>{Object.assign(state,JSON.parse(before));save();
+      if(window.renderWatch)renderWatch();if(window.renderPortfolio)renderPortfolio();
+      renderWatchParity();});};
+  const sort=q("#watchSort");if(sort&&wt)sort.closest(".controls")?.after(clearBtn);
+  /* delete undo: intercept delete buttons in management lists */
+  document.addEventListener("click",e=>{
+    const dw=e.target.closest("[data-del-watch]"),dh=e.target.closest("[data-del-holding]");
+    if(!dw&&!dh)return;
+    const before=JSON.stringify(state);
+    setTimeout(()=>{toast("已刪除",()=>{Object.assign(state,JSON.parse(before));save();
+      if(window.renderWatch)renderWatch();if(window.renderHoldings)renderHoldings();
+      if(window.renderPortfolio)renderPortfolio();renderWatchParity();});},50);
+  },true);
+})();
+
+/* --- value compare table (2-3 stocks) --- */
+const compareSet=new Set();
+function renderCompare(){let bar=q("#compareBar");
+  if(!bar){bar=document.createElement("div");bar.id="compareBar";document.body.appendChild(bar);}
+  if(!compareSet.size){bar.classList.remove("on");bar.innerHTML="";return;}
+  bar.classList.add("on");
+  bar.innerHTML=`<span>比較 ${[...compareSet].join("、")}（${compareSet.size}/3）</span>
+    <button type="button" class="btn primary" id="compareGo" ${compareSet.size<2?"disabled":""}>並排比較</button>
+    <button type="button" class="btn" id="compareClear">清除</button>`;
+  q("#compareClear").onclick=()=>{compareSet.clear();renderCompare();renderValueRows();};
+  const go=q("#compareGo");if(go)go.onclick=()=>{
+    const pool=valueState.pool||[];
+    const rows=[...compareSet].map(code=>pool.find(x=>x.s.code===code)).filter(Boolean);
+    const fields=[["綜合評分",x=>F(x.composite,1)],["價值/品質",x=>x.score+" / "+x.quality],
+      ["現價",x=>F(x.px,2)],["本益比",x=>F(x.pe,1)],["殖利率",x=>F(x.yield,1)+"%"],
+      ["淨值比",x=>F(x.pb,2)],["ROE",x=>x.roe!=null?F(x.roe,1)+"%":"—"],
+      ["營收 YoY",x=>x.rev!=null?SF(x.rev,1)+"%":"—"],
+      ["市值",x=>x.mcap!=null?F(x.mcap/1e8,0)+" 億":"—"],
+      ["法人連買/連賣",x=>x.streak>=2?`連買 ${x.streak} 日`:x.streak<=-2?`連賣 ${-x.streak} 日`:"—"],
+      ["距買入區上緣",x=>x.dist!=null?SF(x.dist,1)+"%":"—"],
+      ["風險報酬比",x=>x.levels?.rr!=null?F(x.levels.rr,2):"—"],
+      ["EPS / 負債比",x=>`${x.eps!=null?F(x.eps,2):"—"} / ${x.debt!=null?F(x.debt,0)+"%":"—"}`],
+      ["便宜原因",x=>cheapTags(x).join("；")],["品質警示",x=>qualityTags(x).join("；")]];
+    openSheet(`<div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">價值候選比較</h2><button type="button" class="btn" data-close>關閉</button></div>
+      <div style="overflow-x:auto"><table class="compare-table"><tr><th>欄位</th>
+      ${rows.map(x=>`<th>${x.s.code}<br>${esc2(x.s.name)}</th>`).join("")}</tr>
+      ${fields.map(([n,fn])=>`<tr><td>${n}</td>${rows.map(x=>`<td class="mono">${esc2(String(fn(x)))}</td>`).join("")}</tr>`).join("")}
+      </table></div><p class="small muted">同一候選池、同一公式；評分是篩選排序，不是買進建議。</p>`);
+  };
+}
+document.addEventListener("click",e=>{const cb=e.target.closest("[data-compare]");
+  if(!cb)return;e.preventDefault();e.stopPropagation();
+  const code=cb.dataset.compare;
+  if(compareSet.has(code))compareSet.delete(code);
+  else if(compareSet.size>=3){toast("比較最多 3 檔");return;}
+  else compareSet.add(code);
+  renderCompare();
+  qa("[data-compare]").forEach(b=>{const on=compareSet.has(b.dataset.compare);
+    b.textContent=on?"✓ 比較中":"＋比較";b.classList.toggle("on",on);});
+},true);
+/* inject compare buttons into value rows after each render */
+new MutationObserver(()=>{qa("#valueRows .cand-row").forEach(row=>{
+  if(row.querySelector("[data-compare]"))return;
+  const b=document.createElement("button");b.type="button";b.className="btn compare-btn";
+  b.dataset.compare=row.dataset.stock;
+  b.textContent=compareSet.has(row.dataset.stock)?"✓ 比較中":"＋比較";
+  row.appendChild(b);});}).observe(q("#valueRows"),{childList:true});
+
+/* --- stock detail: add-to-watch state + alert shortcut --- */
+new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)return;
+  btn.dataset.enh="1";
+  const code=window.detail&&detail.code;
+  if(code&&state.watch.some(w=>w.code===code))btn.textContent="已在觀察股 ✓";
+  const ab=document.createElement("button");ab.type="button";ab.textContent="設定到價提醒";
+  ab.onclick=()=>{goTab("watch");setTimeout(()=>{const f=q("#alertForm");
+    if(f){f.code.value=code||"";f.scrollIntoView({behavior:"smooth"});}},300);
+    closeSheet();};
+  btn.parentNode.appendChild(ab);
+}).observe(q("#sheetBox"),{childList:true,subtree:true});
+
+/* --- tide: reset view + replay speed/step --- */
+(function(){const card=q("#bubbleCard");if(!card)return;
+  const addCtl=()=>{const ctl=q("#tideZoomCtl");if(!ctl||q("#tideReset"))return;
+    const r=document.createElement("button");r.type="button";r.className="btn";r.id="tideReset";
+    r.textContent="重置視圖";
+    r.onclick=()=>{tideZoom=1;applyTideZoom();card.scrollTo({left:0,top:0});};
+    ctl.appendChild(r);
+    const sp=document.createElement("label");sp.className="small muted";
+    sp.innerHTML='回放速度 <select id="replaySpeed" aria-label="回放速度">'
+      +'<option value="2200">慢</option><option value="1400" selected>中</option>'
+      +'<option value="800">快</option></select>';
+    ctl.appendChild(sp);
+    q("#replaySpeed").onchange=e=>{window.__replayMs=+e.target.value;
+      if(window.SECTOR_HIST&&SECTOR_HIST.playing&&window.stopReplay){stopReplay();toggleReplay();}};
+    const step=document.createElement("button");step.type="button";step.className="btn";
+    step.textContent="逐日 ▶";step.setAttribute("aria-label","回放逐日前進");
+    step.onclick=()=>{if(!window.SECTOR_HIST||!SECTOR_HIST.loaded)return;
+      if(window.stopReplay)stopReplay();
+      SECTOR_HIST.idx=Math.min(sectorReplayCount()-1,SECTOR_HIST.idx+1);
+      renderSectors();};
+    ctl.appendChild(step);};
+  setInterval(addCtl,1500);
+  /* zoom keeps centre: scroll to middle of enlarged chart */
+  const origApply=applyTideZoom;
+  applyTideZoom=function(){origApply();
+    if(tideZoom>1)requestAnimationFrame(()=>{
+      card.scrollLeft=(card.scrollWidth-card.clientWidth)/2;});};
+})();
+
+/* --- map: search focus zoom + overseas label clamp --- */
+(function(){const inp=q("#mapSearch");if(!inp)return;
+  let t=null;
+  inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>{
+    const kw=inp.value.trim().toLowerCase();if(!kw||!leafletMap)return;
+    /* renderMap already filtered; focus first match */
+    const all=mapCompanies();
+    const hit=all.find(c=>c.code.includes(kw)||c.name.toLowerCase().includes(kw)
+      ||c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw)));
+    if(hit&&window.L){const ll=jitterLL(hit,all.indexOf(hit));
+      leafletMap.flyTo(ll,Math.max(leafletMap.getZoom(),8));}
+  },700);});
+})();
+
 scheduleGloss();
 })();

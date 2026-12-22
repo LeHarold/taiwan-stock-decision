@@ -117,7 +117,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222k"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222l"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -1243,7 +1243,7 @@ function toggleReplay(){
     if(SECTOR_HIST.idx>=sectorReplayCount()-1){stopReplay();return}
     SECTOR_HIST.idx++;renderSectors();
     if(SECTOR_HIST.idx>=sectorReplayCount()-1)stopReplay();
-  },750);
+  },window.__replayMs||1400);
   renderReplayBar();
 }
 function renderSectors(day){
@@ -1352,7 +1352,7 @@ function openSector(name){SECTOR_SELECTED=name;
     .map(function(s){return{s:s,amt:chipAmt(s.code,0)}})
     .sort(function(a,b){return b.amt-a.amt}).slice(0,30);
   openSheet('<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">'+esc(name)+' 成分股</h2><button type="button" class="btn" data-close>關閉</button></div>'
-    +'<p class="small muted">依法人估算金額排序 · 資料日 '+dateLabel(M.date)+'</p><div class="rows">'
+    +'<p class="small muted">依法人估算金額排序，顯示前 30 檔（共符合該族群者更多） · 資料日 '+dateLabel(M.date)+'</p><div class="rows">'
     +rows.map(function(x){var st=streak(x.s.code);
       return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+"</span>"
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
@@ -1541,7 +1541,7 @@ function renderDetail(){
   var a=lv?adviceFor(price,lv):null;
   var riskPerShare=lv?Math.max(0.01,lv.buyHi-lv.stop):NaN;
   var lots=lv?Math.floor((state.settings.capital*state.settings.riskPct/100)/(riskPerShare*1000)):NaN;
-  var chipHtml='<span class="muted">法人明細尚未載入（切到「籌碼」頁載入後再看）</span>';
+  var chipHtml='<span class="muted">法人明細載入中…（自動載入，完成後重開個股頁查看）</span>';
   if(CHIP.loaded&&CHIP.byCode[detail.code]){
     var c=CHIP.byCode[detail.code],st=streak(detail.code);
     chipHtml="外資 "+signFmt((c.foreign[0]||0)/1000)+" 張 · 投信 "+signFmt((c.trust[0]||0)/1000)+" 張 · 合計估算 "+yi(chipAmt(detail.code,0))
@@ -1553,7 +1553,7 @@ function renderDetail(){
     '<div class="chips" style="margin-bottom:10px">'
     +'<button type="button" data-mode="day" class="'+(detail.mode==="day"?"on":"")+'">日K</button>'
     +'<button type="button" data-mode="week" class="'+(detail.mode==="week"?"on":"")+'">週K</button>'
-    +[60,120,240].map(function(r){return '<button type="button" data-range="'+r+'" class="'+(detail.range===r?"on":"")+'">'+r+" 根</button>"}).join("")
+    +[60,120,240].map(function(r){return '<button type="button" data-range="'+r+'" class="'+(detail.range===r?"on":"")+'">'+(detail.mode==="week"?Math.min(r,56)+" 週":r+" 根")+"</button>"}).join("")
     +'<button type="button" data-bb class="'+(detail.bb?"on":"")+'">布林通道</button></div>'
     +'<div class="k-readout mono" id="kReadout" aria-live="polite"></div>'
     +'<div class="k-wrap">'+chartSVG(view,lv,maSets)+"</div>"
@@ -1561,12 +1561,12 @@ function renderDetail(){
       +(detail.mode==="week"?"週K":"日K")+"資料不足：目前只有 "+view.length+" 根（近 13 個月歷史），少於所選 "
       +detail.range+" 根"+(full.length<60?"，MA60 需 60 根才有值":"")+"。</p>":"")
     +'<p class="small muted" style="margin:4px 0 8px">在圖上左右滑動（或滑鼠移動）查每根 K 的開高低收、漲跌幅、量與均線；上下滑動照常捲頁，放開後保留最後一根。</p>'
-    +'<div class="legend"><span><i class="dot" style="background:#f0b90b"></i>MA5</span><span><i class="dot" style="background:#4c8dff"></i>MA10</span><span><i class="dot" style="background:#ff8a5c"></i>MA20</span><span><i class="dot" style="background:#b388ff"></i>MA60'+(detail.bb?" / 布林":"")+'</span></div>'
+    +'<div class="legend"><span><i class="dot" style="background:#f0b90b"></i>MA5</span><span><i class="dot" style="background:#4c8dff"></i>MA10</span><span><i class="dot" style="background:#ff8a5c"></i>MA20</span><span><i class="dot" style="background:#b388ff"></i>MA60（日K口徑）'+(detail.bb?" · 布林通道（灰虛線）":"")+'</span></div>'
     +(lv?'<div class="rows" style="margin-top:10px">'
       +'<div class="row"><span class="sub">紀律提示</span><span class="tag '+a.kind+'">'+a.text+"</span></div>"
       +'<div class="row"><span class="sub">買入區 / 追價上限</span><b class="mono">'+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" / "+fmt2(lv.chase)+"</b></div>"
       +'<div class="row"><span class="sub">停損 / 目標 / 前10日高</span><b class="mono">'+fmt2(lv.stop)+" / "+fmt2(lv.target)+" / "+fmt2(lv.hi10)+"</b></div>"
-      +'<div class="row"><span class="sub">MA20 / MA60</span><b class="mono">'+fmt2(ma20)+" / "+fmt2(ma60)+"</b></div>"
+      +'<div class="row"><span class="sub">MA20 / MA60（日K口徑）</span><b class="mono">'+fmt2(ma20)+" / "+fmt2(ma60)+"</b></div>"
       +'<div class="row"><span class="sub">部位試算（資金 '+fmt(state.settings.capital)+' · 1R '+state.settings.riskPct+'%）</span><b class="mono">約 '+fmt(lots)+' 張</b></div></div>':"")
     +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":'<p class="small muted">估值：BWIBBU 查無此代號（可能上櫃）</p>')
     +((window.FIN&&FIN.loaded&&FIN.byCode[detail.code])?'<p class="small muted">基本面（'+esc(FIN.period)+'）：EPS '+(FIN.byCode[detail.code][0]!=null?fmt(FIN.byCode[detail.code][0],2):"—")+" · ROE "+(FIN.byCode[detail.code][1]!=null?fmt(FIN.byCode[detail.code][1],1)+"%":"—")+" · 累計營收 YoY "+(FIN.byCode[detail.code][2]!=null?signFmt(FIN.byCode[detail.code][2],1)+"%":"—")+" · 負債比 "+(FIN.byCode[detail.code][3]!=null?fmt(FIN.byCode[detail.code][3],1)+"%":"—")+"</p>":"")
@@ -1933,7 +1933,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222k",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222l",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2184,5 +2184,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222k"></script></body>
+<script src="enhance.js?v=20261222l"></script></body>
 </html>
