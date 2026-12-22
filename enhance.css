@@ -767,3 +767,66 @@ text.b-label{pointer-events:none}
 .leaflet-map{height:min(72vh,640px);min-height:420px}
 @media(max-width:640px){.leaflet-map{height:62vh;min-height:380px}}
 .leaflet-marker-icon.map-label{z-index:1000!important}
+
+/* ===== 2026-12-22q typography parity with Space =====
+   Space renders in the app webview system sans; public loaded Noto Sans TC
+   + IBM Plex Mono webfonts and used 800/900 weights everywhere, which is
+   why the text felt different. Unify: system stack (index.html), tabular
+   numbers in the same family, weights capped at 700/600, Space sizes. */
+html{font-size:16px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang TC","PingFang SC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif;
+  font-size:15px;line-height:1.6;font-weight:400;letter-spacing:0;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  font-variant-numeric:tabular-nums}
+b,strong{font-weight:600}
+h1,h2,h3,h4{font-weight:700;letter-spacing:0}
+.site-title,.topin h1{font-size:1rem;font-weight:700}
+.statusbar{font-size:.8125rem;line-height:1.55}
+.kicker{font-size:.75rem;font-weight:600;letter-spacing:.06em}
+.sec-head h2,.act-head h2{font-size:1.125rem;line-height:1.35}
+.act-hero h2{font-size:1.25rem;line-height:1.35}
+.act-hero p{font-size:.9375rem;line-height:1.6}
+.card h2{font-size:1rem;line-height:1.4}
+.card h3{font-size:.9375rem;line-height:1.4}
+.conclusion{font-size:1.125rem;line-height:1.65;font-weight:700}
+.discipline{font-size:.9375rem;line-height:1.65}
+.big{font-size:1.5rem;font-weight:700;line-height:1.2}
+.kpi .v{font-size:1.125rem;font-weight:700}
+.row .name{font-size:.9375rem;font-weight:600;line-height:1.45}
+.row .sub{font-size:.8125rem;line-height:1.5}
+.small{font-size:.8125rem;line-height:1.55}
+.tag{font-size:.75rem;font-weight:600}
+.pill{font-size:.8125rem}
+.btn{font-size:.9375rem;font-weight:600}
+input,select,textarea{font-size:.9375rem}
+.controls label,.value-controls label,.vc-label{font-size:.8125rem}
+table{font-size:.875rem;line-height:1.55}
+th{font-weight:600}
+.notice{font-size:.9375rem;line-height:1.65}
+footer{font-size:.8125rem;line-height:1.65}
+nav.bottom button{font-size:.75rem!important;font-weight:600}
+nav.bottom button.on{font-weight:700}
+mark.hl-bull,mark.hl-bear,mark.hl-warn{font-weight:600}
+.actnav a,.conclusion-card .actnav a{font-weight:600;font-size:.9375rem}
+.scenario b{font-size:.9375rem;font-weight:700}
+.scenario p{font-size:.9375rem;line-height:1.65}
+.capital-line,.fresh-text{font-size:.9375rem;line-height:1.65}
+.flowname{font-size:.9375rem;font-weight:600}
+.flowval{font-size:.9375rem}
+.cand-label{font-size:.6875rem;line-height:1.4}
+.cand-field b{font-size:.8125rem;font-weight:600;line-height:1.45}
+.cand-levels{font-size:.8125rem;line-height:1.6}
+.pbar-labels,.pb-labels{font-size:.75rem}
+.pbar-state{font-size:.8125rem}
+.score{font-weight:600}
+.mono{font-family:inherit;font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  body{font-size:15px}
+  .conclusion{font-size:1.0625rem}
+  .act-hero h2{font-size:1.1875rem}
+  .site-title{font-size:.9375rem}
+}
+.grade,.act-head .no{font-weight:700}
+.compare-btn.on,.vc-panel-btns button.primary,#backTop{font-weight:600}
+.map-label,.map-region{font-weight:600}
+text.b-label{font-weight:600}text.b-sub{font-weight:500}

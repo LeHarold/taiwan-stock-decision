@@ -23,20 +23,18 @@ if(/(^|\.)github\.io$/.test(location.hostname)||location.hostname==="localhost"|
 <link rel="icon" href="data:,">
 <title>台股每日決策</title>
 <meta name="description" content="台股盤後決策工具：市場溫度、持股調節、價值候選、法人籌碼日報、族群潮汐圖。資料直抓證交所公開資料，持股只存你的瀏覽器。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0a0d13;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--text:#e8ecf4;--muted:#8b94a7;--up:#f6465d;--down:#2ebd85;--amber:#f0b90b;--blue:#4c8dff;--radius:16px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC",system-ui,sans-serif;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang TC","PingFang SC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:40px;cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:14px 14px 30px}
-.mono{font-family:"IBM Plex Mono",monospace}
+.mono{font-variant-numeric:tabular-nums}
 .up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}.small{font-size:.82rem}
 header.top{position:sticky;top:0;z-index:30;background:rgba(10,13,19,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .topin{max-width:1080px;margin:0 auto;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.topin h1{font-size:1.05rem;margin:0;font-weight:900;letter-spacing:.02em}
+.topin h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.02em}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 10px;font-size:.78rem;color:var(--muted)}
 .pill b{color:var(--text)}
 .btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:700}
@@ -51,7 +49,7 @@ header.top{position:sticky;top:0;z-index:30;background:rgba(10,13,19,.92);backdr
 .card h2{margin:0 0 4px;font-size:1.02rem}
 .card h3{margin:0 0 6px;font-size:.95rem}
 .kicker{font-size:.72rem;letter-spacing:.14em;color:var(--amber);font-weight:700}
-.big{font-size:2rem;font-weight:900;line-height:1.1}
+.big{font-size:2rem;font-weight:700;line-height:1.1}
 section{margin-top:22px}
 .sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .sec-head h2{margin:0;font-size:1.15rem}
@@ -63,7 +61,7 @@ section{margin-top:22px}
 .row .name{font-weight:700}.row .sub{font-size:.78rem;color:var(--muted)}
 .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:700;border:1px solid var(--line);color:var(--muted);vertical-align:2px}
 .tag.buy{color:#ffb3bc;border-color:#5c2430;background:#2a1218}.tag.sell{color:#9fe8c8;border-color:#1d4a38;background:#0f241c}.tag.hold{color:#ffe08a;border-color:#57450d;background:#2a2107}.tag.sample{color:var(--blue)}
-.score{font-family:"IBM Plex Mono",monospace;font-weight:700;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 9px;min-width:52px;text-align:center}
+.score{font-variant-numeric:tabular-nums;font-weight:700;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 9px;min-width:52px;text-align:center}
 nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(13,17,25,.97);border-top:1px solid var(--line);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 nav.bottom .in{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 nav.bottom button{background:none;border:0;color:var(--muted);padding:10px 2px 8px;font-size:.8rem;font-weight:700;min-height:56px}
@@ -117,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222p"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222q"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -173,7 +171,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
         <div class="kicker">市場溫度</div>
         <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
           <span class="big mono" id="tempScore">—</span>
-          <span id="tempLabel" style="font-weight:900;font-size:1.15rem">載入中</span>
+          <span id="tempLabel" style="font-weight:700;font-size:1.15rem">載入中</span>
           <span class="muted small" id="tempDate"></span>
         </div>
         <div class="gauge"><i id="tempNeedle" style="left:50%"></i></div>
@@ -1944,7 +1942,7 @@ function pwaHost(){
 }
 var swRegistration=null;
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222p",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222q",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2195,5 +2193,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222p"></script></body>
+<script src="enhance.js?v=20261222q"></script></body>
 </html>

@@ -169,3 +169,10 @@
 - 觀察股：卡片標題距買入區上緣改 SF 帶正負號，與 bar 下方一致（+2.8%）。
 - 總覽 kicker：靜態 HTML 改中性「結構結論 · 載入中」，render 當下依台北時間（<09:00 盤前／<13:30 盤中／其後收盤後）由單一 sessionKicker() 決定；updateFresh 只同步前綴（跨時段不打架），任何時段開啟不閃錯誤文案。
 - 資產版本 20261222p、SW cache v18。資料口徑未改。未 live 手機截圖複查（需瀏覽器實開）。
+
+## 2026-12-22q 字體排版對齊空間
+- 根因：公開版載入 Google Fonts Noto Sans TC＋IBM Plex Mono（數字等寬字型），且全站大量 font-weight 800/900；空間版在 App webview 用系統 sans、字重 400/600/700，所以字感覺差很多。另公開版 22d 把 body 縮到 14.5/14px，比空間小。
+- 修正：移除 Google Fonts；字型堆疊改系統 sans（-apple-system/BlinkMacSystemFont/Segoe UI/Roboto/Helvetica Neue/Arial/PingFang TC/Microsoft JhengHei/Noto Sans TC fallback）；.mono/.score 改同字型 tabular-nums 不再用 IBM Plex Mono。
+- 字重：標題/結論/大數字 700、強調/按鈕/列名/螢光 600、內文 400；inline font-weight:900 全改 700。
+- 字級：html 16px、body 15px/1.6（手機同 15px，原 14px）、結論 1.125rem/1.65（手機 1.0625）、幕標題 1.125、卡標題 1.0、列名 .9375、small/sub .8125、kicker .75 ls .06em、底欄 .75、表格 .875、頁尾 .8125/1.65、數字 tabular-nums 全站。
+- 資產版本 20261222q、SW cache v19。未 live 手機截圖複查（需瀏覽器實開與空間並排比）。

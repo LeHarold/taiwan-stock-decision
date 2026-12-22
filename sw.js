@@ -5,7 +5,7 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v18-20261222p";
+var CACHE = "tw-decision-shell-v19-20261222q";
 var SHELL = [
   "./",
   "./index.html",
