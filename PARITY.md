@@ -299,3 +299,8 @@
 - 前端根因：(1) 盤中輪詢被 health probe 成功綁住，health 逾時/失敗就永遠只重試 health、不打 intraday；(2) apply() 先跑四個 render 才 dispatch intraday 事件，任一 render 拋錯就擋住總覽/價值即時更新；(3) backendPill hidden，使用者看不到連線狀態；(4) 舊的 localStorage apiBase 若指向錯誤主機，預設 Worker 永遠不用；(5) intradayCodes 拋錯會讓 __pollBusy 卡死。
 - 修：開頁盤中立即輪詢（與 health 並行）、health 失敗仍直接輪詢 intraday、舊 apiBase 失敗自動退回預設 Worker；apply 先 dispatch、每個 render 獨立 try/catch；頁首 pill 明示「盤中 MIS HH:MM:SS 更新／連線中／重試中」，statusBar 與新鮮度列同步顯示盤中 MIS 檔數與時間；poll busy 保證重置。
 - 資產 20261222z11、SW v38。JS 語法全過；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+
+## 2026-12-22z12 盤中即時仍失效：診斷 pill＋不依賴本機設定
+- 實測：線上四檔與本地 z11 md5 一致（enhance 有載入、footer parity z11；「page-z11」非程式內標記）；Worker health/intraday/CORS/preflight 皆正常，盤中回加權/2330/3680 即時價；jsdom DOM 模擬（注入 fetch）開頁 5 秒 pill 顯示「盤中 MIS 更新」、5 檔優先集入帳、無 script error。乾淨環境可運作，真瀏覽器失效指向本機狀態：backendOptOut=1 或舊 apiBase 會讓 BACKEND.base 為空/錯誤、盤中永不輪詢；舊 apiToken 讓公開端點帶 Authorization 觸發 preflight；首次輪詢時 M 未載入只有優先 5 檔，價值池要等下一輪 45 秒。
+- 修：(1) 靜態 HTML 常駐「即時診斷」pill（不靠 enhance 載入）：顯示版本、enhance ✓/✗、後端 host、盤中檔數、更新時間、最後狀態與錯誤，window error 也寫入——卡住時看得到卡在哪；(2) 公開端點（intraday/health/snapshot/sector-history/bootstrap）不帶 Authorization，且 base 為空/opt-out 時改用預設 Worker（opt-out 只停紀錄同步，不停公開盤中價）；(3) intraday 失敗且 base 非預設時自動改打預設 Worker 一次，失敗 15 秒重試；(4) loadMarket 完成後立即重輪詢，價值/觀察代號馬上進盤中；(5) enhance 載入即回報診斷 pill。
+- 資產 20261222z12、SW v39。JS 語法全過；推送後以線上檔案＋DOM 模擬（含 opt-out 情境）驗證。

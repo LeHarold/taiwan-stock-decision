@@ -115,13 +115,14 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z11"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z12"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
     <span class="pill" id="marketState">已收盤</span>
     <h1 class="site-title">台股每日決策</h1>
     <span class="pill" id="backendPill">盤中：連線中…</span>
+    <span class="pill" id="intraDebug" title="即時連線診斷">即時診斷：啟動中…</span>
     <span style="flex:1"></span>
     <span id="enh-bar"></span>
     <button class="btn iconbtn" id="notifyHeaderBtn" type="button">通知</button>
@@ -678,6 +679,7 @@ function loadMarket(){
     return Promise.all(jobs);
   }).then(function(){
     renderAll();loadTaifex();
+    if(inTradingWindow())pollIntraday(true);
   }).catch(function(e){
     $("statusBar").innerHTML='<b>抓取失敗</b>：無法連到證交所公開資料（'+esc(e.message)+'）。請檢查網路後按「立即更新」重試；你的持股資料仍保存在本機。';
     $("tempLabel").textContent="尚無資料";$("tempWhy").textContent="抓取失敗，尚無資料可計算溫度。按右上「立即更新」重試。";
@@ -1998,14 +2000,16 @@ function backendNormalize(u){
   if(fromQ&&fromQ!==BACKEND.base)BACKEND.pendingApi=fromQ;
 })();
 function apiFetch(path,opts,timeout){
-  if(!BACKEND.base)return Promise.reject(new Error("no backend"));
+  var pub=/^\/api\/(intraday|health|snapshot|sector-history|bootstrap)/.test(path);
+  var base=BACKEND.base||(pub?DEFAULT_BACKEND:"");
+  if(!base)return Promise.reject(new Error("no backend"));
   opts=opts||{};
   var headers={"Accept":"application/json"};
   if(opts.body)headers["Content-Type"]="application/json";
-  if(BACKEND.token)headers["Authorization"]="Bearer "+BACKEND.token;
+  if(BACKEND.token&&!pub)headers["Authorization"]="Bearer "+BACKEND.token;
   var ctrl=("AbortController" in window)?new AbortController():null;
   var t=setTimeout(function(){if(ctrl)ctrl.abort()},timeout||10000);
-  return fetch(BACKEND.base+path,{method:opts.method||"GET",headers:headers,
+  return fetch(base+path,{method:opts.method||"GET",headers:headers,
     body:opts.body?JSON.stringify(opts.body):undefined,
     signal:ctrl?ctrl.signal:undefined}).then(function(r){
       clearTimeout(t);
@@ -2048,6 +2052,22 @@ function renderBackendUI(msg){
   if(pill)pill.textContent=BACKEND.online?"後端：已連線":"後端：連不上";
   if(status&&msg)status.textContent=msg;
 }
+
+/* Always-visible intraday diagnostic: survives enhance.js failing to load,
+   so a stuck page shows WHERE it is stuck instead of silently showing close. */
+window.__intraDbg={ver:"20261222z12",enhance:false,last:"init",err:"",count:0,at:""};
+function intraDebug(msg,err){
+  var d=window.__intraDbg; if(msg)d.last=msg; if(err!=null)d.err=err;
+  d.count=Object.keys(BACKEND.intraday||{}).length;
+  var el=document.getElementById("intraDebug"); if(!el)return;
+  var host=""; try{host=BACKEND.base?new URL(BACKEND.base).hostname:"(未設定)"}catch(_){host=BACKEND.base}
+  el.textContent="即時 "+d.ver+" · enhance "+(d.enhance?"✓":"✗未載入")
+    +" · 後端 "+host+" · 盤中 "+d.count+" 檔"
+    +(d.at?" · "+d.at:"")+" · "+d.last+(d.err?" · 錯誤:"+d.err:"");
+}
+window.__intraDebug=intraDebug;
+window.addEventListener("error",function(ev){
+  try{intraDebug("script-error",String(ev.message||"").slice(0,80))}catch(_){}});
 function probeBackend(){
   if(!BACKEND.base){renderBackendUI();return Promise.resolve(false)}
   renderBackendUI("連線測試中："+BACKEND.base+" …");
@@ -2104,7 +2124,7 @@ function intradayCodes(){
 var __pollBusy=false,__pollQueued=false;
 function setIntraPill(txt){var el=$("backendPill");if(el){el.hidden=false;el.textContent=txt;}}
 function pollIntraday(force){
-  if(!BACKEND.base){setIntraPill("盤中：未連線");return}
+  if(!BACKEND.base&&!DEFAULT_BACKEND){setIntraPill("盤中：未連線");intraDebug("no-backend","");return}
   if(!force&&!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
   if(__pollBusy){__pollQueued=true;return}
   __pollBusy=true;
@@ -2130,6 +2150,8 @@ function pollIntraday(force){
     BACKEND.intradayNote=got?"盤中 MIS "+got+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
     if(got){BACKEND.online=true;var t00=BACKEND.intraday.t00;
       setIntraPill("盤中 MIS "+(t00&&t00.time?t00.time:"")+" 更新");}
+    window.__intraDbg.at=new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
+    intraDebug(got?"ok":"no-price","");
     /* dispatch FIRST and isolate each render: one throwing renderer must
        never block the overview/value live update (previous failure mode) */
     try{document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}catch(e){}
@@ -2139,10 +2161,23 @@ function pollIntraday(force){
   }
   function fetchSet(list){
     if(!list.length)return Promise.resolve(0);
-    return apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,60000)
-      .then(apply).catch(function(e){
+    var path="/api/intraday?symbols="+encodeURIComponent(list.join(","));
+    intraDebug("fetching "+list.length+" 檔…","");
+    return apiFetch(path,null,60000).then(apply).catch(function(e){
+        /* stale saved apiBase / blocked host: retry once on default Worker */
+        if(DEFAULT_BACKEND&&BACKEND.base&&BACKEND.base!==DEFAULT_BACKEND){
+          intraDebug("改用預設後端重試",String(e&&e.message||e).slice(0,60));
+          return fetch(DEFAULT_BACKEND+path,{headers:{"Accept":"application/json"}})
+            .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
+            .then(apply);
+        }
+        throw e;
+      }).catch(function(e){
+        intraDebug("fetch-failed",String(e&&e.message||e).slice(0,80));
         if(!Object.keys(BACKEND.intraday).length)setIntraPill("盤中 MIS 重試中…");
-        console.warn("intraday fetch",e);return 0;});
+        console.warn("intraday fetch",e);
+        setTimeout(function(){pollIntraday(true)},15000);
+        return 0;});
   }
   fetchSet(first).then(function(){return fetchSet(rest)}).then(function(){
     __pollBusy=false;
@@ -2278,7 +2313,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z11",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z12",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2528,8 +2563,9 @@ $("refreshBtn").addEventListener("click",function(){
 $("marketState").textContent=marketStateText();
 renderPortfolio();renderRecords();renderIntl();
 probeBackend();
-if(BACKEND.base&&inTradingWindow())startIntradayPolling();
+if((BACKEND.base||DEFAULT_BACKEND)&&inTradingWindow())startIntradayPolling();
+intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z11"></script></body>
+<script src="enhance.js?v=20261222z12"></script></body>
 </html>
