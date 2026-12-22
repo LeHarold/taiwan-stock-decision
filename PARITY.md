@@ -318,3 +318,8 @@
 - 診斷 pill：fetching 顯示已等秒數（每秒更新）；失敗 pill 直接顯示錯誤文字（主路線＋備援兩段錯誤），不再只寫 fetching。
 - 備援路線：主路線失敗/逾時（batch1 35s、其餘 40s；實測 bypass-cache MIS 可達 36s，逾時不可太短）改打 Worker /api/live（direct MIS、同 per-symbol cache、plain fetch＋cache-bust、35s 硬逾時）；Worker 新增 /api/live alias 並部署（保留 KV 綁定與 secret）。
 - 資產版本 20261222z14、SW cache v41。JS 語法全過；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+
+## 2026-12-22z15 applied 0 despite fetch done：回應形狀診斷＋寬鬆解析
+- 症狀：fetch 完成但 applied 0。實抓真實 Worker 回應 fixture（tse:t00,otc:o00,tse:2330,otc:3680,tse:2412）：形狀為 {items:[{symbol:"t00",price:38707.17(number)},…]}，舊解析本應套用 5/5——瀏覽器端拿到的形狀可能不同（快取舊 Worker/備援路線/價格字串或 null）。
+- 修：apply 寬鬆解析 items/quotes/data/results/陣列、symbol/code/c、剝 tse:/otc:/tse_/.tw 前後綴、price/z/close/last、字串價去逗號轉數、null 過濾；診斷 pill 顯示 raw shape（resp keys、items 數、first 欄位/sym/price 值與型別、requested、mis_failed_chunks），下次 applied 0 直接看得到原因。
+- 測試：真實 Worker fixture 解析 got=5（t00/o00/2330/3680/2412）；變體 tse:t00+字串價 got=2；null 價正確過濾。資產 20261222z15、SW v42。JS 語法全過；live 瀏覽器驗證待父層實開。

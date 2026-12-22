@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z14"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z15"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2071,7 +2071,7 @@ function renderBackendUI(msg){
 
 /* Always-visible intraday diagnostic: survives enhance.js failing to load,
    so a stuck page shows WHERE it is stuck instead of silently showing close. */
-window.__intraDbg={ver:"20261222z14",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z15",enhance:false,last:"init",err:"",count:0,at:""};
 function intraDebug(msg,err){
   var d=window.__intraDbg; if(msg)d.last=msg; if(err!=null)d.err=err;
   d.count=Object.keys(BACKEND.intraday||{}).length;
@@ -2169,17 +2169,38 @@ function pollIntraday(force){
   var applied=0,batchDone=0,batchFailed=0,appliedSet={};
   function apply(d){
     var got=0;
-    (d.items||[]).forEach(function(it){
-      if(it&&it.symbol&&typeof it.price==="number"&&isFinite(it.price)){
-        BACKEND.intraday[it.symbol]=it;got++;
-        if(!appliedSet[it.symbol]){appliedSet[it.symbol]=1;applied++;}}});
+    /* Robust parse + raw-shape diagnostic: applied 0 despite fetch done
+       means shape mismatch (items vs quotes, tse:t00 vs t00, price as
+       string/null). Accept every plausible shape and log what arrived. */
+    var rawItems=Array.isArray(d)?d:(d&&(d.items||d.quotes||d.data||d.results))||[];
+    if(!Array.isArray(rawItems))rawItems=Object.values(rawItems);
+    var f0=rawItems[0]||{};
+    var shape="resp keys="+(d&&typeof d==="object"?Object.keys(d).slice(0,6).join(","):"?")
+      +" items="+rawItems.length
+      +(rawItems.length?" first={"+Object.keys(f0).slice(0,8).join(",")
+        +" sym="+JSON.stringify(f0.symbol!=null?f0.symbol:(f0.code!=null?f0.code:f0.c))
+        +" price="+JSON.stringify(f0.price!=null?f0.price:(f0.z!=null?f0.z:f0.close))
+        +"("+typeof (f0.price!=null?f0.price:f0.z)+")}":"")
+      +" req="+(d&&d.requested)+" failChunks="+(d&&d.mis_failed_chunks);
+    window.__intraDbg.shape=shape;
+    rawItems.forEach(function(it){
+      if(!it||typeof it!=="object")return;
+      var sym=String(it.symbol!=null?it.symbol:(it.code!=null?it.code:(it.c!=null?it.c:"")))
+        .trim().replace(/^(tse|otc)[:_]/i,"").replace(/\.tw$/i,"");
+      var px=it.price!=null?it.price:(it.z!=null?it.z:(it.close!=null?it.close:it.last));
+      if(typeof px==="string")px=parseFloat(px.replace(/,/g,""));
+      if(sym&&typeof px==="number"&&isFinite(px)&&px>0){
+        var norm=Object.assign({},it,{symbol:sym,price:px});
+        if(typeof norm.pct==="string")norm.pct=parseFloat(norm.pct);
+        BACKEND.intraday[sym]=norm;got++;
+        if(!appliedSet[sym]){appliedSet[sym]=1;applied++;}}});
     BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
     var total=Object.keys(BACKEND.intraday).length;
     BACKEND.intradayNote=total?"盤中 MIS "+total+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
     if(got){BACKEND.online=true;var t00=BACKEND.intraday.t00;
       setIntraPill("盤中 MIS "+(t00&&t00.time?t00.time:"")+" 更新");}
     window.__intraDbg.at=new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
-    intraDebug("applied "+applied+" 檔（批次 "+batchDone+"/"+batches.length+"）","");
+    intraDebug("applied "+applied+" 檔（批次 "+batchDone+"/"+batches.length+"） "+(window.__intraDbg.shape||""),"");
     /* dispatch FIRST and isolate each render: one throwing renderer must
        never block the overview/value live update (previous failure mode) */
     try{document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}catch(e){}
@@ -2390,7 +2411,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z14",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z15",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2644,5 +2665,5 @@ if((BACKEND.base||DEFAULT_BACKEND)&&inTradingWindow())startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z14"></script></body>
+<script src="enhance.js?v=20261222z15"></script></body>
 </html>
