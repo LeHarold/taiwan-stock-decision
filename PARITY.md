@@ -378,3 +378,7 @@
 - 修復：3 檔平行（CONC=3）、每檔 20 秒硬逾時（apiFetch Promise.race）、進度條＋「x/10 檔（成功/未納入）· 已等 N 秒 · 抓取中代號」每 0.5 秒更新、每完成一檔即顯示部分結果（勝率/平均/累積/回撤，標「部分結果」）、失敗逐檔列明代號與錯誤（逾時/HTTP/歷史不足）、取消按鈕（不再抓新檔，保留已完成部分）、完成顯示總耗時。最壞約 80 秒（20 秒×4 批）且全程可見進度。
 - 實測：Worker /api/history 10 檔（2330 等預設榜）3 平行共 5.6 秒全 200（單檔 0.3–2.6 秒，30 分鐘快取）。
 - 資產 20261222z21、SW v48；JS 語法全過（enhance＋index 內嵌＋sw）。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開策略頁執行回測看進度/部分結果）。
+
+## 2026-12-22z22 策略卡右緣裁切修正（公開版 only）
+- 策略篩選榜列（button.row：左名稱/標籤/sub＋右金額 span＋全寬 pbar-slot）右欄無 flex 約束，caption「N 日法人估算金額」與金額在手機窄寬可推出卡片右 padding 被裁。修：#tab-chip 卡片 overflow-x hidden；列 box-sizing/width 100%/padding-right 6px；左欄 flex:1 min-width:0、name/sub overflow-wrap anywhere；右欄 flex:0 1 auto max-width 42%（≤480px 38%）、金額 block nowrap ellipsis、caption 可斷行；pbar-slot min/max-width 約束；洞察 sig/回測卡長文 overflow-wrap anywhere。
+- 資產 20261222z22、SW v49。JS 語法全過；未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度策略頁看右側金額/caption 完整）。

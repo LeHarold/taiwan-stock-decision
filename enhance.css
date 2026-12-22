@@ -1122,3 +1122,31 @@ div.row[data-stock],div.row[data-sector]{cursor:pointer}
 .search-results .row>span:first-child{flex:1 1 auto;min-width:0}
 .search-results .row .sub{overflow-wrap:anywhere}
 .search-results .row>b{flex:none;text-align:right;white-space:nowrap;padding-right:2px}
+
+/* ===== z22: strategy card right-edge never clipped (mobile) =====
+   Row is a <button> flex: left span + right amount span + full-width
+   pbar-slot. Right span had no flex constraint and its .small caption
+   ("N 日法人估算金額") could push past the card padding on narrow
+   screens; left sub/tags could also force overflow. Constrain both. */
+#tab-chip .card{max-width:100%;overflow-x:hidden}
+#screenRows{max-width:100%;overflow-x:hidden}
+#screenRows .row{box-sizing:border-box;width:100%;max-width:100%;
+  padding-right:6px;column-gap:10px}
+#screenRows .row>span:first-child{flex:1 1 auto;min-width:0;max-width:100%}
+#screenRows .row>span:nth-child(2){flex:0 1 auto;min-width:0;max-width:42%;
+  text-align:right;padding-right:2px}
+#screenRows .row>span:nth-child(2) b.mono{display:block;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+#screenRows .row>span:nth-child(2) .small{display:block;white-space:normal;
+  overflow-wrap:anywhere;line-height:1.45}
+#screenRows .row .name,#screenRows .row .sub{overflow-wrap:anywhere;max-width:100%}
+#screenRows .row .tag{max-width:100%}
+#screenRows .row>.pbar-slot{flex:1 1 100%;min-width:0;max-width:100%}
+/* insights + backtest cards on strategy tab: long text wraps inside */
+#tab-chip .sig,#tab-chip .card p,#tab-chip .card li{max-width:100%;
+  overflow-wrap:anywhere}
+#tab-chip .sig{box-sizing:border-box}
+@media(max-width:480px){
+  #screenRows .row{padding-left:0;padding-right:4px}
+  #screenRows .row>span:nth-child(2){max-width:38%}
+}
