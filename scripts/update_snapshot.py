@@ -57,14 +57,25 @@ def fetch_json(url, timeout=30):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def valid_foreign(data):
+def _resp_date(data):
+    return str((data or {}).get("date") or "").replace("-", "").replace("/", "")
+
+
+def valid_foreign(data, date=None):
     if not isinstance(data, dict):
+        return False
+    # BFI82U returns the previous trading day before publish time;
+    # accepting it under today's snapshot date mislabelled 12/21
+    # foreign flow as 12/22 and counted it in the temperature.
+    if date and _resp_date(data) and _resp_date(data) != date:
         return False
     return any("外資" in str(row[0]) for row in data.get("data") or [] if row)
 
 
-def valid_margin(data):
+def valid_margin(data, date=None):
     if not isinstance(data, dict):
+        return False
+    if date and _resp_date(data) and _resp_date(data) != date:
         return False
     for table in data.get("tables") or []:
         for row in table.get("data") or []:
@@ -139,9 +150,11 @@ def fetch_market(date):
             for r in rows:
                 if r and r[0] == "發行量加權股價指數":
                     sign = -1 if "-" in str(r[2]) else 1
+                    # r[4] pct is already signed ("-2.16"); sign*r[4]
+                    # flipped down days to +2.16 in the temperature.
                     out["index"] = {"value": _num(r[1]),
-                                    "chg": sign * (_num(r[3]) or 0),
-                                    "pct": sign * (_num(r[4]) or 0)}
+                                    "chg": sign * abs(_num(r[3]) or 0),
+                                    "pct": _num(r[4])}
         elif "漲跌證券數合計" in title:
             breadth = {}
             for r in rows:
@@ -551,11 +564,11 @@ def main(argv):
         existing = {}
 
     snapshot = {"date": date}
-    if valid_foreign(bfi):
+    if valid_foreign(bfi, date):
         snapshot["bfi82u"] = bfi
     elif "bfi82u" in existing:
         snapshot["bfi82u"] = existing["bfi82u"]
-    if valid_margin(margin):
+    if valid_margin(margin, date):
         snapshot["mi_margn"] = margin
     elif "mi_margn" in existing:
         snapshot["mi_margn"] = existing["mi_margn"]
@@ -578,6 +591,8 @@ def main(argv):
             if k in prev and k not in market:
                 market[k] = prev[k]
         bfi_src = snapshot.get("bfi82u") or {}
+        if _resp_date(bfi_src) and _resp_date(bfi_src) != market.get("date"):
+            bfi_src = {}
         for r in bfi_src.get("data") or []:
             if r and "外資及陸資" in str(r[0]) and "不含" in str(r[0]):
                 v = _num(r[3])

@@ -1081,3 +1081,38 @@ img,svg,canvas{max-width:100%}
 .vc-filters .multi{min-width:0}
 .multi .panel label{white-space:nowrap}
 .multi .panel .vc-ind{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* ===== z18: header compact, health, funnel, heatmap, a11y ===== */
+header.top .topin{padding:6px 14px 2px}
+header.top .statusbar{cursor:pointer;padding:0 14px 4px}
+header.top .statusbar.expanded{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.6}
+header.top .searchwrap{padding:2px 14px 8px}
+header.top input[type=search]{min-height:40px}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+#searchClear{position:absolute;right:22px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:transparent;color:var(--muted);font-size:1rem;cursor:pointer}
+.searchwrap{position:relative}
+.search-sec{padding:8px 10px 2px;font-size:.75rem;color:var(--muted);font-weight:700}
+.search-sel{background:var(--panel2);outline:2px solid var(--amber)}
+.basis-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.health-panel,.fold-card{margin-top:12px}
+.health-panel>summary,.fold-card>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.health-ok{color:#0c6b4a}.health-warn{color:#b7791f;font-weight:700}.health-bad{color:#c22f45;font-weight:700}
+html[data-theme=dark] .health-ok{color:#2ebd85}
+.gloss{border-bottom:1px dotted var(--amber);cursor:default}
+.gloss-q{color:var(--amber);font-weight:900;cursor:pointer;padding:2px 3px;font-size:.68em}
+.form-err{color:#c22f45;font-weight:700;margin:6px 0 0}
+input[aria-invalid=true]{outline:2px solid #c22f45}
+.cand-actions{margin-top:8px}
+.heat-wrap{overflow-x:auto}
+.heat-table{border-collapse:collapse;font-size:.72rem;white-space:nowrap}
+.heat-table th,.heat-table td{padding:5px 6px;text-align:center;border:1px solid var(--line)}
+.heat-table .heat-name{text-align:left;background:var(--panel2)}
+.heat-table .heat-name button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:32px;padding:2px 4px}
+.heat-na{color:var(--muted)}
+#toast{pointer-events:none}
+#toast button{pointer-events:auto;min-height:44px}
+button,.btn,.chips button{min-height:44px}
+.row{min-height:44px}
+.sig{cursor:pointer}
+div.row[data-stock],div.row[data-sector]{cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
