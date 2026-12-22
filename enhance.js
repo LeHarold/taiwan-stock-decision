@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z28";
+window.__enhanceLoaded="20261222z29";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -245,7 +245,7 @@ function searchRank(x,t){
 /* settings entry without crowding header: discreet button at overview end */
 (function(){const d=q("#tab-decision");if(!d)return;
   const b=document.createElement("button");b.type="button";b.className="btn settings-link";
-  b.textContent="設定 · 後端串聯 · 安裝 App";b.onclick=()=>window.openSettings();
+  b.textContent="設定 · 安裝 App";b.onclick=()=>window.openSettings();
   d.appendChild(b);})();
 /* strategy tab order: boards first like Space */
 (function(){const chip=q("#tab-chip");if(!chip)return;const secs=[...chip.querySelectorAll(":scope > section")];
@@ -1079,7 +1079,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z28。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z29。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -2350,22 +2350,11 @@ addEventListener("hashchange",()=>{if(!hashGuard)applyHash();});
 addEventListener("popstate",()=>{if(!hashGuard)applyHash();});
 setTimeout(applyHash,800);
 
-/* --- settings: back button + token password hardening --- */
+/* --- settings: back button --- */
 (function(){const about=q("#tab-about");if(!about)return;
   const back=document.createElement("button");back.type="button";back.className="btn";
   back.textContent="← 返回總覽";back.style.marginBottom="10px";
-  back.onclick=()=>goTab("decision");about.prepend(back);
-  const tok=about.querySelector('input[name="apiToken"]');
-  if(tok){tok.type="password";tok.autocomplete="new-password";tok.spellcheck=false;
-    const show=document.createElement("button");show.type="button";show.className="btn";
-    show.textContent="顯示";show.setAttribute("aria-label","顯示或隱藏 API Token");
-    show.onclick=()=>{const on=tok.type==="password";
-      tok.type=on?"text":"password";show.textContent=on?"隱藏":"顯示";};
-    tok.after(show);
-    const note=document.createElement("p");note.className="small muted";
-    note.textContent="Token 只存這台裝置的 localStorage，只送到你填的後端網址；公開行情端點不帶 Token。沒設後端就不用填。";
-    tok.closest("label")?.after(note);}
-})();
+  back.onclick=()=>goTab("decision");about.prepend(back);})();
 
 /* --- global search: Enter opens first, clear button, coverage note --- */
 (function(){const inp=q("#globalSearch"),box=q("#searchResults");if(!inp||!box)return;
@@ -2800,7 +2789,9 @@ function renderAlertUI(){const wt=q("#tab-watch");if(!wt||q("#alertCard"))return
     box.querySelectorAll("[data-group-del]").forEach(b=>b.onclick=()=>{
       const c=b.dataset.groupDel;
       saveAlerts(loadAlerts().filter(a=>a.code!==c));
-      openGroups.delete(c);draw();toast(c+" 提醒群組已刪除");});
+      openGroups.delete(c);draw();
+      if(codeInp.value.trim()===c)drawPreview();
+      toast(c+" 提醒群組已刪除");});
     box.querySelectorAll("[data-alert-toggle]").forEach(b=>b.onclick=()=>
       upd(b.dataset.alertToggle,a=>{a.enabled=!a.enabled;
         if(a.enabled){a.done=false;a.armed=true;delete a.lastState;}
@@ -2809,8 +2800,11 @@ function renderAlertUI(){const wt=q("#tab-watch");if(!wt||q("#alertCard"))return
       upd(b.dataset.alertRearm,a=>{a.done=false;a.enabled=true;a.armed=true;
         delete a.lastState;toast("好，條件到了會再提醒你");checkAlerts();}));
     box.querySelectorAll("[data-alert-del]").forEach(b=>b.onclick=()=>{
+      const gone=loadAlerts().find(a=>a.id===b.dataset.alertDel);
       saveAlerts(loadAlerts().filter(a=>a.id!==b.dataset.alertDel));
-      draw();toast("觸發時機已刪除");});
+      draw();
+      if(gone&&codeInp.value.trim()===gone.code)drawPreview();
+      toast("觸發時機已刪除");});
     box.querySelectorAll("[data-alert-edit]").forEach(b=>b.onclick=()=>{
       editingId=editingId===b.dataset.alertEdit?null:b.dataset.alertEdit;
       addingTo=null;draw();});

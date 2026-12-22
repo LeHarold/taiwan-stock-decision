@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z28"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z29"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -349,21 +349,6 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <!-- 設定 -->
 <div class="tab" id="tab-about">
   <section style="margin-top:6px">
-    <div class="sec-head"><h2>後端串聯</h2><span class="muted small">即時行情預設走公開 Worker；接上自架後端（Docker 版）另啟用紀錄同步與 Web Push</span></div>
-    <div class="card">
-      <div class="rows"><div class="row"><span><span class="name">後端狀態</span>
-        <div class="sub" id="backendStatus">尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。</div></span></div></div>
-      <form class="inline" id="backendForm" style="margin-top:10px">
-        <label style="grid-column:span 2">API base URL<input name="apiBase" inputmode="url" placeholder="例：https://api.example.com 或 http://localhost:8080"></label>
-        <label>API Token（後端有設才填）<input name="apiToken" type="password" autocomplete="off" placeholder="選填"></label>
-        <span></span>
-        <button class="btn primary" type="submit" style="align-self:end">儲存並測試連線</button>
-      </form>
-      <div class="chips" style="margin-top:10px"><button type="button" id="backendClear">清除後端設定</button></div>
-      <p class="small muted" style="line-height:1.7;margin:10px 0 0">設定存這台裝置的 localStorage（<span class="mono">apiBase</span>）；網址參數 <span class="mono">?api=https://…</span> 只會預填表單，必須由你在這裡按「儲存並測試連線」確認後才連線（避免惡意連結把資料送到陌生主機）。啟動時先打 <span class="mono">/api/health</span>，成功才啟用：盤中每 45 秒抓持股／觀察股現價（MIS，數十秒至 1 分鐘延遲）並檢查觸價、快照與板塊回放改讀後端、決策紀錄同步到後端資料庫、通知走 Web Push 訂閱。連不上就自動退回原本的靜態模式並在頁首標示，不會空白。</p>
-    </div>
-  </section>
-  <section>
     <div class="sec-head"><h2>安裝與通知</h2><span class="muted small">公開版網站可安裝為 App，離線可開（行情仍需網路抓最新）</span></div>
     <div class="card">
       <div class="rows">
@@ -374,32 +359,17 @@ text.b-label{transition:x .5s ease,y .5s ease}
           <div class="sub" id="notifyStatus">檢查通知支援中…</div></span>
           <button type="button" class="btn" id="notifyBtn">開啟通知</button></div>
       </div>
-      <p class="small muted" style="line-height:1.7;margin:10px 0 0">開啟後：盤後排程快照日期更新時、或你的持股（不含範例）觸及買入區／停損／目標時，發本機通知（同股同日同類型只通知一次）。<b>限制要講清楚</b>：未接後端時這是純靜態站、沒有推播伺服器，通知只在網站開啟或背景分頁還在時觸發（每 15 分鐘檢查一次快照、開啟與更新時檢查持股），瀏覽器完全關閉後不會推播。接上自架後端且後端已啟用 VAPID 時，開啟通知會改走 Web Push 訂閱，瀏覽器關閉也能收到後端推播；後端未啟用 VAPID 則維持本機通知，狀態會在上方「後端串聯」明示。</p>
+      <p class="small muted" style="line-height:1.7;margin:10px 0 0">開啟後：盤後排程快照日期更新時、或你的持股（不含範例）觸及買入區／停損／目標時，發本機通知（同股同日同類型只通知一次）。<b>限制要講清楚</b>：通知只在網站開啟或背景分頁還在時觸發（每 15 分鐘檢查一次快照、開啟與更新時檢查持股），瀏覽器完全關閉後不會推播，不需另外設定。</p>
     </div>
   </section>
   <section>
     <div class="sec-head"><h2>資料與公式</h2></div>
     <div class="card" style="line-height:1.75">
-      <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤存 localStorage（連上自架後端時同步到後端資料庫）並自動對照最新收盤。</p>
+      <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤只存這台裝置的 localStorage，並自動對照最新收盤。</p>
       <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。結構結論以最近交易日收盤定版為判斷依據；價格另接 MIS 即時報價（盤中每 45 秒更新、收盤後顯示今日最後成交，延遲數十秒至約 1 分鐘），各數字標示其資料日/時間。</p>
       <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4、外資台指期淨部位（每 1 萬口 ±1，上限 ±5），加總後夾在 0–100。任一分項缺資料時，溫度組成會明說「缺失、未計入」，與籌碼卡共用同一份狀態，不會靜默消失；外資現貨、融資與期貨同資料日曾成功抓取過時，重新整理暫時抓不到會沿用本機同日快取並標示，避免抓取成敗讓分數跳動；不同日期不沿用。</p>
       <p><b>買入區 / 停損 / 目標</b>：買入區下緣＝近 20 日低點第 25 百分位，上緣＝min(max(下緣×1.03, MA20×0.99), 現價×1.02)（封頂使距上緣最低約 -2.0%）；停損＝下緣 ×0.97；目標＝近 60 日高點第 15 百分位，不高於現價時現價×1.08（距現價可達 +90% 以上屬壓力位公式）；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
-      <p style="margin-bottom:0"><b>隱私</b>：未設定後端（或連不上）時，持股、觀察股、決策紀錄與設定只寫入你瀏覽器的 localStorage，不上傳任何伺服器，分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。<b>連上你自己架的後端後</b>：決策紀錄會同步到該後端的資料庫、持股／觀察股代號會送去查盤中行情、開啟通知時 Web Push 訂閱會存在該後端——資料只去你填的那台後端，不去其他地方；清除後端設定即回到純本機模式。</p>
-    </div>
-  </section>
-  <section>
-    <div class="sec-head"><h2>免費後端 / 排程方案比較</h2><span class="muted small">想讓公開版「自己定時更新資料」時的選項（2026-12 查證）</span></div>
-    <div class="card">
-      <div style="overflow-x:auto">
-      <table>
-        <tr><th>方案</th><th>排程能力</th><th>免費額度重點</th><th>適合度</th></tr>
-        <tr><td><b>GitHub Actions + Pages</b>（推薦）</td><td>平日定時抓資料、產出 JSON commit 回 repo，Pages 自動發布</td><td>公開 repo 標準 runner 免費；最短間隔 5 分鐘；排程可能延遲數分鐘；repo 60 天無活動會停用排程</td><td>最貼合本專案：零成本、不用多開帳號，盤後一天跑 2–4 次綽綽有餘</td></tr>
-        <tr><td>Cloudflare Workers Cron</td><td>Cron Trigger 定時跑 Worker，可同時當 CORS 代理 / API</td><td>免費 5 個 Cron Trigger / 帳號、10 萬次請求 / 天、每次 10ms CPU（等網路不計）</td><td>想順便解決期交所 / 櫃買跨域與快取時最佳；需註冊 Cloudflare 並部署 Worker</td></tr>
-        <tr><td>Vercel Hobby Cron</td><td>定時呼叫自己的 API route</td><td>免費版 cron 每天最多 1 次、時間誤差可達 1 小時；僅限非商業用途</td><td>一天一次盤後更新勉強可用，多時段（法人 / 融資分批）不夠</td></tr>
-        <tr><td>Supabase Cron（pg_cron）</td><td>資料庫內排程，可呼叫 Edge Function 抓資料存表</td><td>免費專案 7 天無活動會暫停，排程跟著停</td><td>需要帳號系統 / 跨裝置同步持股時才值得；純排程過重</td></tr>
-      </table>
-      </div>
-      <p class="small muted" style="line-height:1.7">本版已採用的架構：GitHub Pages 靜態前端＋localStorage；GitHub Actions 排程（平日 15:10、16:40、17:05、21:10 台北時間）抓證交所三大法人、融資、期交所外資台指期／P/C 比與國際盤資料寫成 <span class="mono">data/snapshot.json</span>，並回補／追加板塊彙總 <span class="mono">data/sector-history.json</span>（保留 25 個交易日供 20 日回放）；前端優先讀快照（法人／融資限同日期，期交所／國際盤標示自身資料日）、缺漏再直抓官方端點，完全免費；期交所快照缺漏與櫃買歷史才走公開 CORS 代理備援。參考：<a href="https://traderlarry.com/notes/github-actions-pages-dashboards/" target="_blank" rel="noopener">GitHub Pages 排程儀表板做法</a>、<a href="https://stacksfree.com/blog/free-cron-jobs-scheduled-tasks-2026/" target="_blank" rel="noopener">2026 免費 Cron 比較</a>、<a href="https://devops-daily.com/posts/best-free-plans-full-app-2027" target="_blank" rel="noopener">免費方案總覽</a>。</p>
+      <p style="margin-bottom:0"><b>隱私</b>：持股、觀察股、決策紀錄與偏好只寫入你瀏覽器的 localStorage，不上傳保存；分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。即時行情、歷史 K 線與快照由網站內建的公開資料服務自動抓取，開啟就能用，不需設定；查詢時只送出要查的股票代號。</p>
     </div>
   </section>
   <footer>教育與研究用途，非投資建議。市場有風險，決策前請自行查證原始資料並評估承受能力；本頁計算可能因資料延遲、缺口或公式簡化而與實際行情不同。</footer>
@@ -609,8 +579,8 @@ function loadSnapshotChip(ds){
        publish). Only same-date pieces count; stale pieces are recorded
        for labelling, never counted in temperature. */
     if(s){
-      if(s.bfi82u&&applyForeign(s.bfi82u,ds)){got.foreign=true;M.chipSource.foreign=s.__backend?"後端快照":"快照"}
-      if(s.mi_margn&&applyMargin(s.mi_margn,ds)){got.margin=true;M.chipSource.margin=s.__backend?"後端快照":"快照"}
+      if(s.bfi82u&&applyForeign(s.bfi82u,ds)){got.foreign=true;M.chipSource.foreign="快照"}
+      if(s.mi_margn&&applyMargin(s.mi_margn,ds)){got.margin=true;M.chipSource.margin="快照"}
     }
   }).catch(function(){}).then(function(){
     var jobs=[];
@@ -1283,7 +1253,7 @@ function sectorReplayCount(){return SECTOR_HIST.days.length+(sectorStaticFresh()
 function loadSectorHistory(force){
   if(SECTOR_HIST.loading||(SECTOR_HIST.loaded&&!force))return;
   if(!sectorHistHost()&&!BACKEND.base){
-    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）或接上後端時提供；此處顯示最新一日靜態圖。";
+    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）提供；此處顯示最新一日靜態圖。";
     renderReplayBar();return;
   }
   SECTOR_HIST.loading=true;SECTOR_HIST.note="載入回放歷史…";renderReplayBar();
@@ -1465,7 +1435,7 @@ function sectorReplayCount(){return SECTOR_HIST.days.length+(sectorStaticFresh()
 function loadSectorHistory(force){
   if(SECTOR_HIST.loading||(SECTOR_HIST.loaded&&!force))return;
   if(!sectorHistHost()&&!BACKEND.base){
-    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）或接上後端時提供；此處顯示最新一日靜態圖。";
+    SECTOR_HIST.note="20 日回放歷史檔僅在公開版網站（github.io）提供；此處顯示最新一日靜態圖。";
     renderReplayBar();return;
   }
   SECTOR_HIST.loading=true;SECTOR_HIST.note="載入回放歷史…";renderReplayBar();
@@ -2051,7 +2021,7 @@ $("recordForm").addEventListener("submit",function(e){
     price:price,reason:fv(f,'reason').trim(),
     date:M.date?dateLabel(M.date):dateLabel(ymd(taipeiNow())),temp:temp};
   state.records.unshift(rec);
-  save();f.reset();renderRecords();pushRecordToBackend(rec);
+  save();f.reset();renderRecords();
 });
 
 /* ---------- 持股頁 CRUD / 備份 ---------- */
@@ -2133,41 +2103,17 @@ $("clearBtn").addEventListener("click",function(){
 });
 
 
-/* ---------- 後端串聯（自架 Docker 後端） ----------
-   設定：localStorage apiBase / apiToken，或網址參數 ?api=（存回 localStorage）。
-   啟動先打 /api/health，成功才啟用盤中輪詢、紀錄同步與 Web Push；
-   快照/板塊歷史在有設定時優先讀後端、失敗退回 GitHub 排程檔。
-   無設定或連不上：維持原本靜態模式，頁首與說明頁明示狀態。 */
-var DEFAULT_BACKEND=(location.hostname==="leharold.github.io")?"https://taiwan-stock-decision-api.trihpii11.workers.dev":"";
-var BACKEND={base:"",token:"",online:false,health:null,intraday:{},levels:{},timer:null,pushNote:"",pendingApi:"",isDefault:false};
-function backendNormalize(u){
-  u=String(u||"").trim().replace(/\/+$/,"");
-  return /^https?:\/\/[^\s]+$/i.test(u)?u:"";
-}
-(function initBackendConfig(){
-  var q=null;
-  try{q=new URLSearchParams(location.search).get("api")}catch(e){}
-  var fromQ=backendNormalize(q);
-  try{
-    BACKEND.base=backendNormalize(localStorage.getItem("apiBase"));
-    if(!BACKEND.base&&DEFAULT_BACKEND&&localStorage.getItem("backendOptOut")!=="1"){
-      BACKEND.base=DEFAULT_BACKEND;BACKEND.isDefault=true;
-    }
-    BACKEND.token=String(localStorage.getItem("apiToken")||"");
-  }catch(e){}
-  /* 安全：?api= 參數不自動儲存/連線（避免惡意連結把你的 token、持股代號與
-     決策紀錄送到陌生主機）。只預填表單，使用者在說明頁按「儲存並測試連線」
-     確認後才生效；確認前完全不連該主機、也不送 token。 */
-  if(fromQ&&fromQ!==BACKEND.base)BACKEND.pendingApi=fromQ;
-})();
+/* ---------- 內建公開資料服務（開啟即用，無需設定） ----------
+   即時行情/快照/板塊歷史/歷史 K 線自動走預設 Worker；
+   持股、觀察股、決策紀錄與偏好只存本機 localStorage。 */
+var DEFAULT_BACKEND="https://taiwan-stock-decision-api.trihpii11.workers.dev";
+var BACKEND={base:DEFAULT_BACKEND,online:false,health:null,intraday:{},levels:{},timer:null,isDefault:true};
 function apiFetch(path,opts,timeout){
   var pub=/^\/api\/(intraday|live|history|health|snapshot|sector-history|bootstrap)/.test(path);
-  var base=BACKEND.base||(pub?DEFAULT_BACKEND:"");
-  if(!base)return Promise.reject(new Error("no backend"));
+  var base=DEFAULT_BACKEND;
   opts=opts||{};
   var headers={"Accept":"application/json"};
   if(opts.body)headers["Content-Type"]="application/json";
-  if(BACKEND.token&&!pub)headers["Authorization"]="Bearer "+BACKEND.token;
   var ctrl=("AbortController" in window)?new AbortController():null;
   var ms=timeout||10000, host=""; try{host=new URL(base).hostname}catch(_){host=base}
   /* Hard timeout via Promise.race, not AbortController alone: a fetch stuck
@@ -2211,29 +2157,10 @@ function backendSnapshot(){
 function backendSectorHistory(){
   return apiFetch("/api/sector-history",null,10000);
 }
-function renderBackendUI(msg){
-  var pill=$("backendPill"),status=$("backendStatus"),form=$("backendForm");
-  var _ab=form&&form.querySelector('[name="apiBase"]'),_at=form&&form.querySelector('[name="apiToken"]');
-  if(_ab&&document.activeElement!==_ab)_ab.value=BACKEND.pendingApi||BACKEND.base;
-  if(_at&&document.activeElement!==_at)_at.value=BACKEND.token;
-  if(BACKEND.pendingApi){
-    if(pill)pill.textContent="後端：待確認";
-    if(status)status.textContent="網址參數帶入了後端 "+BACKEND.pendingApi+"，尚未連線、也未儲存。確認這是你自己的後端後，按下方「儲存並測試連線」才會啟用；不是你的就忽略，維持原本模式。";
-    return;
-  }
-  if(!BACKEND.base){
-    if(pill)pill.textContent="後端：未設定";
-    if(status)status.textContent="尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。到「說明」頁填 API base URL 即可串聯。";
-    return;
-  }
-  /* pill 由即時狀態（setIntraPill）擁有，health 不覆寫 */
-  if(status&&msg)status.textContent=msg;
-}
-
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z28",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z29",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2277,29 +2204,14 @@ window.__intraDebug=intraDebug;
 window.addEventListener("error",function(ev){
   try{intraDebug("script-error",String(ev.message||"").slice(0,80))}catch(_){}});
 function probeBackend(){
-  if(!BACKEND.base){renderBackendUI();return Promise.resolve(false)}
-  renderBackendUI("連線測試中："+BACKEND.base+" …");
   return apiFetch("/api/health",null,6000).then(function(h){
     BACKEND.online=true;BACKEND.health=h;
-    var push=h&&h.push;
-    renderBackendUI("已連線 "+BACKEND.base+" · 後端快照日 "+(h.snapshot_date?dateLabel(h.snapshot_date):"—")
-      +(h.next_scheduled_run?" · 下次排程 "+String(h.next_scheduled_run).replace("T"," ").slice(0,16):"")
-      +" · Web Push "+(push&&push.send_enabled?"已啟用（訂閱數 "+(push.subscriptions||0)+"）":"未啟用（VAPID 未設定，通知維持本機模式）")
-      +(BACKEND.token?"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端，決策紀錄同步後端。":"。盤中每 45 秒更新持股／觀察股現價，快照與板塊回放改讀後端；決策紀錄需填 API token 才會同步，未填只存本機。"));
     startIntradayPolling();
-    syncRecordsFromBackend();
     if(SECTOR_HIST.loaded)loadSectorHistory(true);
-    if(notifyReady())subscribePush();
     return true;
   }).catch(function(e){
     BACKEND.online=false;
-    /* stale saved apiBase (old/wrong host) must not permanently block live
-       prices: fall back to the default Worker once */
-    if(DEFAULT_BACKEND&&BACKEND.base!==DEFAULT_BACKEND){
-      BACKEND.base=DEFAULT_BACKEND;BACKEND.isDefault=true;
-      try{localStorage.removeItem("apiBase");}catch(_){}}
-    renderBackendUI("後端 health 連不上（"+e.message+"），盤中價改直接輪詢 intraday 端點重試。");
-    /* health 失敗不擋盤中價：intraday 是公開端點，直接輪詢 */
+    /* health 失敗不擋即時價：公開端點直接輪詢重試 */
     startIntradayPolling();
     return false;
   });
@@ -2316,7 +2228,7 @@ function requestIntraday(codes){
     if(Date.now()-(__intraReqAt[c]||0)<30000)return;
     __intraReqAt[c]=Date.now();__intraExtra[c]=1;want.push(c);
   });
-  if(want.length&&(BACKEND.base||DEFAULT_BACKEND))pollIntraday(true,want);
+  if(want.length)pollIntraday(true,want);
 }
 window.__requestIntraday=requestIntraday;
 function intradayCodes(){
@@ -2338,7 +2250,6 @@ var __pollBusy=false,__pollQueued=false,__pollQueuedOnly=null;
 window.__intraBulkDone=false;window.__intraOutsideDone=false;
 function setIntraPill(txt){var el=$("backendPill");if(el){el.hidden=false;el.textContent=txt;}}
 function pollIntraday(force,onlyCodes){
-  if(!BACKEND.base&&!DEFAULT_BACKEND){setIntraPill("即時：未連線");intraDebug("no-backend","");return}
   /* Outside the polling window: one fetch on open (today's last trade),
      then stop; explicit requests (search/detail/value/strategy) still
      fetch their subset. In-session: 45s timer, unforced polls run. */
@@ -2430,13 +2341,10 @@ function pollIntraday(force,onlyCodes){
           return new Promise(function(r){setTimeout(r,1000)}).then(function(){return fetchBatch(list,idx,true)});
         }
         batchDone++;return got;}).catch(function(e){
-        /* stale saved apiBase / blocked host: retry once on default Worker,
-           with its own timeout (an unbounded fallback fetch hung forever) */
-        /* Alternative route: Worker /api/live = direct MIS, bypasses the
-           plain simple fetch (no custom
-           headers) + cache-bust. Covers a stuck /api/intraday connection,
-           SW/cache stall, or a stale saved apiBase host. */
-        var altBase=DEFAULT_BACKEND||BACKEND.base;
+        /* Alternative route: Worker /api/live = direct MIS, plain simple
+           fetch (no custom headers) + cache-bust. Covers a stuck
+           /api/intraday connection or SW/cache stall. */
+        var altBase=DEFAULT_BACKEND;
         if(altBase){
           intraDebug("batch "+(idx+1)+" alt route",
             String(e&&e.message||e).slice(0,70));
@@ -2503,112 +2411,9 @@ function startIntradayPolling(){
   pollIntraday();
   ensureBackendTimer();
 }
-/* 決策紀錄同步：後端為準合併，本機未同步的先上傳；離線時只存本機，下次連線補傳 */
-function recordFromBackend(r){
-  return {backendId:r.id,code:String(r.symbol||""),name:r.name||"",action:r.action||"watch",
-    price:+r.price||0,reason:r.reason||"",temp:(r.temperature==null?null:+r.temperature),
-    date:r.created_at?String(r.created_at).slice(0,10):""};
-}
-function pushRecordToBackend(rec){
-  if(!BACKEND.online||!BACKEND.token||!rec||rec.backendId)return Promise.resolve();
-  return apiFetch("/api/records",{method:"POST",body:{
-    symbol:rec.code,name:rec.name,action:rec.action,price:rec.price,
-    reason:rec.reason,temperature:rec.temp}},10000).then(function(d){
-      if(d&&d.id){rec.backendId=d.id;save()}
-    }).catch(function(){});
-}
-function deleteRecordFromBackend(rec){
-  if(!BACKEND.online||!BACKEND.token||!rec||!rec.backendId)return;
-  apiFetch("/api/records/"+rec.backendId,{method:"DELETE"},10000).catch(function(){});
-}
-function syncRecordsFromBackend(){
-  if(!BACKEND.online||!BACKEND.token)return; /* 無 token 不讀寫紀錄：紀錄是私人的，預設後端只供盤中價/快照 */
-  apiFetch("/api/records",null,10000).then(function(d){
-    var remote=(d.records||[]).map(recordFromBackend);
-    var remoteIds={};remote.forEach(function(r){remoteIds[r.backendId]=1});
-    var localOnly=state.records.filter(function(r){return !r.backendId});
-    state.records=remote.concat(localOnly);
-    save();renderRecords();
-    localOnly.forEach(function(r){pushRecordToBackend(r)});
-  }).catch(function(){});
-}
-/* Web Push：後端 VAPID 啟用才訂閱；未啟用或不支援就維持本機通知並明示 */
-function urlB64ToUint8(base64){
-  var pad="=".repeat((4-base64.length%4)%4);
-  var raw=atob((base64+pad).replace(/-/g,"+").replace(/_/g,"/"));
-  var out=new Uint8Array(raw.length);
-  for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
-  return out;
-}
-function subscribePush(){
-  if(!BACKEND.online||!("serviceWorker" in navigator)||!("PushManager" in window))return;
-  apiFetch("/api/push/vapid-public-key",null,8000).then(function(d){
-    if(!d||!d.enabled||!d.publicKey){
-      BACKEND.pushNote="後端 Web Push 未啟用（VAPID 未設定），通知維持本機模式。";
-      return null;
-    }
-    return navigator.serviceWorker.ready.then(function(reg){
-      return reg.pushManager.getSubscription().then(function(sub){
-        return sub||reg.pushManager.subscribe({userVisibleOnly:true,
-          applicationServerKey:urlB64ToUint8(d.publicKey)});
-      });
-    }).then(function(sub){
-      if(!sub)return;
-      return apiFetch("/api/push/subscribe",{method:"POST",body:sub.toJSON()},10000)
-        .then(function(){BACKEND.pushNote="Web Push 已訂閱，瀏覽器關閉也能收到後端推播。"});
-    });
-  }).catch(function(){
-    BACKEND.pushNote="Web Push 訂閱失敗，通知維持本機模式。";
-  }).then(function(){
-    var cur=($("backendStatus")||{}).textContent||"";
-    if(BACKEND.pushNote&&cur.indexOf(BACKEND.pushNote)<0)renderBackendUI(cur+" "+BACKEND.pushNote);
-  });
-}
-function unsubscribePush(){
-  if(!("serviceWorker" in navigator))return;
-  navigator.serviceWorker.ready.then(function(reg){
-    return reg.pushManager.getSubscription();
-  }).then(function(sub){
-    if(!sub)return;
-    var ep=sub.endpoint;
-    return sub.unsubscribe().then(function(){
-      if(BACKEND.base)apiFetch("/api/push/subscribe?endpoint="+encodeURIComponent(ep),
-        {method:"DELETE"},8000).catch(function(){});
-    });
-  }).catch(function(){});
-}
-$("backendForm").addEventListener("submit",function(e){
-  e.preventDefault();var f=e.target;
-  var rawBase=String(fv(f,'apiBase')||"").trim();
-  BACKEND.base=backendNormalize(rawBase);
-  BACKEND.token=String(fv(f,'apiToken')||"").trim();
-  try{
-    if(BACKEND.base){localStorage.setItem("apiBase",BACKEND.base);localStorage.removeItem("backendOptOut")}
-    else{localStorage.removeItem("apiBase");localStorage.setItem("backendOptOut","1")}
-    BACKEND.isDefault=false;
-    if(BACKEND.token)localStorage.setItem("apiToken",BACKEND.token);
-    else localStorage.removeItem("apiToken");
-  }catch(err){}
-  BACKEND.online=false;BACKEND.intraday={};BACKEND.pendingApi="";
-  if(rawBase&&!BACKEND.base)
-    renderBackendUI("網址格式不正確，請填 http(s):// 開頭的 API base URL。");
-  probeBackend().then(function(ok){
-    if(ok){loadMarket();loadSectorHistory(true)}
-  });
-});
-$("backendClear").addEventListener("click",function(){
-  BACKEND.base="";BACKEND.token="";BACKEND.online=false;BACKEND.intraday={};BACKEND.pendingApi="";
-  if(BACKEND.timer){clearInterval(BACKEND.timer);BACKEND.timer=null}
-  BACKEND.isDefault=false;
-  try{localStorage.removeItem("apiBase");localStorage.removeItem("apiToken");localStorage.setItem("backendOptOut","1")}catch(e){}
-  renderBackendUI();
-  if(M.date){renderHoldings();renderWatch()}
-});
-renderBackendUI();
-
 /* ---------- PWA 安裝 + 本機通知 ----------
    純靜態站沒有推播伺服器：通知是頁面在開啟/背景分頁時觸發的本機通知，
-   瀏覽器關閉後不會推播（真推播需後端 Web Push，見落差清單）。
+   瀏覽器關閉後不會推播（目前無關閉瀏覽器推播）。
    權限只在使用者主動按「開啟通知」時才請求。 */
 function pwaHost(){
   var host=location.hostname||"";
@@ -2624,7 +2429,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z28",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z29",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2766,7 +2571,7 @@ $("notifyBtn").addEventListener("click",function(){
   if(!("Notification" in window))return;
   var st=notifyState();
   if(st.enabled&&Notification.permission==="granted"){
-    st.enabled=false;saveNotifyState(st);renderNotifyUI();unsubscribePush();return;
+    st.enabled=false;saveNotifyState(st);renderNotifyUI();return;
   }
   Notification.requestPermission().then(function(perm){
     var st2=notifyState();
@@ -2777,7 +2582,6 @@ $("notifyBtn").addEventListener("click",function(){
         "盤後資料更新或持股觸及買入區／停損／目標時通知你（網站開啟或背景分頁時）。",
         "notify-enabled");
       if(M.date)renderHoldings(); /* 立即檢查持股是否已觸價 */
-      subscribePush(); /* 後端已連線且 VAPID 啟用時改走 Web Push，否則維持本機通知 */
     }
   }).catch(function(){renderNotifyUI()});
 });
@@ -2847,7 +2651,7 @@ document.addEventListener("click",function(e){
       return;
     }
     var gone=state.records.splice(+delR.dataset.delRecord,1)[0];
-    save();renderRecords();deleteRecordFromBackend(gone);return;
+    save();renderRecords();return;
   }
   var replayLatest=e.target.closest("[data-replay-latest]");
   if(replayLatest){
@@ -2880,5 +2684,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z28"></script></body>
+<script src="enhance.js?v=20261222z29"></script></body>
 </html>
