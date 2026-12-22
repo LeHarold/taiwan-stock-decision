@@ -146,3 +146,10 @@
 - 潮汐控制列 wrap、重置視圖 min-width 84px nowrap 橫排，不再窄直字。
 - compare 點擊不再改 hash 到個股（hash 監聽先排除 [data-compare]/#compareBar；原 compare 的 stopPropagation 因註冊順序較晚擋不住先註冊的 hash 監聽）。
 - 資產版本 20261222m、SW cache v15。未 live 手機截圖複查（需瀏覽器實開）。
+
+## 2026-12-22n 價值/策略/觀察列全寬版面（使用者截圖圈選右側空白）
+- 根因：價值列為 flex [主欄 flex:1][價格][比較鈕]，價格+比較形成整列高的右欄，12 欄 grid/文字/價格 bar 被擠在左約 65%，右側下方大片空白。改標題列（標題｜價格+比較）在上，grid（手機 3 欄全寬、≥640px 6 欄）/價位文字/價格 bar 全寬在下；列改 div[role=button]+tabindex（比較 button 不再巢狀 button），Enter/Space 開個股。
+- EPS/負債比等欄位值改 nowrap 不再斷成「4.70 / 5 9%」；欄位標籤 nowrap。
+- 策略頁同問題：addDayBars 原把價格 bar 塞進左欄 span，金額欄整列高留白。改 bar slot 移到列層級 flex-basis:100% 全寬（總覽 candidateRows/watchRows 同步）；觀察股列改標題列＋全寬 bar。
+- 頁首盤前 pill 被裁：#marketState flex:none 不縮小裁切；topin 左右 safe-area padding。搜尋 placeholder 縮短為「搜尋代號 / 名稱 / 產業」不再截斷。
+- 資產版本 20261222n、SW cache v16。未 live 手機截圖複查（需瀏覽器實開）。

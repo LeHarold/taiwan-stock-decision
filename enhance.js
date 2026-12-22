@@ -585,7 +585,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22m。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22n。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -830,13 +830,16 @@ function renderValueRows(){
   if(!valueState.pool){rows.innerHTML='<div class="muted"><span class="spin"></span> 候選池計算中（首次依門檻計算價位，稍候）…</div>';return;}
   const pool=filteredValueRows();
   const watchSet=new Set((window.state?.watch||[]).map(w=>w.code));
-  rows.innerHTML=pool.length?pool.map((x,i)=>`<button type="button" class="row cand-row" data-stock="${x.s.code}" aria-label="${x.s.code} ${esc2(x.s.name)}">
-    <span style="flex:1;min-width:0">
-      <span class="cand-title"><span class="mono muted small">#${i+1}</span>
+  rows.innerHTML=pool.length?pool.map((x,i)=>`<div class="row cand-row" data-stock="${x.s.code}" role="button" tabindex="0" aria-label="${x.s.code} ${esc2(x.s.name)}">
+    <span class="cand-main">
+      <span class="cand-head"><span class="cand-title"><span class="mono muted small">#${i+1}</span>
       <span class="name">${x.s.code} ${esc2(x.s.name)}</span>
       <span class="tag">${esc2(x.industry)}</span>
       ${x.inZone?'<span class="tag buy">買入區內</span>':""}
       ${watchSet.has(x.s.code)?'<span class="tag sample">觀察中</span>':""}</span>
+      <span class="cand-price"><b class="mono">${F(x.px,2)}</b>
+      <span class="mono small ${CL(x.pctNow)}">${SF(x.pctNow,2)}%</span>
+      ${x.intra?'<span class="muted cand-intra">盤中價</span>':""}</span></span>
       <span class="cand-grid">
         ${candField("綜合評分",F(x.composite,1))}
         ${candField("價值分 / 品質分",`${x.score} / ${x.quality}`)}
@@ -856,10 +859,7 @@ function renderValueRows(){
         :"價位未計算（綜合評分 40 名外；點開個股頁看完整價位）"}
         <br>便宜原因：${cheapTags(x).join("；")} · 品質警示：${qualityTags(x).join("；")}</span>
       ${x.levels?priceBar(x.px,x.levels,true):""}
-    </span>
-    <span style="text-align:right;flex:none"><b class="mono">${F(x.px,2)}</b>
-    <span class="mono small ${CL(x.pctNow)}" style="display:block">${SF(x.pctNow,2)}%</span>
-    ${x.intra?'<span class="muted" style="display:block;font-size:.68rem">盤中價</span>':""}</span></button>`).join("")
+    </span></div>`).join("")
     :'<div class="muted">目前門檻與篩選下無候選股。放寬門檻或清除篩選再看。</div>';
   if(method)method.textContent=
     "綜合評分 =（價值分 + 品質分×0.3）÷1.3（正規化至約 0–99）。價值分 = 40 + (12−PE)×2.2 + (殖利率−4)×4 + (1.5−PB)×14"
@@ -890,17 +890,17 @@ async function renderWatchParity(){
   items.sort((a,b)=>mode==="pct"?(b.s?.pct||0)-(a.s?.pct||0)
     :mode==="streak"?b.streak-a.streak:mode==="code"?a.w.code.localeCompare(b.w.code)
     :(isFinite(a.dist)?a.dist:999)-(isFinite(b.dist)?b.dist:999));
-  box.innerHTML=items.map(x=>x.s?`<button type="button" class="row" data-stock="${x.w.code}">
-    <span style="flex:1;min-width:0"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
+  box.innerHTML=items.map(x=>x.s?`<button type="button" class="row watch-row" data-stock="${x.w.code}">
+    <span class="cand-main"><span class="cand-head"><span class="cand-title"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
     ${x.w.sample?'<span class="tag sample">範例</span>':""}
     ${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:x.streak<=-2?`<span class="tag sell">連賣 ${-x.streak} 日</span>`:""}
     <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl(x.lv&&x.s.close<x.lv.buyLo?"低於買入區":"在買入區內","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
       const bits=[];if(v&&v.pe>0)bits.push("PE "+F(v.pe,1));if(v)bits.push("殖利率 "+F(v.yield,1)+"%");
       if(f&&f.roe!=null)bits.push("ROE "+F(f.roe,1)+"%");if(mc)bits.push("市值 "+F(mc/1e8,0)+" 億");
-      return bits.length?" · "+bits.join(" · "):"";})()}</div>
-    ${priceBar(x.s.close,x.lv)}</span>
-    <span style="text-align:right"><b class="mono">${F(x.s.close,2)}</b>
-    <div class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</div></span></button>`
+      return bits.length?" · "+bits.join(" · "):"";})()}</div></span>
+    <span class="cand-price"><b class="mono">${F(x.s.close,2)}</b>
+    <span class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</span></span></span>
+    ${priceBar(x.s.close,x.lv)}</span></button>`
     :`<div class="row"><span>${x.w.code} ${esc2(x.w.name||"")}<div class="sub">上市收盤檔查無（可能上櫃）</div></span>
      <button type="button" class="btn" data-stock="${x.w.code}">查看</button></div>`).join("");
   scheduleGloss();
@@ -1319,9 +1319,11 @@ function addDayBars(){
   qa("#candidateRows [data-stock],#watchRows [data-stock],#screenRows [data-stock]").forEach(row=>{
     const slots=row.querySelectorAll(".pbar-slot,.price-bar");
     slots.forEach((el,i)=>{if(i>0)el.remove();}); /* dedupe legacy repeats */
-    if(slots.length)return;
+    if(slots.length){ /* move bar out of the left column to full row width */
+      if(slots[0].parentNode!==row)row.appendChild(slots[0]);
+      return;}
     const s=M.stocks[row.dataset.stock];if(!s)return;
-    const span=row.querySelector("span");if(span)span.insertAdjacentHTML("beforeend",dayBar(s));
+    row.insertAdjacentHTML("beforeend",dayBar(s));
   });
   hydratePriceBars(document);
 }
@@ -1394,7 +1396,7 @@ setTimeout(applyHash,800);
 
 /* --- global search: Enter opens first, clear button, coverage note --- */
 (function(){const inp=q("#globalSearch"),box=q("#searchResults");if(!inp||!box)return;
-  inp.placeholder="搜尋代號 / 名稱 / 產業（上市＋上櫃查無時試個股頁）";
+  inp.placeholder="搜尋代號 / 名稱 / 產業";
   const wrap=inp.closest(".searchwrap")||inp.parentNode;
   const clr=document.createElement("button");clr.type="button";clr.id="searchClear";
   clr.textContent="✕";clr.setAttribute("aria-label","清除搜尋");clr.hidden=true;

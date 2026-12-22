@@ -662,3 +662,39 @@ nav.bottom button span{display:grid;place-items:center;width:22px;height:20px;
   .topin .btn{padding:6px 7px;font-size:.8rem}
   #freshLight{font-size:.68rem;padding:4px 7px}
 }
+
+/* ===== 2026-12-22n: value rows use full card width =====
+   Root cause: cand-row was a flex row of [main flex:1][price][compare],
+   so price+compare formed a full-height right column and the 12-field
+   grid / text / price bar were squeezed into the left ~65%, leaving the
+   circled blank area. Now: head row (title | price+compare) on top,
+   grid/text/bar span the full card width below. Row is div[role=button]
+   so the compare <button> no longer nests inside a <button>. */
+.cand-row{display:block;width:100%;cursor:pointer}
+.cand-row:focus-visible{outline:2px solid var(--amber);outline-offset:-2px;border-radius:8px}
+.cand-main{display:block;width:100%;min-width:0}
+.cand-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%}
+.cand-title{flex:1 1 auto;min-width:0}
+.cand-price{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
+.cand-price .cand-intra{font-size:.68rem}
+.cand-price .compare-btn{margin-top:5px;min-height:36px;padding:5px 12px;white-space:nowrap}
+.cand-grid{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:16px}
+@media(min-width:640px){.cand-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.cand-label{white-space:nowrap}
+.cand-field b{white-space:nowrap;word-break:normal;overflow-wrap:normal}
+.cand-levels{width:100%}
+.cand-row .pbar{width:100%}
+/* header: session pill must never shrink/clip its text */
+#marketState{flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}
+.topin{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+#globalSearch::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* strategy/watch/overview legacy rows: price bar full width below head row,
+   amount/price column no longer reserves the whole right side */
+#screenRows .row,#candidateRows .row,#watchRows .row{flex-wrap:wrap}
+#screenRows .row>span:first-child,#candidateRows .row>span:first-child,
+#watchRows .row>span:first-child{flex:1 1 auto;min-width:0}
+#screenRows .row>.pbar-slot,#candidateRows .row>.pbar-slot,
+#watchRows .row>.pbar-slot{flex:1 1 100%;order:3;width:100%}
+.watch-row{display:block;width:100%}
+.watch-row .pbar{width:100%}
+.sig .pbar-slot{display:block;width:100%}
