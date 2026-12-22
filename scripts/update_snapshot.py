@@ -51,9 +51,9 @@ CROSS_SYMBOLS = [
 ]
 
 
-def fetch_json(url):
+def fetch_json(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -156,6 +156,126 @@ def fetch_market(date):
                     v = _num(r[1])
                     if v: out["turnover"] = v
     return out if "index" in out else None
+
+
+TPEX_OPENAPI = "https://www.tpex.org.tw/openapi/v1"
+
+# County/city parsing for HQ addresses (TWSE basic info gives Chinese
+# addresses, TPEx basic info gives English ones). City-level only: the map
+# plots HQ dots jittered around the city, never a fake exact location.
+_CITIES_ZH = ["台北市", "新北市", "桃園市", "台中市", "台南市", "高雄市",
+              "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣",
+              "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣",
+              "台東縣", "澎湖縣", "金門縣", "連江縣"]
+_CITIES_EN = [("New Taipei", "新北"), ("Taipei", "台北"), ("Taoyuan", "桃園"),
+              ("Taichung", "台中"), ("Tainan", "台南"), ("Kaohsiung", "高雄"),
+              ("Keelung", "基隆"), ("Hsinchu County", "新竹縣"),
+              ("Hsinchu", "新竹"), ("Chiayi County", "嘉義縣"),
+              ("Chiayi", "嘉義"), ("Miaoli", "苗栗"), ("Changhua", "彰化"),
+              ("Nantou", "南投"), ("Yunlin", "雲林"), ("Pingtung", "屏東"),
+              ("Yilan", "宜蘭"), ("Hualien", "花蓮"), ("Taitung", "台東"),
+              ("Penghu", "澎湖"), ("Kinmen", "金門"), ("Lienchiang", "連江")]
+# Science/industrial parks whose address omits the city.
+_PARK_CITY = [("新竹科學園區", "新竹"), ("竹科", "新竹"),
+              ("中部科學園區", "台中"), ("中科", "台中"),
+              ("南部科學園區", "台南"), ("南科", "台南"),
+              ("內湖科技園區", "台北"), ("南港軟體園區", "台北"),
+              ("Hsinchu Science", "新竹"), ("Central Taiwan Science", "台中"),
+              ("Southern Taiwan Science", "台南")]
+
+
+def _hq_city(address):
+    """(city, district) from a registered HQ address; city '' if unknown."""
+    import re
+    a = str(address or "")
+    for park, city in _PARK_CITY:
+        if park in a:
+            return city, ""
+    for c in _CITIES_ZH:
+        if c in a:
+            rest = a.split(c, 1)[1]
+            m = re.match(r"([\u4e00-\u9fff]{1,3}[區鄉鎮市])", rest)
+            return c.rstrip("市縣"), (m.group(1) if m else "")
+    for en, zh in _CITIES_EN:
+        if en.lower() in a.lower():
+            m = re.search(r"([A-Za-z' ]+?)\s+Dist", a)
+            return zh, (m.group(1).strip() if m else "")
+    return "", ""
+
+
+def fetch_tpex():
+    """TPEx （上櫃） daily close quotes, compact rows for search/watchlist.
+
+    Source: TPEx OpenAPI tpex_mainboard_daily_close_quotes (public).
+    Rows: [code, name, close, change, pct, volShares, amount, open, high, low]
+    for 4-digit codes only (bonds/ETFs with letter codes excluded).
+    Returns None on failure (honest gap; frontend labels it)."""
+    import re
+    try:
+        rows = fetch_json(f"{TPEX_OPENAPI}/tpex_mainboard_daily_close_quotes", timeout=90)
+    except Exception as exc:
+        print(f"TPEx quotes fetch failed: {exc}")
+        return None
+    out, date = [], ""
+    for r in rows or []:
+        code = str(r.get("SecuritiesCompanyCode", "")).strip()
+        if not re.fullmatch(r"\d{4}", code):
+            continue
+        close, chg = _num(r.get("Close")), _num(r.get("Change"))
+        if close is None:
+            continue
+        prev = close - (chg or 0)
+        pct = round((chg or 0) / prev * 100, 2) if prev else 0
+        out.append([code, str(r.get("CompanyName", "")).strip(), close,
+                    chg or 0, pct, _num(r.get("TradingShares")) or 0,
+                    _num(r.get("TransactionAmount")) or 0,
+                    _num(r.get("Open")), _num(r.get("High")),
+                    _num(r.get("Low"))])
+        roc = str(r.get("Date", "")).strip()
+        if len(roc) == 7 and roc.isdigit():
+            date = str(int(roc[:3]) + 1911) + roc[3:]
+    if len(out) < 100:
+        return None
+    return {"date": date, "source": "TPEx OpenAPI 上櫃每日收盤行情",
+            "fields": ["code", "name", "close", "change", "pct", "vol",
+                       "amount", "open", "high", "low"],
+            "rows": out}
+
+
+def fetch_company():
+    """HQ city/district + industry code for listed + TPEx companies.
+
+    Sources (public company basic info, same family racolab-style maps
+    build from): TWSE OpenAPI t187ap03_L （住址/產業別） and TPEx OpenAPI
+    mopsfin_t187ap03_O (Address/SecuritiesIndustryCode). City-level only.
+    hq: {code: [city, district, industryCode, market]}; market 上市/上櫃."""
+    hq = {}
+    try:
+        for r in fetch_json(f"{OPENAPI}/t187ap03_L") or []:
+            code = str(r.get("公司代號", "")).strip()
+            if not code:
+                continue
+            city, dist = _hq_city(r.get("住址"))
+            hq[code] = [city, dist, str(r.get("產業別", "")).strip(), "上市"]
+    except Exception as exc:
+        print(f"TWSE company basic fetch failed: {exc}")
+    try:
+        for r in fetch_json(f"{TPEX_OPENAPI}/mopsfin_t187ap03_O", timeout=90) or []:
+            code = str(r.get("SecuritiesCompanyCode", "")).strip()
+            if not code or code in hq:
+                continue
+            city, dist = _hq_city(r.get("Address"))
+            hq[code] = [city, dist,
+                        str(r.get("SecuritiesIndustryCode", "")).strip(), "上櫃"]
+    except Exception as exc:
+        print(f"TPEx company basic fetch failed: {exc}")
+    if len(hq) < 500:
+        return None
+    known = sum(1 for v in hq.values() if v[0])
+    return {"source": "TWSE OpenAPI t187ap03_L + TPEx OpenAPI "
+                      "mopsfin_t187ap03_O 公司基本資料（住址解析至縣市/區）",
+            "fields": ["city", "district", "industry_code", "market"],
+            "known_city": known, "hq": hq}
 
 
 def fetch_financials():
@@ -386,6 +506,7 @@ def main(argv):
     out_path = os.path.normpath(out_path)
 
     taifex = intl = market = financials = index_series = cross_asset = None
+    tpex = company = None
     if len(argv) >= 3:
         with open(argv[1], encoding="utf-8") as f:
             bfi = json.load(f)
@@ -401,6 +522,8 @@ def main(argv):
         financials = fetch_financials()
         index_series = fetch_index_series()
         cross_asset = fetch_cross_asset(index_series, (market or {}).get("date") or date)
+        tpex = fetch_tpex()
+        company = fetch_company()
         try:
             bfi = fetch_json(f"{BASE}/rwd/zh/fund/BFI82U?date={date}&type=day&response=json")
         except Exception as exc:  # keep going: margin may still be available
@@ -422,6 +545,8 @@ def main(argv):
     prev_financials = existing.get("financials")
     prev_index_series = existing.get("index_series")
     prev_cross_asset = existing.get("cross_asset")
+    prev_tpex = existing.get("tpex")
+    prev_company = existing.get("company")
     if existing.get("date") != date:
         existing = {}
 
@@ -485,7 +610,18 @@ def main(argv):
     elif prev_cross_asset:
         snapshot["cross_asset"] = prev_cross_asset
 
-    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset")):
+    # TPEx quotes / company HQ carry their own dates and survive a
+    # date rollover: search + map keep working if one fetch fails.
+    if tpex:
+        snapshot["tpex"] = tpex
+    elif prev_tpex:
+        snapshot["tpex"] = prev_tpex
+    if company:
+        snapshot["company"] = company
+    elif prev_company:
+        snapshot["company"] = prev_company
+
+    if not any(k in snapshot for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset", "tpex", "company")):
         print(f"No valid chip data for {date} yet; snapshot left unchanged.")
         return 0
 
@@ -504,7 +640,7 @@ def main(argv):
         with open(fin_path, "w", encoding="utf-8") as f:
             json.dump(snapshot["financials"], f, ensure_ascii=False)
             f.write("\n")
-    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset") if k in snapshot]
+    pieces = [k for k in ("bfi82u", "mi_margn", "taifex", "intl", "market", "financials", "index_series", "cross_asset", "tpex", "company") if k in snapshot]
     print(f"Wrote {out_path} for {date}: {', '.join(pieces)}")
     return 0
 

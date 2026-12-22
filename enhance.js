@@ -71,7 +71,7 @@ addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
   <div class="card"><div class="rows" id="watchParityRows"><div class="muted">載入中…</div></div></div></section>`);
 addTab("map",`<section style="margin-top:6px"><div class="sec-head"><h2>產業地圖</h2>
-  <span class="muted small">內建海岸線地圖（零外部圖磚依賴）；點圓圈顯示公司，再畫供應商/客戶箭頭</span></div>
+  <span class="muted small">總部縣市來自 TWSE/TPEx 公司基本資料；點圓圈顯示公司與供應商/客戶箭頭；搜尋客戶名（如 NVIDIA）反向找供應鏈</span></div>
   <div class="controls">
     <label>搜尋公司/海外客戶<input id="mapSearch" placeholder="例：台積電、2330"></label>
     <label>產業篩選<select id="mapIndustry"><option value="">全部產業</option></select></label>
@@ -104,8 +104,8 @@ SPACE_TABS.forEach(([id,icon,label])=>{
   if(!window.M||!M.list.length){box.hidden=false;box.innerHTML='<div class="muted small" style="padding:10px">行情載入中…</div>';return;}
   const hits=M.list.filter(x=>x.code.includes(t)||x.name.toLowerCase().includes(t)||sectorOf(x.code).toLowerCase().includes(t)).slice(0,12);
   box.hidden=false;
-  box.innerHTML=hits.length?hits.map(x=>`<button type="button" class="row" data-stock="${x.code}"><span><b>${x.code} ${esc2(x.name)}</b><div class="sub">${esc2(sectorOf(x.code))}</div></span><b class="mono ${CL(x.pct)}">${F(x.close,2)}（${SF(x.pct)}%）</b></button>`).join("")
-   :'<div class="muted small" style="padding:10px">查無符合股票（上市收盤檔）。</div>';});
+  box.innerHTML=hits.length?hits.map(x=>`<button type="button" class="row" data-stock="${x.code}"><span><b>${x.code} ${esc2(x.name)}</b><div class="sub">${esc2(sectorOf(x.code))} · ${x.market||"上市"}${x.market==="上櫃"&&x.tpexDate?" · 收盤 "+x.tpexDate.slice(4,6)+"/"+x.tpexDate.slice(6,8):""}</div></span><b class="mono ${CL(x.pct)}">${F(x.close,2)}（${SF(x.pct)}%）</b></button>`).join("")
+   :'<div class="muted small" style="padding:10px">查無符合股票（上市＋上櫃收盤檔）。</div>';});
  document.addEventListener("click",e=>{if(!e.target.closest(".searchwrap"))box.hidden=true;});
 })();
 /* fold portfolio management into watch tab (Space has no 持股 tab) */
@@ -452,8 +452,7 @@ function enrichLevels(lv){
 function priceBar(price,lv,compact=true){
   if(!isFinite(price))return"";
   if(!lv)return `<div class="pbar-wrap"><div class="pbar-track pbar-loading"></div>
-    <div class="pb-labels"><span>停損 —</span><span>買入區 計算中…</span><span>現價 ${F(price,2)}</span><span>停利 —</span></div>
-    <span class="pbar-state"><span class="muted">價格位置計算中…</span></span></div>`;
+    <span class="pbar-state"><span class="muted">價格位置計算中…（現價 ${F(price,2)}）</span></span></div>`;
   lv=enrichLevels(lv);
   const lo=Math.min(lv.stop,lv.buyLo,price)*0.995,hi=Math.max(lv.tp2,price)*1.005;
   const pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
@@ -507,6 +506,10 @@ async function levelsFor(code){
       bars=(await fetchMonth(monthAt(3))).concat(bars)
         .filter(b=>isFinite(b.close)).sort((a,b)=>a.date<b.date?-1:1);
     }
+    if(bars.length<60&&window.loadTpexHistory){
+      const tb=await loadTpexHistory(code,[3,2,1,0].map(monthAt));
+      if(tb&&tb.length>bars.length)bars=tb;
+    }
     const lv=bars.length>=60?levels(bars):null;
     if(lv){lvCache[code]=lv;
       try{const rows=lvStore();rows[code]=lv;
@@ -521,7 +524,7 @@ function hydratePriceBars(root){
     el.dataset.done="1";
     const job=async()=>{const lv=await levelsFor(el.dataset.pbar);
       if(el.isConnected)el.innerHTML=priceBar(+el.dataset.price,lv||
-        null).replace("買入區 計算中…","買入區 資料不足");};
+        null).replace("價格位置計算中…","價格位置資料不足");};
     lvQueue.push(job);
   });
   const pump=()=>{while(lvActive<6&&lvQueue.length){lvActive++;
@@ -865,7 +868,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z7。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z8。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1234,21 +1237,78 @@ const CURATED=[
 ["4938","和碩","其他電子","台北",[["台積電","台灣"]],[["Apple","美國"]]],
 ["2353","宏碁","電腦週邊","新北",[["微軟","美國"]],[]],
 ["2395","研華","電腦週邊","台北",[["台積電","台灣"]],[]]];
-const CITY={台北:[468,92],新北:[452,108],基隆:[492,78],桃園:[430,128],新竹:[408,168],苗栗:[392,205],
- 台中:[372,258],雲林:[348,345],台南:[338,428],高雄:[352,478],其他:[400,300]};
+const CITY={台北:[468,92],新北:[452,108],基隆:[492,78],桃園:[430,128],新竹:[408,168],新竹縣:[420,185],苗栗:[392,205],
+ 台中:[372,258],彰化:[358,300],南投:[395,315],雲林:[348,345],嘉義:[345,385],嘉義縣:[360,375],台南:[338,428],
+ 高雄:[352,478],屏東:[370,515],宜蘭:[495,140],花蓮:[500,270],台東:[465,430],澎湖:[255,360],金門:[150,300],
+ 連江:[300,120],其他:[400,300]};
+/* Generic industry-chain position (public industry knowledge, NOT a
+   company's disclosed suppliers/customers). Curated companies show their
+   hand-maintained named links; everyone else shows this generic chain,
+   labelled as such, instead of a blank 資料不足. */
+const INDUSTRY_CHAIN={
+ "半導體":{up:"矽晶圓/設備/材料",down:"系統廠/終端品牌",tags:["晶圓代工","IC設計","封測","半導體設備"]},
+ "電腦週邊":{up:"CPU/GPU/零組件",down:"雲端業者/品牌廠",tags:["AI伺服器","PC/NB","主機板","散熱"]},
+ "電子零組件":{up:"銅箔/樹脂/陶瓷粉",down:"系統組裝廠",tags:["PCB","被動元件","連接器","電源"]},
+ "通信網路":{up:"晶片/光元件",down:"電信商/雲端業者",tags:["網通設備","光通訊","基地台"]},
+ "光電":{up:"玻璃/偏光板/LED晶粒",down:"面板模組/品牌廠",tags:["面板","LED","光學鏡頭"]},
+ "其他電子":{up:"晶片/零組件",down:"品牌客戶",tags:["EMS組裝","消費電子"]},
+ "電子通路":{up:"原廠IC",down:"系統廠",tags:["IC通路"]},
+ "資訊服務":{up:"雲端/軟體授權",down:"企業客戶",tags:["SI系統整合","雲端服務"]},
+ "數位雲端":{up:"雲端基礎設施",down:"企業/消費者",tags:["電商","雲端平台"]},
+ "金融保險":{up:"資金/保費",down:"企業/個人客戶",tags:["銀行","壽險","證券"]},
+ "航運":{up:"造船/燃油",down:"貨主/旅客",tags:["貨櫃航運","散裝","航空"]},
+ "塑膠":{up:"原油/乙烯",down:"加工廠/終端製品",tags:["塑化原料"]},
+ "化學":{up:"基礎原料",down:"電子/民生工業",tags:["特用化學","材料"]},
+ "鋼鐵":{up:"鐵礦砂/廢鋼",down:"營建/汽車/機械",tags:["鋼材"]},
+ "水泥":{up:"石灰石",down:"營建工程",tags:["水泥/預拌混凝土"]},
+ "建材營造":{up:"土地/建材",down:"購屋者/業主",tags:["建設","營造"]},
+ "食品":{up:"農產原料",down:"通路/消費者",tags:["食品製造"]},
+ "貿易百貨":{up:"供應商/品牌",down:"消費者",tags:["零售通路","百貨"]},
+ "汽車":{up:"零組件/鋼材",down:"經銷商/車主",tags:["整車","汽車零組件"]},
+ "紡織":{up:"纖維/染料",down:"品牌服飾",tags:["機能布料","成衣"]},
+ "運動休閒":{up:"零件/材料",down:"品牌/通路",tags:["自行車","鞋類代工","健身器材"]},
+ "生技醫療":{up:"原料藥/試劑",down:"醫院/藥局",tags:["新藥","醫材","保健"]},
+ "油電燃氣":{up:"原油/天然氣",down:"工業/民生用戶",tags:["煉油","燃氣"]},
+ "電機機械":{up:"鋼材/馬達",down:"工廠/工程業者",tags:["工具機","重電","自動化"]},
+ "電器電纜":{up:"銅材",down:"電力工程/營建",tags:["電線電纜","家電"]},
+ "玻璃陶瓷":{up:"矽砂",down:"營建/電子廠",tags:["玻璃"]},
+ "造紙":{up:"紙漿",down:"包裝/印刷",tags:["紙業"]},
+ "橡膠":{up:"天然/合成橡膠",down:"車廠/通路",tags:["輪胎"]},
+ "觀光餐旅":{up:"食材/人力",down:"旅客/消費者",tags:["飯店","餐飲","旅行社"]},
+ "綠能環保":{up:"模組/電池材料",down:"電網/企業",tags:["太陽能","儲能","環保"]},
+ "居家生活":{up:"木材/五金",down:"通路/消費者",tags:["家具","家用品"]},
+ "其他":{up:"原料/零組件",down:"客戶/通路",tags:["其他產業"]}};
+const chainOf=c=>INDUSTRY_CHAIN[c.industry]||INDUSTRY_CHAIN["其他"];
+const mapTags=c=>[...new Set([c.industry,...chainOf(c).tags,
+  ...c.sup.map(x=>x[0]),...c.cus.map(x=>x[0])])];
+const mapMatch=(c,kw)=>!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)
+  ||c.industry.toLowerCase().includes(kw)||(c.city||"").includes(kw)
+  ||mapTags(c).some(t=>t.toLowerCase().includes(kw));
+const mapNote=(list,kw)=>`顯示 ${list.length} 家（圖上 ${list.filter(c=>c.city&&c.city!=="其他").length} 家總部縣市已知、來源 TWSE/TPEx 公司基本資料住址；供應鏈手工整理 ${CURATED.length} 家有具名供應商/客戶，其餘顯示產業鏈通用標籤；名單依市值補齊至 120 家${kw?"；反向搜尋「"+kw+"」命中供應商/客戶/標籤":""}）`;
+const mapRowSub=c=>c.city&&c.city!=="其他"
+  ?`總部 ${c.city}${c.district?" "+c.district:""} · ${c.market||""} · ${mapTags(c).slice(1,3).join(" / ")}`
+  :`總部縣市未建檔 · ${mapTags(c).slice(1,3).join(" / ")}`;
 const IND_COLOR={"半導體":"#f6465d","電腦週邊":"#4c8dff","電子零組件":"#f0b90b","金融保險":"#2ebd85",
  "通信網路":"#b388ff","光電":"#ff8a5c","航運":"#38bdf8","塑膠":"#a3e635","其他電子":"#f472b6",
  "運動休閒":"#34d399","鋼鐵":"#94a3b8","食品":"#fbbf24","貿易百貨":"#a78bfa","汽車":"#60a5fa",
  "紡織":"#e879f9","油電燃氣":"#fb923c","水泥":"#a8a29e"};
 let mapSel=null,mapZoom=1;
 function mapCompanies(){
-  const cur=CURATED.map(c=>({code:c[0],name:c[1],industry:c[2],city:c[3],sup:c[4],cus:c[5],curated:true,
-    s:M.stocks[c[0]]}));
+  const hq=code=>(window.hqOf?hqOf(code):null)||[];
+  const cur=CURATED.map(c=>{const h=hq(c[0]);
+    return{code:c[0],name:c[1],industry:c[2],city:h[0]||c[3],district:h[1]||"",
+      market:h[3]||(M.stocks[c[0]]&&M.stocks[c[0]].market)||"上市",
+      sup:c[4],cus:c[5],curated:true,s:M.stocks[c[0]]};});
   const seen=new Set(cur.map(c=>c.code));
+  /* Fill to 120 by market cap (TPEx included via merged M.list); HQ
+     city/district from TWSE/TPEx company basic info in the snapshot. */
   const fill=M.list.filter(s=>/^\d{4}$/.test(s.code)&&!seen.has(s.code))
     .sort((a,b)=>((mcapOf(b.code,b.close)||b.amount)-(mcapOf(a.code,a.close)||a.amount)))
-    .slice(0,Math.max(0,100-cur.length))
-    .map(s=>({code:s.code,name:s.name,industry:sectorOf(s.code),city:"其他",sup:[],cus:[],curated:false,s}));
+    .slice(0,Math.max(0,120-cur.length))
+    .map(s=>{const h=hq(s.code);
+      return{code:s.code,name:s.name,industry:sectorOf(s.code),
+        city:h[0]||"其他",district:h[1]||"",market:h[3]||s.market||"",
+        sup:[],cus:[],curated:false,s};});
   return cur.concat(fill);
 }
 function renderMapSvg(){
@@ -1256,14 +1316,12 @@ function renderMapSvg(){
   const all=mapCompanies();
   ensureMapMulti(all);
   const kw=q("#mapSearch").value.trim().toLowerCase();
-  let list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&
-    (!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)||
-     c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw))));
+  let list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&mapMatch(c,kw));
   const jitter={};
-  const dots=list.filter(c=>c.curated).map((c,i)=>{
+  const dots=list.filter(c=>c.city&&c.city!=="其他").map((c,i)=>{
     const base=CITY[c.city]||CITY["其他"];const n=jitter[c.city]=(jitter[c.city]||0)+1;
     const x=base[0]+((n*37)%70)-35,y=base[1]+((n*53)%60)-30;
-    const r=c.curated?13:8;
+    const r=c.curated?13:9;
     return `<g class="map-dot" data-map="${c.code}" transform="translate(${x},${y})">
       <circle r="${r}" fill="${IND_COLOR[c.industry]||"#94a3b8"}" fill-opacity="${mapSel===c.code?1:.75}"/>
       <text y="3">${esc2(c.name)}</text><title>${c.code} ${esc2(c.name)}</title></g>`;
@@ -1272,16 +1330,18 @@ function renderMapSvg(){
   const sel=all.find(c=>c.code===mapSel);
   if(sel){
     const base=CITY[sel.city]||CITY["其他"];
-    sel.sup.forEach((x,i)=>{const y=70+i*56;
+    const supList=sel.sup.length?sel.sup:[[chainOf(sel).up,"產業鏈上游（通用）"]];
+    const cusList=sel.cus.length?sel.cus:[[chainOf(sel).down,"產業鏈下游（通用）"]];
+    supList.forEach((x,i)=>{const y=70+i*56;
       arrows+=`<path class="arr-sup" d="M120 ${y} Q ${base[0]-120} ${y} ${base[0]} ${base[1]}" marker-end="url(#ahB)"/>
       <text class="map-node" x="16" y="${y+4}">${esc2(x[0])}（${esc2(x[1])}）</text>`;});
-    sel.cus.forEach((x,i)=>{const y=70+i*56;
+    cusList.forEach((x,i)=>{const y=70+i*56;
       arrows+=`<path class="arr-cus" d="M${base[0]} ${base[1]} Q ${base[0]+120} ${y} 700 ${y}" marker-end="url(#ahO)"/>
       <text class="map-node" x="706" y="${y+4}">${esc2(x[0])}（${esc2(x[1])}）</text>`;});
   }
   box.innerHTML=`<div class="zoomctl"><button type="button" class="btn" id="mapZoomOut">－</button>
     <b>${Math.round(mapZoom*100)}%</b><button type="button" class="btn" id="mapZoomIn">＋</button>
-    <span class="small muted">藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈為 ${CURATED.length} 家手工整理（總部城市已知，畫在圖上）；補齊名單總部未建檔，只列下方清單、不畫假位置</span></div>
+    <span class="small muted">藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；總部縣市來自 TWSE/TPEx 公司基本資料；藍箭頭＝供應商→公司，橘箭頭＝公司→客戶（手工 ${CURATED.length} 家具名，其餘產業鏈通用）</span></div>
   <div class="mapwrap"><svg viewBox="0 0 820 560" style="transform:scale(${mapZoom});transform-origin:top left">
     <defs><marker id="ahB" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#38bdf8"/></marker>
     <marker id="ahO" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#fb923c"/></marker></defs>
@@ -1290,10 +1350,10 @@ function renderMapSvg(){
   q("#mapZoomIn").onclick=()=>{mapZoom=Math.min(2.5,mapZoom+0.25);renderMap();};
   q("#mapZoomOut").onclick=()=>{mapZoom=Math.max(0.6,mapZoom-0.25);renderMap();};
   box.querySelectorAll("[data-map]").forEach(d=>d.onclick=()=>selectMap(d.dataset.map,all));
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（圖上 ${list.filter(c=>c.curated).length} 家手工供應鏈、總部城市已知；補齊至 100 家總部未建檔只列清單；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
+  q("#mapListNote").textContent=mapNote(list,kw);
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
-    <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
+    <div class="sub">${esc2(mapRowSub(c))}</div></span>
     <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
   q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
   if(sel)showMapInfo(sel);
@@ -1302,9 +1362,11 @@ function renderMapSvg(){
 function showMapInfo(c){
   q("#mapInfo").innerHTML=`<h3 style="margin:0 0 6px">${c.code} ${esc2(c.name)}
     <span class="tag">${esc2(c.industry)}</span></h3>
-    <div class="small" style="line-height:1.7">總部 ${c.city}${c.s?` · 收盤 ${F(c.s.close,2)}（${SF(c.s.pct)}%）· 成交金額 ${F(c.s.amount/1e8,1)} 億${mcapOf(c.code,c.s.close)?` · 市值 ${F(mcapOf(c.code,c.s.close)/1e8,0)} 億`:""}`:""}<br>
-    供應商：${c.sup.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"資料不足"}<br>
-    客戶：${c.cus.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"資料不足"}</div>
+    <div class="small" style="line-height:1.7">總部 ${c.city&&c.city!=="其他"?esc2(c.city+(c.district?" "+c.district:"")):"縣市未建檔"} · ${esc2(c.market||"")}${c.s?` · 收盤 ${F(c.s.close,2)}（${SF(c.s.pct)}%）· 成交金額 ${F(c.s.amount/1e8,1)} 億${mcapOf(c.code,c.s.close)?` · 市值 ${F(mcapOf(c.code,c.s.close)/1e8,0)} 億`:""}`:""}<br>
+    標籤：${mapTags(c).map(t=>`<span class="tag">${esc2(t)}</span>`).join(" ")}<br>
+    ${c.sup.length||c.cus.length
+      ?`供應商：${c.sup.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"—"}<br>客戶：${c.cus.map(x=>esc2(x[0])+"（"+esc2(x[1])+"）").join("、")||"—"}<br><span class="muted">具名供應鏈為手工整理（公開報導常見關係），非公司揭露完整名單。</span>`
+      :`產業鏈位置（通用，非該公司揭露）：上游 ${esc2(chainOf(c).up)} → ${esc2(c.industry)} → 下游 ${esc2(chainOf(c).down)}`}</div>
     <div class="chips" style="margin-top:10px">
       <button type="button" data-stock="${c.code}">看個股 K 線</button>
       <button type="button" id="mapAddWatch">加入觀察名單</button></div>`;
@@ -1319,8 +1381,13 @@ q("#mapSearch").addEventListener("input",()=>renderMap());
 
 /* ---------- Industry map: open-source Leaflet + OSM (public site) ---------- */
 const CITY_LL={"台北":[25.033,121.565],"新北":[25.012,121.465],"基隆":[25.128,121.742],
- "桃園":[24.993,121.301],"新竹":[24.813,120.968],"苗栗":[24.560,120.821],"台中":[24.137,120.687],
- "雲林":[23.709,120.431],"台南":[22.999,120.227],"高雄":[22.627,120.301],"其他":[23.8,120.9]};
+ "桃園":[24.993,121.301],"新竹":[24.813,120.968],"新竹縣":[24.838,121.125],
+ "苗栗":[24.560,120.821],"台中":[24.137,120.687],"彰化":[24.051,120.516],
+ "南投":[23.961,120.972],"雲林":[23.709,120.431],"嘉義":[23.480,120.449],
+ "嘉義縣":[23.452,120.255],"台南":[22.999,120.227],"高雄":[22.627,120.301],
+ "屏東":[22.677,120.488],"宜蘭":[24.702,121.738],"花蓮":[23.987,121.602],
+ "台東":[22.758,121.144],"澎湖":[23.571,119.579],"金門":[24.449,118.377],
+ "連江":[26.160,119.949],"其他":[23.8,120.9]};
 const REGION_LL={"美國":[39,-98],"荷蘭":[52.1,5.1],"日本":[36.2,138.25],"韓國":[36.5,127.9],
  "中國":[35,105],"台灣":[23.8,120.9],"芬蘭":[61.9,25.7],"中東":[27,45],"澳洲":[-25,134],
  "法國":[46.6,2.5]};
@@ -1375,13 +1442,11 @@ async function renderMap(opts){
   const box=q("#mapBox");if(!box||!window.M||!M.date)return;
   const all=mapCompanies();ensureMapMulti(all);
   const kw=q("#mapSearch").value.trim().toLowerCase();
-  const list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&
-    (!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)||
-     c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw))));
+  const list=all.filter(c=>(!mapIndustries.size||mapIndustries.has(c.industry))&&mapMatch(c,kw));
   const ok=await loadLeaflet();
   if(!ok){renderMapSvg();return;}
   if(!q("#leafletMap")){
-    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理（總部城市已知，畫在圖上，放大顯示更多標籤）；補齊至 100 家總部未建檔，只列下方清單、不畫假位置</span><div class="map-legend">${Object.entries(IND_COLOR).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i style="background:#94a3b8"></i>其他</span></div></div>
+    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；總部縣市來自 TWSE/TPEx 公司基本資料住址（放大顯示更多標籤）；供應鏈手工 ${CURATED.length} 家具名、其餘產業鏈通用標籤；搜尋客戶名（如 NVIDIA）可反向找供應鏈公司</span><div class="map-legend">${Object.entries(IND_COLOR).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i style="background:#94a3b8"></i>其他</span></div></div>
       <div id="leafletMap" class="leaflet-map" role="application" aria-label="產業地圖"></div>`;
     leafletMap=null;
   }
@@ -1414,16 +1479,17 @@ async function renderMap(opts){
     L.marker(from,{interactive:false,icon:L.divIcon({className:"map-region",
       html:esc2(label),iconSize:null})}).addTo(leafletLayer);
   };
-  if(sel&&sel.curated&&selLL){
+  if(sel&&selLL&&sel.city&&sel.city!=="其他"){
     const edge=ll=>[Math.max(21.8,Math.min(25.4,ll[0])),Math.max(119.8,Math.min(122.2,ll[1]))];
-    sel.sup.forEach(x=>arrow(edge(REGION_LL[x[1]]||REGION_LL["台灣"]),selLL,"#0284c7",x[0]+"（"+x[1]+"）"));
-    sel.cus.forEach(x=>arrow(selLL,edge(REGION_LL[x[1]]||REGION_LL["台灣"]),"#ea580c",x[0]+"（"+x[1]+"）"));
+    const supList=sel.sup.length?sel.sup:[[chainOf(sel).up,"上游（通用）"]];
+    const cusList=sel.cus.length?sel.cus:[[chainOf(sel).down,"下游（通用）"]];
+    supList.forEach(x=>arrow(edge(REGION_LL[x[1]]||[23.8,119.9]),selLL,"#0284c7",x[0]+"（"+x[1]+"）"));
+    cusList.forEach(x=>arrow(selLL,edge(REGION_LL[x[1]]||[23.8,122.1]),"#ea580c",x[0]+"（"+x[1]+"）"));
   }
-  /* Only companies with a known HQ city are plotted. The 52 fill-in
-     companies have no HQ data; drawing them jittered around a fake
-     "其他" point put meaningless grey circles on the map. They stay in
-     the list below (search/filter still find them). */
-  const plotted=list.filter(c=>c.curated);
+  /* Plot every company whose HQ city is known from TWSE/TPEx company
+     basic info (snapshot.company); unknown-city companies stay list-only,
+     never jittered around a fake point. */
+  const plotted=list.filter(c=>c.city&&c.city!=="其他");
   const labelOrder=plotted.slice().sort((a,b)=>
     ((mapSel===b.code)-(mapSel===a.code))||
     (((b.s&&b.s.amount)||0)-((a.s&&a.s.amount)||0)));
@@ -1449,10 +1515,10 @@ async function renderMap(opts){
   });
   plotted.forEach(c=>{
     const ll=jitterLL(c,all.indexOf(c));
-    const m=L.circleMarker(ll,{radius:8,color:"#fff",weight:1.5,
+    const m=L.circleMarker(ll,{radius:c.curated?9:7,color:"#fff",weight:1.5,
       fillColor:IND_COLOR[c.industry]||"#94a3b8",
       fillOpacity:mapSel===c.code?1:.82}).addTo(leafletLayer);
-    m.bindTooltip(`${c.code} ${c.name} · ${c.industry} · 總部${c.city}`,{direction:"top"});
+    m.bindTooltip(`${c.code} ${c.name} · ${c.industry} · 總部${c.city}${c.district?" "+c.district:""} · ${mapTags(c).slice(1,3).join("/")}`,{direction:"top"});
     m.on("click",()=>{selectMap(c.code,all);});
     L.circleMarker(ll,{radius:16,opacity:0,fillOpacity:0}).addTo(leafletLayer)
       .on("click",()=>selectMap(c.code,all));
@@ -1464,14 +1530,14 @@ async function renderMap(opts){
     }
   });
   setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（圖上 ${list.filter(c=>c.curated).length} 家手工供應鏈、總部城市已知；補齊至 100 家總部未建檔只列清單；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
+  q("#mapListNote").textContent=mapNote(list,kw);
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
-    <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
+    <div class="sub">${esc2(mapRowSub(c))}</div></span>
     <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
   q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
   if(sel){showMapInfo(sel);
-    if(sel.curated&&!(opts&&opts.keepView))
+    if(sel.city&&sel.city!=="其他"&&!(opts&&opts.keepView))
       leafletMap.flyTo(selLL,Math.max(leafletMap.getZoom(),8)); /* overseas = edge labels, never fitBounds world */
     L.marker(selLL,{interactive:false,icon:L.divIcon({className:"map-selected",
       html:esc2(sel.code+" "+sel.name),iconSize:null})}).addTo(leafletLayer);
