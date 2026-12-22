@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z18";
+window.__enhanceLoaded="20261222z19";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -1005,7 +1005,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z18。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z19。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1607,7 +1607,7 @@ const CITY_LL={"台北":[25.033,121.565],"新北":[25.012,121.465],"基隆":[25.
 const REGION_LL={"美國":[39,-98],"荷蘭":[52.1,5.1],"日本":[36.2,138.25],"韓國":[36.5,127.9],
  "中國":[35,105],"台灣":[23.8,120.9],"芬蘭":[61.9,25.7],"中東":[27,45],"澳洲":[-25,134],
  "法國":[46.6,2.5]};
-let mapIndustries=new Set(),leafletMap=null,leafletLayer=null,leafletFailed=false,leafletLoading=null;
+let mapIndustries=new Set(),leafletMap=null,leafletLayer=null,leafletFailed=false,leafletLoading=null,leafletFitted=false;
 function ensureMapMulti(all){
   let host=q("#mapIndustryMulti");
   const inds=[...new Set(all.map(c=>c.industry))].sort();
@@ -1668,9 +1668,10 @@ async function renderMap(opts){
   }
   const dark=document.documentElement.dataset.theme==="dark";
   if(!leafletMap){
-    leafletMap=L.map("leafletMap",{scrollWheelZoom:true,minZoom:7,maxBounds:[[20.9,119.0],[26.0,122.6]],maxBoundsViscosity:0.8});
-    /* initial view: Taiwan is the subject, not 1/10 of the frame */
-    leafletMap.fitBounds([[21.9,119.95],[25.35,122.05]],{padding:[6,6]}); /* Taiwan fills the frame */
+    /* Fractional zoom: integer zoomSnap rounded fitBounds down to z7 on
+       phones, leaving Taiwan ~half the frame width amid sea/China. */
+    leafletMap=L.map("leafletMap",{scrollWheelZoom:true,minZoom:6.5,zoomSnap:0.25,zoomDelta:0.5,maxBounds:[[20.9,119.0],[26.0,122.6]],maxBoundsViscosity:0.8});
+    leafletFitted=false;
     let zoomT=null;
     leafletMap.on("zoomend moveend",()=>{clearTimeout(zoomT);
       zoomT=setTimeout(()=>renderMap({keepView:true}),200);});
@@ -1745,7 +1746,16 @@ async function renderMap(opts){
         html:esc2(c.name),iconSize:null,iconAnchor:[cd.ax,cd.ay]})}).addTo(leafletLayer);
     }
   });
-  setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
+  /* Initial frame = whole Taiwan island. Fit only once the container
+     has a real size (tab may have been hidden at first render), after
+     invalidateSize; never refit over the user's pan/zoom or a selection. */
+  const fitTaiwan=()=>{if(!leafletMap||leafletFitted)return;
+    leafletMap.invalidateSize();
+    const sz=leafletMap.getSize();
+    if(sz.x<50||sz.y<50){setTimeout(fitTaiwan,120);return;}
+    leafletMap.fitBounds([[21.85,119.95],[25.35,122.05]],{padding:[4,4],animate:false});
+    leafletFitted=true;};
+  requestAnimationFrame(fitTaiwan);setTimeout(fitTaiwan,180);
   q("#mapListNote").textContent=mapNote(list,kw);
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
@@ -2008,7 +2018,16 @@ function bindTidePan(){
     if(moved>7)suppressClickUntil=performance.now()+350;
     /* double-tap / double-click: toggle 100% <-> 200% at the tap */
     if(wasMode==="drag"&&moved<=7&&sc){
+      /* setPointerCapture retargets the click to .tide-scroll, so the
+         document [data-sector] handler never sees the bubble. Resolve
+         the bubble under the tap ourselves and drill directly. */
+      const hit=document.elementFromPoint(e.clientX,e.clientY);
+      const bub=hit&&hit.closest?hit.closest("circle.bub[data-sector]"):null;
       const now=performance.now();
+      if(bub&&window.openSector&&!(now-lastTap.t<320)){
+        suppressClickUntil=now+400;lastTap={t:now,x:e.clientX,y:e.clientY};
+        openSector(bub.getAttribute("data-sector"));return;
+      }
       if(now-lastTap.t<320&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<44){
         const rect=sc.getBoundingClientRect();
         tideZoomAt(tideZoom>1?1:2,

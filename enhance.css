@@ -1116,3 +1116,10 @@ button,.btn,.chips button{min-height:44px}
 .sig{cursor:pointer}
 div.row[data-stock],div.row[data-sector]{cursor:pointer}
 :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+/* ===== z19: search result right edge never clipped ===== */
+.search-results{overflow-x:hidden;box-sizing:border-box}
+.search-results .row{box-sizing:border-box;width:100%;max-width:100%;padding-right:8px}
+.search-results .row>span:first-child{flex:1 1 auto;min-width:0}
+.search-results .row .sub{overflow-wrap:anywhere}
+.search-results .row>b{flex:none;text-align:right;white-space:nowrap;padding-right:2px}

@@ -358,3 +358,10 @@
 - 驗證：JS 語法全過（enhance＋index 內嵌 5 段＋sw）、排程腳本 py_compile；jsdom DOM harness 以 12/22 14:21 情境 fixture（指數 -2.16%、家數 453/522、BWIBBU/BFI/T86/融資未公布、期貨快照 12/18、3680 最後成交 378.50）29/29 通過：溫度 33 偏空暫定、情境續破/收復、價值漏斗與估值 fallback 12/21、搜尋 2330/TSMC 第一、9999 三處擋下、族群鑽取＋排序、3680 標題 378.50、週K 按鈕 distinct、偏好保留。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度確認頁首高度、摺疊、熱力圖、地圖框與結論）。
 - 仍差/缺口：回測仍無完整逐筆歷史（已明示）；提醒僅頁面開啟時檢查；空間版依指示未同步 z18；跨資產/國際盤仍為排程快照（已標各列日期與晚於/落後判斷日警示）。
 - 資產版本 20261222z18、SW cache v45。
+
+## 2026-12-22z19 z18 殘留三項修正（公開版 only）
+- 地圖初始框：Leaflet 預設 zoomSnap=1 把 fitBounds 向下取整到 z7，手機上台灣只佔約半寬、周圍大片海/大陸。改 zoomSnap 0.25/zoomDelta 0.5/minZoom 6.5，初始 fitBounds 全島 [[21.85,119.95],[25.35,122.05]] padding 4，且等容器有實際尺寸（分頁隱藏時 size=0 會重試）＋invalidateSize 後才 fit，只 fit 一次、不覆蓋使用者平移/縮放/選取。估算手機 390×500：z7.5、島高約 492px 滿框、寬約 270px。
+- 潮汐泡泡點按鑽取：pan handler 對 .tide-scroll 做 setPointerCapture，click 被 retarget 到容器、document 的 [data-sector] handler 永遠收不到泡泡。改 pointerup 判定為 tap（moved≤7）時以 elementFromPoint 解析 circle.bub[data-sector] 直接 openSector，並 suppress 後續 click 防重複；拖曳/捏合/雙擊縮放不變。
+- 搜尋結果右緣裁切：列左欄無 min-width:0，長 sub 把右側價格推出 .search-results（overflow auto）右緣。改 overflow-x hidden、列 box-sizing/width 100%、左欄 flex:1 min-width:0 且 sub 可斷行、右側價格 flex:none 靠右保留 padding。
+- 3680 價格核對（14:50 實抓）：MIS 最後成交 378.50（13:30、昨收 377.50、+0.26%）、Yahoo .TWO 歷史末根 12/22 收 378.50、上櫃收盤檔快照 12/21 收 377.50 並標落後一日——三來源一致，先前標題 377.50 標 12/22 的不一致已由 z18 修正（標題以最後成交/K 末根為準）。
+- 資產版本 20261222z19、SW cache v46。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：地圖全島滿框、點潮汐泡泡開成分股、搜尋 3680 右側價格完整）。
