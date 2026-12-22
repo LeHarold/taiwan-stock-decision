@@ -640,9 +640,13 @@ function signalCards(){
 }
 function renderParity(){
   if(!window.M||!M.date||!M.index)return;
-  const key=M.date+"|"+M.foreignNet+"|"+M.marginChg+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(CHIP.sectors?CHIP.sectors.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1)+"|"+(indexSeries?indexSeries.length:-1)+"|fin"+window.FIN.version+"|"+(window.TAIFEX?TAIFEX.futStatus+TAIFEX.pcStatus:"");
+  const key=(window.BACKEND?BACKEND.intradayAt||"":"")+"|"+M.date+"|"+M.foreignNet+"|"+M.marginChg+"|"+(CHIP.loaded?CHIP.days.length:0)+"|"+(CHIP.sectors?CHIP.sectors.length:0)+"|"+(marginRows?marginRows.length:-1)+"|"+(tdcc?tdcc.length:-1)+"|"+(crossAsset?crossAsset.length:-1)+"|"+(indexSeries?indexSeries.length:-1)+"|fin"+window.FIN.version+"|"+(window.TAIFEX?TAIFEX.futStatus+TAIFEX.pcStatus:"");
   if(key===parityKey)return;parityKey=key;
-  const temp=tempCalc(),idx=M.index;
+  const temp=tempCalc();
+  const idxIntra=(window.BACKEND&&BACKEND.intraday)?BACKEND.intraday.t00:null;
+  const idx=(idxIntra&&typeof idxIntra.price==="number")
+    ?{value:idxIntra.price,chg:idxIntra.change,pct:idxIntra.pct,intraTime:idxIntra.time}
+    :M.index;
   const breadthPct=M.breadth?M.breadth.up/Math.max(1,M.breadth.up+M.breadth.down)*100:NaN;
   const verdict=temp.score>=58?"偏多":temp.score<42?"偏空":"中性";
   const vk=temp.score>=58?"bull":temp.score<42?"bear":"warn";
@@ -776,7 +780,7 @@ function renderParity(){
         note:"bar 為 0–100 線性刻度，底色分段與區間邊界對齊（25/42/58/75）。組成："+(temp.why||"")+"。權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5，基準 50。溫度是紀律參考，不是預測。"})}><i style="left:${temp.score}%"></i></div>
         <div class="bar-legend"><span class="bar-legend-item"><i style="background:#2ebd85"></i>冰點（0–25）</span><span class="bar-legend-item"><i style="background:#7ac74f"></i>偏空（25–42）</span><span class="bar-legend-item"><i style="background:#f0b90b"></i>中性（42–58）</span><span class="bar-legend-item"><i style="background:#f08a4b"></i>偏多（58–75）</span><span class="bar-legend-item"><i style="background:#f6465d"></i>過熱（75–100）</span></div>
         <p class="small muted" style="line-height:1.65">組成：${esc2(temp.why||"")}。計入 ${temp.counted||"—"}/5${temp.missing&&temp.missing.length?"，缺："+esc2(temp.missing.join("、"))+"（權重：漲跌家數 ±20、指數 ±16、外資 ±10、融資 ±4、期貨 ±5）":""}。溫度是紀律參考，不是預測。</p></div>
-      <div class="card"><div class="kicker">加權指數 · 收盤定版</div>
+      <div class="card"><div class="kicker">加權指數 · ${idx.intraTime?"盤中 "+esc2(idx.intraTime)+"（MIS）":"收盤定版"}</div>
         <div class="big mono">${F(idx.value,2)}</div>
         <div class="mono ${CL(idx.pct)}" style="font-weight:700">${SF(idx.chg||idx.value*idx.pct/(100+idx.pct),2)}（${SF(idx.pct)}%）</div>
         <div class="rows" style="margin-top:8px">
@@ -868,7 +872,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z8。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z9。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -955,10 +959,11 @@ function valuePoolRaw(){
     const dipBonus=s.pct>=-3&&s.pct<=1?3:0;
     const score=Math.round(Math.min(99,Math.max(0,40+(12-v.pe)*2.2+(v.yield-4)*4+(1.5-v.pb)*14+dipBonus-chasePenalty)));
     const composite=Math.round(((score+quality*0.3)/1.3)*10)/10;
-    const intra=(window.BACKEND&&BACKEND.intraday)?BACKEND.intraday[s.code]:null;
+    const intra0=(window.BACKEND&&BACKEND.intraday)?BACKEND.intraday[s.code]:null;
+    const intra=intra0&&typeof intra0.price==="number"?intra0:null;
     const px=intra?intra.price:s.close;
     const pctNow=intra&&intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:s.pct;
-    return{s,v,fin,score,quality,composite,pe:v.pe,yield:v.yield,pb:v.pb,
+    return{s,v,fin,score,quality,composite,intraTime:intra?intra.time:null,pe:v.pe,yield:v.yield,pb:v.pb,
       roe:fin?fin.roe:null,rev:fin?fin.rev:null,
       mcap:mcapOf(s.code,px),eps:fin?fin.eps:null,debt:fin?fin.debt:null,
       streak:CHIP.loaded?streak(s.code):0,industry,
@@ -980,6 +985,7 @@ async function ensureValuePool(){
   renderValue();
   try{
     const raw=valuePoolRaw();
+    window.__valuePoolCodes=raw.slice(0,40).map(x=>x.s.code);
     const capped=raw.slice(0,80);
     for(let i=0;i<capped.length;i+=8){
       await Promise.all(capped.slice(i,i+8).map(async(x,j)=>{
@@ -1122,7 +1128,7 @@ function renderValueRows(){
       ${watchSet.has(x.s.code)?'<span class="tag sample">觀察中</span>':""}</span>
       <span class="cand-price"><b class="mono">${F(x.px,2)}</b>
       <span class="mono small ${CL(x.pctNow)}">${SF(x.pctNow,2)}%</span>
-      ${x.intra?'<span class="muted cand-intra">盤中價</span>':""}</span></span>
+      ${x.intra?`<span class="muted cand-intra">盤中 ${esc2(x.intraTime||"")}</span>`:""}</span></span>
       <span class="cand-grid">
         ${candField("綜合評分",F(x.composite,1),"",valueScoreInfo(x))}
         ${candField("價值分 / 品質分",`${x.score} / ${x.quality}`,"",valueScoreInfo(x))}
@@ -1166,7 +1172,8 @@ async function renderWatchParity(){
   const items=[];
   for(const w of state.watch){
     const s=M.stocks[w.code];const lv=s?await levelsFor(w.code):null;
-    items.push({w,s,lv,dist:s&&lv?(s.close-lv.buyHi)/lv.buyHi*100:NaN,
+    const intra0=window.BACKEND?BACKEND.intraday[w.code]:null;const intra=intra0&&typeof intra0.price==="number"?intra0:null;
+      items.push({w,s,lv,intra,px:intra?intra.price:(s?s.close:NaN),pctNow:intra?intra.pct:(s?s.pct:NaN),dist:s&&lv?((intra?intra.price:s.close)-lv.buyHi)/lv.buyHi*100:NaN,
       streak:CHIP.loaded?streak(w.code):0});
   }
   const mode=q("#watchSort").value;
@@ -1181,9 +1188,9 @@ async function renderWatchParity(){
       const bits=[];if(v&&v.pe>0)bits.push("PE "+F(v.pe,1));if(v)bits.push("殖利率 "+F(v.yield,1)+"%");
       if(f&&f.roe!=null)bits.push("ROE "+F(f.roe,1)+"%");if(mc)bits.push("市值 "+F(mc/1e8,0)+" 億");
       return bits.length?" · "+bits.join(" · "):"";})()}</div></span>
-    <span class="cand-price"><b class="mono">${F(x.s.close,2)}</b>
-    <span class="mono small ${CL(x.s.pct)}">${SF(x.s.pct)}%</span></span></span>
-    ${priceBar(x.s.close,x.lv)}</span></button>`
+    <span class="cand-price"><b class="mono">${F(x.px,2)}</b>
+    <span class="mono small ${CL(x.pctNow)}">${SF(x.pctNow)}%</span>${x.intra?`<span class="muted cand-intra">盤中 ${esc2(x.intra.time||"")}</span>`:""}</span></span>
+    ${priceBar(x.px,x.lv)}</span></button>`
     :`<div class="row"><span>${x.w.code} ${esc2(x.w.name||"")}<div class="sub">上市收盤檔查無（可能上櫃）</div></span>
      <button type="button" class="btn" data-stock="${x.w.code}">查看</button></div>`).join("");
   scheduleGloss();
@@ -2309,3 +2316,17 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
 
 scheduleGloss();
 })();
+
+/* Intraday refresh: index polls dispatch "intraday" every 45s in session. */
+document.addEventListener("intraday",()=>{
+  try{
+    if(valueState.pool){valueState.pool.forEach(x=>{
+      const it=window.BACKEND?BACKEND.intraday[x.s.code]:null;
+      if(it&&typeof it.price==="number"){x.px=it.price;x.pctNow=it.pct;x.intra=true;x.intraTime=it.time;
+        if(x.levels){x.dist=(x.px-x.levels.buyHi)/x.levels.buyHi*100;
+          x.inZone=x.px>=x.levels.buyLo&&x.px<=x.levels.buyHi;}}});
+      renderValueRows();renderValueTop3();}
+    renderParity();
+    if(q("#tab-watch")?.classList.contains("on"))renderWatchParity();
+  }catch(e){}
+});

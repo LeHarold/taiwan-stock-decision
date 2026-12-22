@@ -26,31 +26,60 @@ function recordsAuth(req, env) {
 async function fetchData(env, name) {
   if (env.RECORDS) {
     const cached = await env.RECORDS.get("cache:" + name);
-    if (cached) return JSON.parse(cached);
+    if (cached) {
+      const data = JSON.parse(cached);
+      /* Stale-shape guard: a snapshot cached before tpex/company existed
+         must not shadow the repo file (3680 search bug). */
+      if (name !== "snapshot.json" || (data.tpex?.rows?.length && data.company))
+        return data;
+    }
   }
-  const r = await fetch(RAW + name, { cf: { cacheTtl: 300 } });
+  const r = await fetch(RAW + name + "?ts=" + Date.now(), { cf: { cacheTtl: 60 } });
   if (!r.ok) return null;
   const data = await r.json();
   if (env.RECORDS) await env.RECORDS.put("cache:" + name, JSON.stringify(data),
     { expirationTtl: 900 });
   return data;
 }
-async function intraday(symbols) {
-  const ex = symbols.map(s => `tse_${s}.tw`).join("|");
-  const url = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" +
-    encodeURIComponent(ex) + "&json=1&delay=0&_=" + Date.now();
-  const r = await fetch(url, { headers: {
-    "User-Agent": "Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)",
-    "Referer": "https://mis.twse.com.tw/stock/index.jsp" } });
-  const raw = await r.json();
-  const num = (o, k) => { const v = parseFloat(String(o[k] ?? "").replace(/,/g, ""));
+async function intraday(entries) {
+  /* entries: {ex:"tse"|"otc", code}. MIS covers 上市 (tse_) and 上櫃
+     (otc_); index codes t00 (加權) / o00 (櫃買). Chunked at 40/request. */
+  const num = (o, k) => { const v = parseFloat(String(o?.[k] ?? "").replace(/,/g, ""));
     return Number.isFinite(v) ? v : null; };
+  const first = v => { const n = parseFloat(String(v ?? "").split("_")[0]);
+    return Number.isFinite(n) ? n : null; };
+  const items = [];
+  for (let i = 0; i < entries.length; i += 40) {
+    const chunk = entries.slice(i, i + 40);
+    const ex = chunk.map(e => `${e.ex}_${e.code}.tw`).join("|");
+    const url = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=" +
+      encodeURIComponent(ex) + "&json=1&delay=0&_=" + Date.now();
+    const r = await fetch(url, { headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; taiwan-stock-decision/1.0)",
+      "Referer": "https://mis.twse.com.tw/stock/index.jsp" } });
+    const raw = await r.json();
+    for (const o of raw.msgArray || []) {
+      if (!o.c) continue;
+      /* z is "-" between trades: fall back to bid/ask midpoint, labelled. */
+      let price = num(o, "z"), src = "成交";
+      if (price == null) {
+        const bid = first(o.b), ask = first(o.a);
+        if (bid != null && ask != null) { price = (bid + ask) / 2; src = "買賣中價"; }
+        else if (bid != null) { price = bid; src = "買價"; }
+        else if (ask != null) { price = ask; src = "賣價"; }
+      }
+      const prev = num(o, "y");
+      items.push({ symbol: o.c, name: o.n, market: o.ex === "otc" ? "上櫃" : "上市",
+        price, price_source: price == null ? null : src,
+        change: price != null && prev ? price - prev : null,
+        pct: price != null && prev ? (price - prev) / prev * 100 : null,
+        open: num(o, "o"), high: num(o, "h"), low: num(o, "l"),
+        prev_close: prev, volume_lots: num(o, "v"), time: o.t, date: o.d });
+    }
+  }
   return { source: "TWSE MIS (mis.twse.com.tw)",
     note: "公開資訊約有數十秒至1分鐘延遲，非零延遲即時行情",
-    fetched_at: new Date().toISOString(), cache_seconds: 45,
-    items: (raw.msgArray || []).map(o => ({ symbol: o.c, name: o.n,
-      price: num(o, "z"), open: num(o, "o"), high: num(o, "h"), low: num(o, "l"),
-      prev_close: num(o, "y"), volume_lots: num(o, "v"), time: o.t, date: o.d })) };
+    fetched_at: new Date().toISOString(), cache_seconds: 45, items };
 }
 
 export default {
@@ -76,10 +105,15 @@ export default {
         return json(req, { snapshot, sector_history });
       }
       if (u.pathname === "/api/intraday") {
-        const symbols = (u.searchParams.get("symbols") || "").split(",")
-          .map(s => s.trim()).filter(s => /^[0-9A-Za-z]{4,6}$/.test(s)).slice(0, 50);
-        if (!symbols.length) return json(req, { error: "symbols required, e.g. ?symbols=2330,2308" }, 400);
-        return json(req, await intraday(symbols));
+        /* symbols=2330,otc:3680,tse:t00 — plain code = 上市 (back-compat) */
+        const entries = (u.searchParams.get("symbols") || "").split(",")
+          .map(s => s.trim()).map(s => {
+            const m = s.match(/^(tse|otc):([0-9A-Za-z]{3,6})$/);
+            if (m) return { ex: m[1], code: m[2] };
+            return /^[0-9A-Za-z]{4,6}$/.test(s) ? { ex: "tse", code: s } : null;
+          }).filter(Boolean).slice(0, 120);
+        if (!entries.length) return json(req, { error: "symbols required, e.g. ?symbols=2330,otc:3680,tse:t00" }, 400);
+        return json(req, await intraday(entries));
       }
       if (u.pathname === "/api/records" && req.method === "GET") {
         const denied = recordsAuth(req, env); if (denied) return denied;

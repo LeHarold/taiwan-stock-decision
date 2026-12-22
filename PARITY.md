@@ -280,3 +280,11 @@
 - 上櫃涵蓋：快照新增 tpex（TPEx OpenAPI tpex_mainboard_daily_close_quotes，4 碼 875 檔，含 3680 家登 377.50）與 company（TWSE t187ap03_L＋TPEx mopsfin_t187ap03_O 公司基本資料住址解析縣市/區＋產業別，2,004 家、1,824 家已知縣市；公開來源、非抄 racolab 資料集）。前端 mergeTpex 合併進 M.list/M.stocks：全域搜尋/觀察股自動完成/個股頁涵蓋上櫃，搜尋列標示上櫃＋收盤日；法人/估值仍上市口徑並標示，族群潮汐彙總排除上櫃以維持回放口徑。價位 levels 上櫃改抓櫃買歷史 K 線。
 - 產業地圖（參考 racolab tw50 功能面）：名單 100→120 家，補齊公司以總部縣市/區畫點（不再「總部未建檔/供應鏈資料不足」）；供應鏈標籤＝產業＋產業鏈通用標籤（上游→本業→下游，標示通用非公司揭露），手工 48 家具名供應商/客戶保留；反向搜尋客戶/供應商/標籤/縣市（如 NVIDIA）；點公司畫藍/橘箭頭（具名或通用上/下游）；縣市座標補齊全台 22 縣市。
 - 資產版本 20261222z8、SW cache v35。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；快照實抓驗證 3680 行情與總部（新北 Tucheng、半導體、上櫃）。live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+
+## 2026-12-22z9 盤中即時（MIS）擴充＋3680 搜尋根因修正
+- 使用者：連結即時資料不要只有收盤；live 驗證搜尋 3680 仍查無。
+- 3680 根因：Worker KV 快取 snapshot 為舊形狀（9KB、無 tpex/company），前端 backendSnapshot 成功就不 fallback GitHub 檔，mergeTpex 無資料。修：Worker fetchData 快取形狀驗證（缺 tpex/company 就重抓 raw 並更新 KV）；前端 backendSnapshot 缺 tpex/company 時合併 repo data/snapshot.json。實測 Worker snapshot 回 142KB、tpex 875 檔含 3680。
+- 盤中擴充：Worker /api/intraday 支援 otc:3680、tse:t00、otc:o00（plain 代號相容上市），上限 120 檔分批 40；成交價 z="-" 時以買賣中價/買價/賣價 fallback 並標 price_source，回 change/pct/market。已部署 Cloudflare（保留 KV RECORDS 綁定與 secret）。
+- 前端輪詢：平日 08:30–13:45 每 45 秒抓觀察/持股＋價值候選前 40＋舊候選＋成交金額前 20＋個股詳情＋加權/櫃買指數（依上市/上櫃前綴），失敗退回收盤定版並標示；顯示盤中價/漲跌/時間於總覽指數 KPI 與結論、新鮮度列、價值列、觀察列、個股詳情，null price 全面 guard（isFinite(null) 陷阱）。
+- 實測（2026-12-22 12:06 台北盤中）：2330 2152.5（買賣中價，-1.94%）、3680 家登 377.75（上櫃，+0.07%）、加權 38849.28（-1.70%）、櫃買 305.09。MIS 延遲數十秒至約 1 分鐘，非零延遲。
+- 資產版本 20261222z9、SW cache v36。JS 語法全過。live 瀏覽器驗證待父層實開（子代理無瀏覽器）。

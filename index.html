@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z8"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z9"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -923,7 +923,7 @@ function renderWatch(){
   $("watchRows").innerHTML=state.watch.length?state.watch.map(function(w){
     var s=M.stocks[w.code];
     if(!s)return '<div class="row"><span><span class="name">'+esc(w.code)+" "+esc(w.name||"")+'</span>'+(w.sample?' <span class="tag sample">範例</span>':"")+'<div class="sub">上市＋上櫃收盤檔查無此代號（可能已下市或代號有誤）</div></span><button type="button" class="btn" data-stock="'+esc(w.code)+'">查看</button></div>';
-    var intra=BACKEND.intraday[w.code];
+    var intra=BACKEND.intraday[w.code];if(intra&&typeof intra.price!=="number")intra=null;
     return stockRow(intra?{code:s.code,name:s.name,close:intra.price,diff:intra.price-intra.prev_close,pct:intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:0,vol:(intra.volume_lots||0)*1000}:s,
       (w.sample?' <span class="tag sample">範例</span>':"")+(intra?' <span class="tag hold">盤中 '+esc(intra.time||"")+"</span>":"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
   }).join(""):'<div class="muted">尚無觀察股，到「觀察股」頁新增。</div>';
@@ -933,7 +933,7 @@ function renderHoldings(){
   if(!state.holdings.length){box.innerHTML='<div class="card muted">尚無持股。到「觀察股」頁新增後，這裡會依買入區 / 停損 / 目標給調節提示。</div>';return}
   box.innerHTML=state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
-    var intra=BACKEND.intraday[h.code];
+    var intra=BACKEND.intraday[h.code];if(intra&&typeof intra.price!=="number")intra=null;
     var px=intra?intra.price:(s?s.close:NaN);
     var mv=isFinite(px)?px*h.shares:NaN;
     var pnl=(isFinite(px)&&h.cost>0)?(px-h.cost)*h.shares:NaN;
@@ -953,7 +953,7 @@ function renderHoldings(){
       var lv=levels(bars),s=M.stocks[h.code];
       if(!lv||!s){el.textContent="歷史資料不足，無法計算";return}
       BACKEND.levels[h.code]=lv;
-      var intra=BACKEND.intraday[h.code],px=intra?intra.price:s.close;
+      var intra=BACKEND.intraday[h.code];if(intra&&typeof intra.price!=="number")intra=null;var px=intra?intra.price:s.close;
       var a=adviceFor(px,lv);
       el.innerHTML='<span class="tag '+a.kind+'">'+a.text+"</span> <span class='muted'>買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" · 停損 "+fmt2(lv.stop)+" · 目標 "+fmt2(lv.target)+(intra?" · 依盤中價 "+fmt2(px):"")+"</span>";
       maybeNotifyHolding(h,s,lv,px,intra?(intra.date||"")+"-intra":null);
@@ -1806,7 +1806,8 @@ function renderDetail(){
       return prev?(b.close-prev.close)/prev.close*100:NaN})};
   var last=bars[bars.length-1];
   var ma20=ma(bars,20)[bars.length-1],ma60=ma(bars,60)[bars.length-1];
-  var price=s?s.close:last.close;
+  var _intra=BACKEND.intraday[detail.code];if(_intra&&typeof _intra.price!=="number")_intra=null;
+  var price=_intra?_intra.price:(s?s.close:last.close);
   var a=lv?adviceFor(price,lv):null;
   var riskPerShare=lv?Math.max(0.01,lv.buyHi-lv.stop):NaN;
   var lots=lv?Math.floor((state.settings.capital*state.settings.riskPct/100)/(riskPerShare*1000)):NaN;
@@ -1837,6 +1838,7 @@ function renderDetail(){
       +'<div class="row"><span class="sub">停損 / 目標 / 前10日高</span><b class="mono">'+fmt2(lv.stop)+" / "+fmt2(lv.target)+" / "+fmt2(lv.hi10)+"</b></div>"
       +'<div class="row"><span class="sub">MA20 / MA60（日K口徑）</span><b class="mono">'+fmt2(ma20)+" / "+fmt2(ma60)+"</b></div>"
       +'<div class="row"><span class="sub">部位試算（資金 '+fmt(state.settings.capital)+' · 1R '+state.settings.riskPct+'%）</span><b class="mono">約 '+fmt(lots)+' 張</b></div></div>':"")
+     +(_intra?'<p class="small"><span class="tag hold">盤中 '+esc(_intra.time||"")+'</span> 現價 <b class="mono">'+fmt2(_intra.price)+'</b>（'+signFmt(_intra.pct,2)+'%）· '+esc(_intra.price_source||"成交")+' · MIS 延遲數十秒至約 1 分鐘</p>':"")
     +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":'<p class="small muted">估值：BWIBBU 查無此代號（可能上櫃）</p>')
     +((window.FIN&&FIN.loaded&&FIN.byCode[detail.code])?'<p class="small muted">基本面（'+esc(FIN.period)+'）：EPS '+(FIN.byCode[detail.code][0]!=null?fmt(FIN.byCode[detail.code][0],2):"—")+" · ROE "+(FIN.byCode[detail.code][1]!=null?fmt(FIN.byCode[detail.code][1],1)+"%":"—")+" · 累計營收 YoY "+(FIN.byCode[detail.code][2]!=null?signFmt(FIN.byCode[detail.code][2],1)+"%":"—")+" · 負債比 "+(FIN.byCode[detail.code][3]!=null?fmt(FIN.byCode[detail.code][3],1)+"%":"—")+"</p>":"")
     +'<h3 style="margin-top:14px">法人籌碼</h3><div>'+chipHtml+"</div>"
@@ -2012,7 +2014,16 @@ function apiFetch(path,opts,timeout){
 }
 function backendSnapshot(){
   return apiFetch("/api/snapshot",null,8000).then(function(s){
-    if(s&&typeof s==="object")s.__backend=true;return s;
+    if(s&&typeof s==="object")s.__backend=true;
+    /* Worker KV may hold a pre-tpex snapshot: merge missing blocks from
+       the repo file so 上櫃 search (3680) never silently disappears. */
+    if(s&&(!(s.tpex&&s.tpex.rows&&s.tpex.rows.length)||!s.company)){
+      return fetchJSON("data/snapshot.json?ts="+Date.now(),8000).then(function(f){
+        if(f){if(!s.tpex||!s.tpex.rows)s.tpex=f.tpex;if(!s.company)s.company=f.company;}
+        return s;
+      }).catch(function(){return s});
+    }
+    return s;
   });
 }
 function backendSectorHistory(){
@@ -2062,20 +2073,36 @@ function inTradingWindow(){
   var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
   return day>=1&&day<=5&&mins>=510&&mins<=825; /* 08:30–13:45 */
 }
+function intradayCodes(){
+  var codes={};
+  function add(code){if(!code)return;var st=M.stocks[code];
+    codes[code]=(st&&st.market==="上櫃"?"otc:":"tse:")+code;}
+  state.holdings.forEach(function(h){add(h.code)});
+  state.watch.forEach(function(w){add(w.code)});
+  if(typeof candidates==="function")candidates().forEach(function(x){add(x.s.code)});
+  if(window.__valuePoolCodes)window.__valuePoolCodes.forEach(add);
+  M.list.filter(function(x){return /^\d{4}$/.test(x.code)})
+    .sort(function(a,b){return (b.amount||0)-(a.amount||0)}).slice(0,20)
+    .forEach(function(x){add(x.code)});
+  if(detail&&detail.code)add(detail.code);
+  return Object.values(codes).slice(0,118);
+}
 function pollIntraday(){
   if(!BACKEND.base)return;
   if(!BACKEND.online){probeBackend();return}
   if(!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
-  var codes={};
-  state.holdings.forEach(function(h){codes[h.code]=1});
-  state.watch.forEach(function(w){codes[w.code]=1});
-  var list=Object.keys(codes);
-  if(!list.length)return;
-  apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,15000).then(function(d){
+  var list=intradayCodes().concat(["tse:t00","otc:o00"]);
+  apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,20000).then(function(d){
+    var got=0;
     (d.items||[]).forEach(function(it){
-      if(it&&it.symbol&&isFinite(it.price))BACKEND.intraday[it.symbol]=it;
+      if(it&&it.symbol&&typeof it.price==="number"&&isFinite(it.price)){
+        BACKEND.intraday[it.symbol]=it;got++;}
     });
-    if(M.date){renderHoldings();renderWatch();renderPortfolio()}
+    BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
+    BACKEND.intradayNote=got?"盤中 MIS "+got+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
+    if(M.date){renderHoldings();renderWatch();renderPortfolio();renderCandidates();
+      if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();
+      document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}
   }).catch(function(){
     BACKEND.online=false;
     renderBackendUI("後端連線中斷（盤中行情抓取失敗）：退回收盤定版顯示，45 秒後自動重試。");
@@ -2210,7 +2237,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z8",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z9",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2462,5 +2489,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z8"></script></body>
+<script src="enhance.js?v=20261222z9"></script></body>
 </html>
