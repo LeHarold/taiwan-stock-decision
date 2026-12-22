@@ -627,7 +627,7 @@ function signalCards(){
   }).filter(x=>x.st>=2&&x.amt>3e7).sort((a,b)=>b.score-a.score).slice(0,5);
   if(!items.length)return `<div class="card muted">今日無符合「法人連買＋金額門檻」的訊號，不硬湊。</div>`;
   return items.map(x=>`<button type="button" class="sig" data-stock="${x.s.code}">
-    <h3>${x.s.code} ${esc2(x.s.name)} <span class="tag buy">法人連買</span> <span class="score score-tap"${scoreAttr(signalScoreInfo(x))} aria-label="訊號分 ${x.score}，點看怎麼算">${x.score}/100</span></h3>
+    <h3>${x.s.code} ${esc2(x.s.name)} <span class="tag buy">法人連買</span> <span class="score score-tap sig-badge" data-no-stock="1"${scoreAttr(signalScoreInfo(x))} aria-label="訊號分 ${x.score}，點看怎麼算">${x.score}/100</span></h3>
     <div class="mono ${CL(x.s.pct)}">${F(x.s.close,2)}（${SF(x.s.pct)}%）</div>${dayBar(x.s)}
     <b>為什麼是這個狀態</b><ul>
       <li>法人${hl("連買 "+x.st+" 日","bull")}，今日估算 <b>${YI(x.amt)}</b></li>
@@ -676,7 +676,11 @@ function renderParity(){
       ${iz(iLo,iHi*0.8,"rgba(58,169,126,.55)")}${iz(iHi*0.8,iHi*0.9,"rgba(232,179,60,.50)")}
       ${iz(iHi*0.9,iHi*0.97,"rgba(224,90,107,.40)")}${iz(iHi*0.97,iHi,"rgba(224,90,107,.70)")}
       <span class="idxmark" style="left:${iPos(idx.value).toFixed(1)}%"><b style="transform:translateX(-50%)">今日 ${F(idx.value,0)}</b></span></div>
-    <div class="poslabels poslabels-abs">${[["空頭/低點 "+F(iLo,0),iLo,Math.min(iHi,iHi*0.8)],["修正 -20~-10%",Math.max(iLo,iHi*0.8),Math.min(iHi,iHi*0.9)],["回檔 -10~-3%",Math.max(iLo,iHi*0.9),Math.min(iHi,iHi*0.97)],["高點附近 "+F(iHi,0),Math.max(iLo,iHi*0.97),iHi]].map(([t,a,b])=>`<span style="left:${Math.max(9,Math.min(91,iPos((a+b)/2))).toFixed(1)}%">${t}</span>`).join("")}</div>
+    <div class="poslabels poslabels-abs">${(()=>{const L=[["空頭/低點 "+F(iLo,0),iLo,Math.min(iHi,iHi*0.8)],["修正 -20~-10%",Math.max(iLo,iHi*0.8),Math.min(iHi,iHi*0.9)],["回檔 -10~-3%",Math.max(iLo,iHi*0.9),Math.min(iHi,iHi*0.97)],["高點附近 "+F(iHi,0),Math.max(iLo,iHi*0.97),iHi]].map(([t,a,b])=>({t,p:Math.max(11.5,Math.min(88.5,iPos((a+b)/2)))}));
+      /* right segments are narrow: enforce >=23.5% centre gap so 回檔/高點附近 labels never overlap */
+      for(let i=L.length-2;i>=0;i--)L[i].p=Math.min(L[i].p,L[i+1].p-23.5);
+      for(let i=0;i<L.length;i++){L[i].p=Math.max(11.5,L[i].p);if(i)L[i].p=Math.max(L[i].p,L[i-1].p+23.5);}
+      return L.map(x=>`<span style="left:${x.p.toFixed(1)}%">${x.t}</span>`).join("");})()}</div>
     <p class="small muted">區間以 120 日高點 ${F(iHi,0)} 為基準（空頭 &lt;80%、修正 80–90%、回檔 90–97%、高點附近 &gt;97%）；距低點以 120 日低點 ${F(iLo,0)} 計，52 週低 ${F(i52Lo,0)} 為另一口徑。</p>
     <p class="small muted">月線 ${F(iMa20,0)}（距 ${SF((idx.value-iMa20)/iMa20*100,1)}%）· 季線 ${F(iMa60,0)}（距 ${SF((idx.value-iMa60)/iMa60*100,1)}%）· 52 週高 ${F(i52Hi,0)} / 低 ${F(i52Lo,0)}（Yahoo ^TWII 日線（收盤價基準））</p>`
     :`<div class="idxbar-head"><span>指數位置（近 120 日，收盤價基準）</span></div>
@@ -867,7 +871,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z2。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z3。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1934,7 +1938,7 @@ function goTab(id){if(id==="about"){window.openSettings();setHash("#/settings");
   const b=q(`nav.bottom button[data-tab="${id}"]`);if(b)b.click();}
 qa("nav.bottom button").forEach(b=>b.addEventListener("click",()=>setHash("#/"+b.dataset.tab)));
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-barinfo],[data-compare],#compareBar"))return;
+  if(e.target.closest("[data-barinfo],[data-compare],[data-no-stock],.sig-badge,.score-tap,.bar-tap,#compareBar"))return;
   const st=e.target.closest("[data-stock]");
   if(st&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setHash("#/stock/"+st.dataset.stock);},true);
 function applyHash(){const h=location.hash.replace(/^#\/?/,"");

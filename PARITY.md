@@ -246,3 +246,8 @@
 - 載入佔位 posbar 移除誤導漸層與 50% 假標記，改中性虛線軌。
 - 資產版本 20261222z、SW cache v28。JS 語法全過（enhance＋index 內嵌 5 段）；數值模擬驗證段寬合計 100%、標記落點與區間一致。live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
 - 22z2 分數點按失效修正：live footer 仍 22x 證明瀏覽器拿到舊 enhance.js（分數點按是 22y 功能，舊版沒有），根因 Pages max-age=600＋SW/HTTP 快取。修：SW 對 navigate/js/css/html 改 cache:no-store 抓取、註冊後 reg.update()、新 SW 接管時一次性 reload（sessionStorage 防迴圈）。點按雙重防護：index 的 bubble click handler 與 hash capture handler 都先排除 [data-barinfo]，即使 enhance capture 失效也不會誤開個股；score-tap 加大命中區（padding 負 margin）、z-index/touch-action。資產 20261222z2、SW v29。
+
+## 2026-12-22z3 訊號徽章 hash＋指數 bar 右標籤重疊（殘留修正）
+- 訊號分徽章（第三幕訊號卡 .score）點按改 hash 到個股：徽章加 .sig-badge＋data-no-stock，hash capture handler 與 index 全域 click handler 都明確排除 [data-no-stock]/.sig-badge/.score-tap/.bar-tap（原只排除 [data-barinfo]），點徽章只開分數說明、不改 hash、不開個股。
+- 指數 bar 右側標籤重疊：回檔段中心約 76.5%、高點附近夾擠 88.5%，中心距僅約 12%，標籤寬 23% 必然重疊。改標籤排版強制中心距 ≥23.5%（由右往左推、再由左往右夾擠，範圍 11.5–88.5%），CSS 標籤寬上限 23%；模擬多組高低點中心距皆 ≥23.5%、不裁切。
+- 資產版本 20261222z3、SW cache v30。JS 語法全過（enhance＋index 內嵌 5 段）；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。

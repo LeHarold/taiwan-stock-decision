@@ -972,3 +972,7 @@ body.barinfo-open{overflow:hidden}
 .score-tap,.bar-tap{position:relative;z-index:2;touch-action:manipulation;pointer-events:auto}
 .score-tap{display:inline-block;padding:6px 8px;margin:-6px -8px;border-radius:8px}
 .cand-field b.score-tap{padding:8px;margin:-8px}
+
+/* 2026-12-22z3: index bar right labels (回檔/高點附近) de-overlapped in JS
+   (>=23.5% centre gap); cap label width so boxes cannot touch. */
+.poslabels-abs span{width:23%;max-width:23%}

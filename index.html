@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z2"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z3"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2186,7 +2186,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z2",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z3",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2370,7 +2370,7 @@ $("screenTabs").addEventListener("click",function(e){
   renderScreen(b.dataset.screen);
 });
 document.addEventListener("click",function(e){
-  if(e.target.closest&&e.target.closest("[data-barinfo]"))return; /* bar/score tap: sheet only, never open stock */
+  if(e.target.closest&&e.target.closest("[data-barinfo],[data-no-stock],.sig-badge,.score-tap,.bar-tap"))return; /* bar/score/signal-badge tap: sheet only, never open stock */
   var delH=e.target.closest("[data-del-holding]");
   if(delH){
     if(delH.dataset.confirm!=="1"){
@@ -2438,5 +2438,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z2"></script></body>
+<script src="enhance.js?v=20261222z3"></script></body>
 </html>
