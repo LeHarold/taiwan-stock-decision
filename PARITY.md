@@ -269,3 +269,8 @@
 - 策略/價值/觀察狀態列：row 與 pbar-state 可換行、min-width:0，狀態膠囊與金額 nowrap，不溢出。
 - 圖例：word-break:keep-all 不拆中文詞（停利1/目標加 nowrap span）；grade 徽章固定 30px flex:none；金額 .mono/.amt nowrap（億不換行）；篩選 label 上下排、keep-all；score/sig-badge nowrap flex:none。
 - 資產版本 20261222z6、SW cache v33。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+
+## 2026-12-22z7 價格圖例整項不拆＋篩選標籤單行（殘留修正）
+- 價格 bar 圖例：z5 改 grid 兩欄後，圖例項在欄內被拆行（區間數字斷開、追價後長項多行參差、閱讀順序不清）。改回 flex-wrap：每項（色點＋中文＋括弧區間）為一個 nowrap 整體，整項換到下一行、DOM 順序左→右上→下不變；價格區間另包 .nb nowrap span（停損下/停損–買入/買入區/追價區/追價後；停利1/目標原已 nowrap）。指數/溫度圖例同步 flex 整項（短項自然流排）。
+- 篩選標籤單行：價值頁門檻（本益比上限/殖利率下限/淨值比上限）與篩選（篩選/產業別（多選）/排序/排序方向）標籤文字包 .vc-lab span，nowrap＋ellipsis 恰一行不拆字、不裁 select；產業多選面板列同 nowrap。
+- 資產版本 20261222z7、SW cache v34。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；live 瀏覽器驗證待父層實開（子代理無瀏覽器）。

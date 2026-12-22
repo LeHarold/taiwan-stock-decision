@@ -1062,3 +1062,22 @@ img,svg,canvas{max-width:100%}
 /* score badge: single line, shrink-safe */
 .sig-badge,.score{white-space:nowrap;flex:none;max-width:100%}
 .sig h3{min-width:0}
+
+/* ===== 2026-12-22z7 price legend intact items + filter labels one line =====
+   Grid 2-col split legend items mid-range and ragged order; switch all
+   bar legends to flex-wrap where each item (name + parenthesised range)
+   is one nowrap unit that wraps whole to the next line, DOM order kept. */
+.bar-legend{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:center}
+.bar-legend-item{display:inline-flex;align-items:center;gap:4px;flex:0 1 auto;
+  min-width:0;max-width:100%;white-space:nowrap;word-break:keep-all;
+  overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.bar-legend-item i{margin-top:0;flex:none}
+.bar-legend-item .nb{white-space:nowrap}
+/* filter/threshold labels: exactly one line, never wrap mid-label;
+   label text in .vc-lab span so ellipsis cannot clip the select */
+.vc-thresholds label,.vc-filters label,.vc-label{white-space:nowrap;min-width:0}
+.vc-lab,.vc-label{display:block;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:100%;line-height:1.4}
+.vc-filters .multi{min-width:0}
+.multi .panel label{white-space:nowrap}
+.multi .panel .vc-ind{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

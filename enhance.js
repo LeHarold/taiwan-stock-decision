@@ -66,7 +66,7 @@ addTab("value",`<section style="margin-top:6px"><div class="sec-head"><h2>價值
   <p class="small muted" id="valueMethod" style="line-height:1.7"></p></div></section>`);
 addTab("watch",`<section style="margin-top:6px"><div class="sec-head"><h2>觀察股</h2>
   <span class="muted small">價格位置 bar＋距買入區；管理在下方，資料只存本機</span></div>
-  <div class="controls"><label>排序<select id="watchSort">
+  <div class="controls"><label><span class="vc-lab">排序</span><select id="watchSort">
     <option value="dist">距買入區（近→遠）</option><option value="pct">漲跌幅</option>
     <option value="streak">法人連買天數</option><option value="code">代號</option></select></label></div>
   <div class="card"><div class="rows" id="watchParityRows"><div class="muted">載入中…</div></div></div></section>`);
@@ -465,7 +465,7 @@ function priceBar(price,lv,compact=true){
     <span class="pbar-price mono" style="left:min(max(${pos(price).toFixed(1)}%,30px),calc(100% - 30px))">${F(price,2)}</span>
     <span class="pbar-track block">${seg(lo,lv.stop,"rgba(23,122,85,.85)")}${seg(lv.stop,lv.buyLo,"rgba(58,169,126,.40)")}${seg(lv.buyLo,lv.buyHi,"rgba(224,90,107,.70)")}${seg(lv.buyHi,lv.chase,"rgba(232,179,60,.65)")}${seg(lv.chase,hi,"rgba(100,116,139,.45)")}
     <span class="pbar-marker" style="left:${pos(price)}%"></span></span>
-    <span class="pbar-legend bar-legend"><span class="bar-legend-item"><i style="background:rgba(23,122,85,.85)"></i>停損下（&lt;${F(lv.stop,2)}）</span><span class="bar-legend-item"><i style="background:rgba(58,169,126,.40)"></i>停損–買入（${F(lv.stop,2)}–${F(lv.buyLo,2)}）</span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i>買入區（${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）</span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.65)"></i>追價區（${F(lv.buyHi,2)}–${F(lv.chase,2)}）</span><span class="bar-legend-item"><i style="background:rgba(100,116,139,.45)"></i>追價後（&gt;${F(lv.chase,2)}；<span class="nb">停利1 ${F(lv.tp1,2)}</span>、<span class="nb">目標 ${F(lv.tp2,2)}</span>）</span></span>
+    <span class="pbar-legend bar-legend"><span class="bar-legend-item"><i style="background:rgba(23,122,85,.85)"></i><span class="nb">停損下（&lt;${F(lv.stop,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(58,169,126,.40)"></i><span class="nb">停損–買入（${F(lv.stop,2)}–${F(lv.buyLo,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(224,90,107,.70)"></i><span class="nb">買入區（${F(lv.buyLo,2)}–${F(lv.buyHi,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(232,179,60,.65)"></i><span class="nb">追價區（${F(lv.buyHi,2)}–${F(lv.chase,2)}）</span></span><span class="bar-legend-item"><i style="background:rgba(100,116,139,.45)"></i><span class="nb">追價後（&gt;${F(lv.chase,2)}；</span><span class="nb">停利1 ${F(lv.tp1,2)}</span>、<span class="nb">目標 ${F(lv.tp2,2)}</span>）</span></span>
     <span class="pbar-state"><mark class="hl-${tone}">${state}</mark><span class="pbar-dist">買入區上緣距現價 ${SF(distBuy,1)}% · ${distTarget<0?`已高於目標 ${F(-distTarget,1)}%`:`距目標 ${SF(distTarget,1)}%`}</span></span></span>`;
 }
 function adviceFor(price,lv){
@@ -865,7 +865,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z6。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z7。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1014,15 +1014,15 @@ function renderValue(){
     <div>
       <div class="vc-head"><b>篩選門檻</b><span class="muted small">成交金額固定 ≥3,000 萬${vpSavedNote}</span></div>
       <div class="vc-thresholds">
-        <label>本益比上限<select id="vpPe" aria-label="本益比上限">${numOpts([5,6,7,8,9,10,11,12,13,14,15,16,18,20,25,30],vp.peMax,n=>`PE≤${F(n,1)}`)}</select></label>
-        <label>殖利率下限<select id="vpYield" aria-label="殖利率下限">${numOpts([0,1,2,3,3.5,4,4.5,5,6,7,8,10],vp.yieldMin,n=>`≥${F(n,1)}%`)}</select></label>
-        <label class="vc-pb">淨值比上限<select id="vpPb" aria-label="股價淨值比上限">${numOpts([0.5,0.8,1,1.2,1.5,1.8,2,2.5,3],vp.pbMax,n=>`PB≤${F(n,1)}`)}</select></label>
+        <label><span class="vc-lab">本益比上限</span><select id="vpPe" aria-label="本益比上限">${numOpts([5,6,7,8,9,10,11,12,13,14,15,16,18,20,25,30],vp.peMax,n=>`PE≤${F(n,1)}`)}</select></label>
+        <label><span class="vc-lab">殖利率下限</span><select id="vpYield" aria-label="殖利率下限">${numOpts([0,1,2,3,3.5,4,4.5,5,6,7,8,10],vp.yieldMin,n=>`≥${F(n,1)}%`)}</select></label>
+        <label class="vc-pb"><span class="vc-lab">淨值比上限</span><select id="vpPb" aria-label="股價淨值比上限">${numOpts([0.5,0.8,1,1.2,1.5,1.8,2,2.5,3],vp.pbMax,n=>`PB≤${F(n,1)}`)}</select></label>
       </div>
       ${!isDefault?`<button type="button" class="btn" id="vpReset" style="margin-top:10px">重設門檻（PE≤12 · 殖利率≥4% · PB≤1.5）</button>`:""}
       ${valueState.loading?`<span class="muted small" style="margin-left:8px"><span class="spin"></span> 依新門檻重算中…</span>`:""}
     </div>
     <div class="vc-filters">
-      <label>篩選<select id="vpFilter" aria-label="篩選">
+      <label><span class="vc-lab">篩選</span><select id="vpFilter" aria-label="篩選">
         ${[["all","全部"],["zone","僅買入區內"],["fin","金融"],["nonfin","非金融"]]
           .map(([k,n])=>`<option value="${k}" ${vp.filter===k?"selected":""}>${n}</option>`).join("")}</select></label>
       <div class="multi" id="vpMulti">
@@ -1039,8 +1039,8 @@ function renderValue(){
             :'<div class="muted small" style="padding:8px">無可選產業</div>'}
         </div>
       </div>
-      <label>排序<select id="vpSort" aria-label="排序">${SORT_KEYS.map(([k,n])=>`<option value="${k}" ${vp.sortKey===k?"selected":""}>${n}</option>`).join("")}</select></label>
-      <label>排序方向<select id="vpDir" aria-label="排序方向">
+      <label><span class="vc-lab">排序</span><select id="vpSort" aria-label="排序">${SORT_KEYS.map(([k,n])=>`<option value="${k}" ${vp.sortKey===k?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label><span class="vc-lab">排序方向</span><select id="vpDir" aria-label="排序方向">
         <option value="desc" ${vp.sortDir==="desc"?"selected":""}>大→小</option>
         <option value="asc" ${vp.sortDir==="asc"?"selected":""}>小→大</option></select></label>
     </div>
