@@ -323,3 +323,13 @@
 - 症狀：fetch 完成但 applied 0。實抓真實 Worker 回應 fixture（tse:t00,otc:o00,tse:2330,otc:3680,tse:2412）：形狀為 {items:[{symbol:"t00",price:38707.17(number)},…]}，舊解析本應套用 5/5——瀏覽器端拿到的形狀可能不同（快取舊 Worker/備援路線/價格字串或 null）。
 - 修：apply 寬鬆解析 items/quotes/data/results/陣列、symbol/code/c、剝 tse:/otc:/tse_/.tw 前後綴、price/z/close/last、字串價去逗號轉數、null 過濾；診斷 pill 顯示 raw shape（resp keys、items 數、first 欄位/sym/price 值與型別、requested、mis_failed_chunks），下次 applied 0 直接看得到原因。
 - 測試：真實 Worker fixture 解析 got=5（t00/o00/2330/3680/2412）；變體 tse:t00+字串價 got=2；null 價正確過濾。資產 20261222z15、SW v42。JS 語法全過；live 瀏覽器驗證待父層實開。
+
+## 2026-12-22z16 即時套用全表面＋診斷 pill 移除＋收盤後最後成交
+- live 事實（13:46–13:48）：applied 5、總覽指數套用 MIS 38,667.49（13:33），但觀察範例 2330/3706 仍 12/21 收盤（2,195/69.70）、診斷 pill 滿版 3 行、13:33 指數標「盤中」、家數 868/157 與成交 7,463 億（12/21）與今日指數混排無日期。
+- 逐處 render 路徑稽核後補齊 intraday（原已套用：價值列/搜尋/詳情/持股；原未套用：總覽第三幕觀察列、訊號卡、策略列、舊候選列、管理區持股/觀察清單、地圖列/資訊、族群成分、提醒檢查、詳情預測價、price bar marker）：統一 intraOf/intraPct（pct 缺值以 prev_close 推）/intraTag（盤中「即時 HH:MM」、13:30 後「最後成交 HH:MM」）。觀察列改同步 render（原 async await levels 競態可留舊收盤價），levels 以 slot hydrate＋gen-guarded 重繪補齊；策略/成分/搜尋/詳情/提醒顯示代號以 subset 請求補抓（30 秒去重），apply 後重繪策略與靜態指數卡。
+- 診斷 pill 移除：只留一行小 pill，盤中「即時 MIS HH:MM 更新」、收盤後「今日最後成交 HH:MM（MIS）」、連線中/失敗簡短狀態；host/applied 檔數/raw shape 全移除，版本只留頁尾。health 不再覆寫 pill。
+- 收盤後標籤：指數 KPI/卡/結論改「最後成交 HH:MM」；家數與成交金額在結論、KPI、指數卡（enhance＋靜態）皆標資料日（12/21）；kicker 收盤後且快照為上一交易日改「收盤後速覽 · 上一交易日定版結論＋今日最後成交」。
+- 開頁一次抓取：boot 不限時段 startIntradayPolling，loadMarket 後 bulk 代號補抓一次（__intraBulkDone），時段外完成後停輪詢（__intraOutsideDone），盤中維持 45 秒。apply 日期驗證：quote date 非今日不套用（週末/舊報價顯示收盤定版並標示），無 date 欄位舊形狀才接受。
+- 實測 Worker（13:58）：2330 今日最後成交 2,145（13:30，昨收 2,195）、3706 72.30（昨收 69.70）、加權 38,667.49（13:33），date=20261222。MIS 延遲數十秒至約 1 分鐘，文案未宣稱零延遲。
+- 資產版本 20261222z16、SW cache v43。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；helper 單元模擬（盤中/收盤後/週末 pill 與標籤、日期過濾）通過。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：觀察 2330/3706 應 2,145/72.30＋最後成交 13:30、pill 一行、家數/成交標 12/21、價值/策略/搜尋/詳情即時價）。
+- 仍差：溫度/籌碼/族群彙總仍為收盤定版口徑（已標資料日，非即時重算）；提醒僅頁面開啟時檢查；空間版未同步 z12–z16 即時功能。

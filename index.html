@@ -115,14 +115,13 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z15"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z16"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
     <span class="pill" id="marketState">已收盤</span>
     <h1 class="site-title">台股每日決策</h1>
-    <span class="pill" id="backendPill">盤中：連線中…</span>
-    <span class="pill" id="intraDebug" title="即時連線診斷">即時診斷：啟動中…</span>
+    <span class="pill" id="backendPill">即時：連線中…</span>
     <span style="flex:1"></span>
     <span id="enh-bar"></span>
     <button class="btn iconbtn" id="notifyHeaderBtn" type="button">通知</button>
@@ -180,13 +179,13 @@ text.b-label{transition:x .5s ease,y .5s ease}
         <p class="small muted" id="tempWhy" style="line-height:1.65;margin:10px 0 0">溫度由漲跌家數、指數漲跌、外資買賣超、融資變化與外資台指期淨部位加權（公式見頁首「設定」），不是預測。</p>
       </div>
       <div class="card">
-        <div class="kicker">加權指數 · 收盤定版</div>
+        <div class="kicker" id="indexKicker">加權指數 · 收盤定版</div>
         <div class="big mono" id="indexVal">—</div>
         <div id="indexChg" class="mono" style="font-weight:700">—</div>
         <div class="rows" style="margin-top:8px">
-          <div class="row"><span class="sub">上漲 / 下跌家數（股票）</span><b class="mono" id="breadth">—</b></div>
-          <div class="row"><span class="sub">成交金額</span><b class="mono" id="turnover">—</b></div>
-          <div class="row"><span class="sub">資料日</span><b id="dataDate">—</b></div>
+          <div class="row"><span class="sub" id="breadthLab">上漲 / 下跌家數（股票）</span><b class="mono" id="breadth">—</b></div>
+          <div class="row"><span class="sub" id="turnoverLab">成交金額</span><b class="mono" id="turnover">—</b></div>
+          <div class="row"><span class="sub">收盤定版資料日</span><b id="dataDate">—</b></div>
         </div>
       </div>
     </div>
@@ -350,7 +349,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 <!-- 設定 -->
 <div class="tab" id="tab-about">
   <section style="margin-top:6px">
-    <div class="sec-head"><h2>後端串聯</h2><span class="muted small">接上自架後端（Docker 版）後啟用盤中行情、紀錄同步與 Web Push；沒接維持現況</span></div>
+    <div class="sec-head"><h2>後端串聯</h2><span class="muted small">即時行情預設走公開 Worker；接上自架後端（Docker 版）另啟用紀錄同步與 Web Push</span></div>
     <div class="card">
       <div class="rows"><div class="row"><span><span class="name">後端狀態</span>
         <div class="sub" id="backendStatus">尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。</div></span></div></div>
@@ -382,7 +381,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
     <div class="sec-head"><h2>資料與公式</h2></div>
     <div class="card" style="line-height:1.75">
       <p style="margin-top:0"><b>資料來源（公開資料）</b>：證交所每日收盤行情與指數（MI_INDEX）、個股本益比 / 殖利率 / 股價淨值比（BWIBBU）、三大法人買賣金額（BFI82U）與個股買賣超（T86）、信用交易統計（MI_MARGN）、個股日成交（STOCK_DAY）；期交所外資台指期未平倉與選擇權 P/C 比。三大法人、融資、期交所外資台指期／P/C 比與國際盤優先讀 GitHub Actions 盤後排程產生的 <span class="mono">data/snapshot.json</span>（三大法人與融資須與判斷日相同才採用；期交所與國際盤各帶自身資料日並如實標示，期貨分項只有資料日＝判斷日時才計入溫度，否則明說未計入），缺漏時瀏覽器直抓補齊；板塊四象限的近 20 日回放讀排程回補的 <span class="mono">data/sector-history.json</span>（MI_INDEX＋T86 以與靜態圖相同公式彙總，缺口日如實標示、不造假），抓不到時退回最新一日靜態圖；快照沒有期交所資料時才改走公開 CORS 代理備援，抓不到就顯示缺口，不造假。國際盤（S&amp;P 500、Nasdaq、費半、VIX、美股期貨、台積電 ADR）由排程彙整 Yahoo Finance 公開圖表資料，只作隔夜參考、不進溫度。策略榜支援 1/3/5 日法人累計與買賣方向對稱榜；決策紀錄／復盤存 localStorage（連上自架後端時同步到後端資料庫）並自動對照最新收盤。</p>
-      <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。本頁是盤後決策工具，不是即時行情；盤中打開看到的是上一交易日定版。</p>
+      <p><b>日期標示</b>：頁首顯示判斷依據（最近交易日收盤定版）。三大法人約 16:30 後、融資融券更晚才公布；今日資料尚未公布時會明說「尚未公布」，與「抓取失敗」分開標示。結構結論以最近交易日收盤定版為判斷依據；價格另接 MIS 即時報價（盤中每 45 秒更新、收盤後顯示今日最後成交，延遲數十秒至約 1 分鐘），各數字標示其資料日/時間。</p>
       <p><b>市場溫度（0–100）</b>：50 為中性。漲跌家數比 ±20、指數漲跌幅（每 1% 約 ±8，上限 ±16）、外資買賣超（每 100 億 ±4，上限 ±10）、融資增減方向 ±4、外資台指期淨部位（每 1 萬口 ±1，上限 ±5），加總後夾在 0–100。任一分項缺資料時，溫度組成會明說「缺失、未計入」，與籌碼卡共用同一份狀態，不會靜默消失；外資現貨、融資與期貨同資料日曾成功抓取過時，重新整理暫時抓不到會沿用本機同日快取並標示，避免抓取成敗讓分數跳動；不同日期不沿用。</p>
       <p><b>買入區 / 停損 / 目標</b>：買入區下緣＝近 20 日低點第 25 百分位，上緣＝min(max(下緣×1.03, MA20×0.99), 現價×1.02)（封頂使距上緣最低約 -2.0%）；停損＝下緣 ×0.97；目標＝近 60 日高點第 15 百分位，不高於現價時現價×1.08（距現價可達 +90% 以上屬壓力位公式）；追價上限＝買入區上緣 ×1.03。公式公開、結果僅供研究。</p>
       <p style="margin-bottom:0"><b>隱私</b>：未設定後端（或連不上）時，持股、觀察股、決策紀錄與設定只寫入你瀏覽器的 localStorage，不上傳任何伺服器，分享連結給別人，對方看到的是他自己裝置的資料（預設範例可刪除）。<b>連上你自己架的後端後</b>：決策紀錄會同步到該後端的資料庫、持股／觀察股代號會送去查盤中行情、開啟通知時 Web Push 訂閱會存在該後端——資料只去你填的那台後端，不去其他地方；清除後端設定即回到純本機模式。</p>
@@ -485,7 +484,7 @@ function marketStateText(){
   var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
   if(day===0||day===6)return "非交易日（週末）";
   if(mins<540)return "盤前";
-  if(mins<810)return "盤中（本頁為盤後定版）";
+  if(mins<810)return "盤中";
   if(mins<870)return "已收盤 · 法人尚未公布";
   return "已收盤";
 }
@@ -679,7 +678,7 @@ function loadMarket(){
     return Promise.all(jobs);
   }).then(function(){
     renderAll();loadTaifex();
-    if(inTradingWindow())pollIntraday(true);
+    if(inTradingWindow()||!window.__intraBulkDone)pollIntraday(true);
   }).catch(function(e){
     $("statusBar").innerHTML='<b>抓取失敗</b>：無法連到證交所公開資料（'+esc(e.message)+'）。請檢查網路後按「立即更新」重試；你的持股資料仍保存在本機。';
     $("tempLabel").textContent="尚無資料";$("tempWhy").textContent="抓取失敗，尚無資料可計算溫度。按右上「立即更新」重試。";
@@ -885,9 +884,18 @@ function renderAll(){
     +(BACKEND.intradayNote?" · <b>"+esc(BACKEND.intradayNote)+"</b>":"")
     +(M.errors.length?" · <b>"+esc(M.errors.join("；"))+"</b>":"");
   renderTemp();
-  if(M.index){$("indexVal").textContent=fmt(M.index.value,2);
-    $("indexChg").innerHTML='<span class="'+cls(M.index.chg)+'">'+signFmt(M.index.chg,2)+" ("+signFmt(M.index.pct,2)+"%)</span>";}
+  var _t00=intraOf("t00"),_md=M.date?M.date.slice(4,6)+"/"+M.date.slice(6,8):"";
+  if(_t00){$("indexVal").textContent=fmt(_t00.price,2);
+    var _pc=intraPct(_t00,M.index?M.index.pct:NaN);
+    var _chg=typeof _t00.change==="number"?_t00.change:(_t00.prev_close?_t00.price-_t00.prev_close:NaN);
+    $("indexChg").innerHTML='<span class="'+cls(_chg)+'">'+signFmt(_chg,2)+" ("+signFmt(_pc,2)+"%)</span>";
+    var _ik=$("indexKicker");if(_ik)_ik.textContent="加權指數 · "+intraTag(_t00)+"（MIS）";
+  }else if(M.index){$("indexVal").textContent=fmt(M.index.value,2);
+    $("indexChg").innerHTML='<span class="'+cls(M.index.chg)+'">'+signFmt(M.index.chg,2)+" ("+signFmt(M.index.pct,2)+"%)</span>";
+    var _ik2=$("indexKicker");if(_ik2)_ik2.textContent="加權指數 · "+_md+" 收盤定版";}
   if(M.breadth)$("breadth").innerHTML='<span class="up">'+fmt(M.breadth.up)+'</span> / <span class="down">'+fmt(M.breadth.down)+"</span>";
+  var _bl=$("breadthLab");if(_bl)_bl.textContent="上漲 / 下跌家數（股票，"+_md+"）";
+  var _tl=$("turnoverLab");if(_tl)_tl.textContent="成交金額（"+_md+"）";
   $("turnover").textContent=isFinite(M.turnover)?fmt(M.turnover/1e8)+" 億":"—";
   $("dataDate").textContent=dateLabel(M.date);
   $("chipDate").textContent="資料日 "+dateLabel(M.date)+" · 金額估算以此日收盤價計";
@@ -918,17 +926,18 @@ function candidates(){
 function renderCandidates(){
   var c=candidates();
   $("candidateRows").innerHTML=c.length?c.map(function(x){
-    return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span><div class="sub">'+esc(sectorOf(x.s.code))+" · PE "+fmt(x.v.pe,1)+" · 殖利率 "+fmt(x.v.yield,1)+"% · PB "+fmt(x.v.pb,2)+'</div></span>'
-      +'<span style="display:flex;gap:8px;align-items:center"><span style="text-align:right"><b class="mono">'+fmt2(x.s.close)+'</b><div class="mono small '+cls(x.s.diff)+'">'+signFmt(x.s.pct,2)+'%</div></span><span class="score">'+x.score+"</span></span></button>";
+    var it=intraOf(x.s.code),px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
+    return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'+(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")+'<div class="sub">'+esc(sectorOf(x.s.code))+" · PE "+fmt(x.v.pe,1)+" · 殖利率 "+fmt(x.v.yield,1)+"% · PB "+fmt(x.v.pb,2)+'</div></span>'
+      +'<span style="display:flex;gap:8px;align-items:center"><span style="text-align:right"><b class="mono">'+fmt2(px)+'</b><div class="mono small '+cls(pc)+'">'+signFmt(pc,2)+'%</div></span><span class="score">'+x.score+"</span></span></button>";
   }).join(""):'<div class="muted">本日無符合價值條件（PE≤12、殖利率≥4%、PB≤1.5、成交金額≥3,000 萬）的股票。</div>';
 }
 function renderWatch(){
   $("watchRows").innerHTML=state.watch.length?state.watch.map(function(w){
     var s=M.stocks[w.code];
     if(!s)return '<div class="row"><span><span class="name">'+esc(w.code)+" "+esc(w.name||"")+'</span>'+(w.sample?' <span class="tag sample">範例</span>':"")+'<div class="sub">上市＋上櫃收盤檔查無此代號（可能已下市或代號有誤）</div></span><button type="button" class="btn" data-stock="'+esc(w.code)+'">查看</button></div>';
-    var intra=BACKEND.intraday[w.code];if(intra&&typeof intra.price!=="number")intra=null;
-    return stockRow(intra?{code:s.code,name:s.name,close:intra.price,diff:intra.price-intra.prev_close,pct:intra.prev_close?(intra.price-intra.prev_close)/intra.prev_close*100:0,vol:(intra.volume_lots||0)*1000}:s,
-      (w.sample?' <span class="tag sample">範例</span>':"")+(intra?' <span class="tag hold">盤中 '+esc(intra.time||"")+"</span>":"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
+    var intra=intraOf(w.code);
+    return stockRow(intra?{code:s.code,name:s.name,close:intra.price,diff:intra.prev_close?intra.price-intra.prev_close:0,pct:intraPct(intra,s.pct),vol:(intra.volume_lots||0)*1000}:s,
+      (w.sample?' <span class="tag sample">範例</span>':"")+(intra?' <span class="tag hold">'+esc(intraTag(intra))+"</span>":"")+(w.note?' <span class="tag">'+esc(w.note)+"</span>":""));
   }).join(""):'<div class="muted">尚無觀察股，到「觀察股」頁新增。</div>';
 }
 function renderHoldings(){
@@ -936,14 +945,14 @@ function renderHoldings(){
   if(!state.holdings.length){box.innerHTML='<div class="card muted">尚無持股。到「觀察股」頁新增後，這裡會依買入區 / 停損 / 目標給調節提示。</div>';return}
   box.innerHTML=state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
-    var intra=BACKEND.intraday[h.code];if(intra&&typeof intra.price!=="number")intra=null;
+    var intra=intraOf(h.code);
     var px=intra?intra.price:(s?s.close:NaN);
     var mv=isFinite(px)?px*h.shares:NaN;
     var pnl=(isFinite(px)&&h.cost>0)?(px-h.cost)*h.shares:NaN;
     return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'
       +'<div><b style="font-size:1.05rem">'+esc(h.code)+" "+esc((s&&s.name)||h.name||"")+"</b>"+(h.sample?' <span class="tag sample">範例，可刪除</span>':"")
       +'<div class="small muted">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):"")+(h.note?" · "+esc(h.note):"")+"</div></div>"
-      +(isFinite(px)?'<div style="text-align:right"><b class="mono" style="font-size:1.2rem">'+fmt2(px)+'</b><div class="mono small '+cls(intra?px-intra.prev_close:(s?s.diff:0))+'">'+(intra?"盤中 "+esc(intra.time||"")+" · "+signFmt(intra.prev_close?(px-intra.prev_close)/intra.prev_close*100:0,2)+"%":signFmt(s.pct,2)+"%")+"</div></div>":'<span class="muted small">收盤檔查無</span>')
+      +(isFinite(px)?'<div style="text-align:right"><b class="mono" style="font-size:1.2rem">'+fmt2(px)+'</b><div class="mono small '+cls(intra?px-intra.prev_close:(s?s.diff:0))+'">'+(intra?esc(intraTag(intra))+" · "+signFmt(intraPct(intra,s?s.pct:0),2)+"%":signFmt(s.pct,2)+"%")+"</div></div>":'<span class="muted small">收盤檔查無</span>')
       +"</div>"
       +'<div class="rows" style="margin-top:6px"><div class="row"><span class="sub">市值</span><b class="mono">'+(isFinite(mv)?fmt(mv)+" 元":"—")+"</b></div>"
       +(isFinite(pnl)?'<div class="row"><span class="sub">未實現損益</span><b class="mono '+cls(pnl)+'">'+signFmt(pnl)+" 元</b></div>":"")
@@ -956,9 +965,9 @@ function renderHoldings(){
       var lv=levels(bars),s=M.stocks[h.code];
       if(!lv||!s){el.textContent="歷史資料不足，無法計算";return}
       BACKEND.levels[h.code]=lv;
-      var intra=BACKEND.intraday[h.code];if(intra&&typeof intra.price!=="number")intra=null;var px=intra?intra.price:s.close;
+      var intra=intraOf(h.code);var px=intra?intra.price:s.close;
       var a=adviceFor(px,lv);
-      el.innerHTML='<span class="tag '+a.kind+'">'+a.text+"</span> <span class='muted'>買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" · 停損 "+fmt2(lv.stop)+" · 目標 "+fmt2(lv.target)+(intra?" · 依盤中價 "+fmt2(px):"")+"</span>";
+      el.innerHTML='<span class="tag '+a.kind+'">'+a.text+"</span> <span class='muted'>買入區 "+fmt2(lv.buyLo)+"–"+fmt2(lv.buyHi)+" · 停損 "+fmt2(lv.stop)+" · 目標 "+fmt2(lv.target)+(intra?" · 依"+esc(intraTag(intra))+"價 "+fmt2(px):"")+"</span>";
       maybeNotifyHolding(h,s,lv,px,intra?(intra.date||"")+"-intra":null);
     }).catch(function(){var el=$("advice-"+i);if(el)el.textContent="歷史資料抓取失敗"});
   });
@@ -1142,11 +1151,14 @@ function renderScreen(kind){
     var avg=prev.reduce(function(a,b){return a+b},0)/prev.length*P;
     return avg>=1e7&&cur>3e7?Math.min(cur/avg,99):0;
   },12);
+  if(window.__requestIntraday)window.__requestIntraday(items.map(function(x){return x.s.code}));
   $("screenRows").innerHTML=items.length?items.map(function(x){
-    var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code);
+    var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code),it=intraOf(x.s.code);
+    var px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
+      +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?esc(intraTag(it))+" ":"收盤 ")+fmt2(px)+" · 漲跌 "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
@@ -1321,11 +1333,14 @@ function renderScreen(kind){
     var avg=prev.reduce(function(a,b){return a+b},0)/prev.length*P;
     return avg>=1e7&&cur>3e7?Math.min(cur/avg,99):0;
   },12);
+  if(window.__requestIntraday)window.__requestIntraday(items.map(function(x){return x.s.code}));
   $("screenRows").innerHTML=items.length?items.map(function(x){
-    var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code);
+    var amt=chipAmtPeriod(x.s.code,P),st=streak(x.s.code),it=intraOf(x.s.code);
+    var px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
     return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+'</span>'
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
-      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · 收盤 "+fmt2(x.s.close)+" · 漲跌 "+signFmt(x.s.pct,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
+      +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
+      +'<div class="sub">'+esc(sectorOf(x.s.code))+" · "+(it?esc(intraTag(it))+" ":"收盤 ")+fmt2(px)+" · 漲跌 "+signFmt(pc,2)+"%"+(kind==="anomaly"?" · 異常 "+(x.v>=99?">99":fmt(x.v,1))+" 倍（封頂）":"")+'</div></span>'
       +'<span style="text-align:right"><b class="mono '+cls(amt)+'">'+yi(amt)+'</b><div class="small muted">'+P+' 日法人估算金額</div></span></button>';
   }).join(""):'<div class="muted">本日無符合條件個股。</div>';
 }
@@ -1623,12 +1638,15 @@ function openSector(name){SECTOR_SELECTED=name;
   var rows=M.list.filter(function(s){return sectorOf(s.code)===name&&s.market!=="上櫃"})
     .map(function(s){return{s:s,amt:chipAmt(s.code,0)}})
     .sort(function(a,b){return b.amt-a.amt}).slice(0,30);
+  if(window.__requestIntraday)window.__requestIntraday(rows.map(function(x){return x.s.code}));
   openSheet('<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">'+esc(name)+' 成分股</h2><button type="button" class="btn" data-close>關閉</button></div>'
-    +'<p class="small muted">依法人估算金額排序，顯示前 30 檔（共符合該族群者更多） · 資料日 '+dateLabel(M.date)+'</p><div class="rows">'
-    +rows.map(function(x){var st=streak(x.s.code);
+    +'<p class="small muted">依法人估算金額排序，顯示前 30 檔（共符合該族群者更多） · 法人資料日 '+dateLabel(M.date)+'</p><div class="rows">'
+    +rows.map(function(x){var st=streak(x.s.code),it=intraOf(x.s.code);
+      var px=it?it.price:x.s.close,pc=it?intraPct(it,x.s.pct):x.s.pct;
       return '<button type="button" class="row" data-stock="'+esc(x.s.code)+'"><span><span class="name">'+esc(x.s.code)+" "+esc(x.s.name)+"</span>"
       +(st>=2?' <span class="tag buy">連買 '+st+" 日</span>":st<=-2?' <span class="tag sell">連賣 '+(-st)+" 日</span>":"")
-      +'<div class="sub">收盤 '+fmt2(x.s.close)+" · "+signFmt(x.s.pct,2)+'%</div></span><b class="mono '+cls(x.amt)+'">'+yi(x.amt)+"</b></button>"}).join("")
+      +(it?' <span class="tag hold">'+esc(intraTag(it))+"</span>":"")
+      +'<div class="sub">'+(it?esc(intraTag(it))+" ":"收盤 ")+fmt2(px)+" · "+signFmt(pc,2)+'%</div></span><b class="mono '+cls(x.amt)+'">'+yi(x.amt)+"</b></button>"}).join("")
     +"</div>");
 }
 </script>
@@ -1778,9 +1796,10 @@ function bindChartCrosshair(){
 }
 function openStock(code){
   detail.code=code;
-  var s=M.stocks[code];
+  if(window.__requestIntraday)window.__requestIntraday([code]);
+  var s=M.stocks[code],_it0=intraOf(code);
   openSheet('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">'+esc(code)+" "+esc((s&&s.name)||"")+'</h2><button type="button" class="btn" data-close>關閉</button></div>'
-    +'<p class="small muted">'+esc(sectorOf(code))+(s?" · 收盤 "+fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）· 資料日 "+dateLabel(M.date):" · 上市收盤檔查無，試抓櫃買歷史")+'</p>'
+    +'<p class="small muted">'+esc(sectorOf(code))+(_it0?" · "+esc(intraTag(_it0))+" "+fmt2(_it0.price)+"（"+signFmt(intraPct(_it0,s?s.pct:0),2)+"%）":s?" · 收盤 "+fmt2(s.close)+"（"+signFmt(s.pct,2)+"%）· 資料日 "+dateLabel(M.date):" · 上市收盤檔查無，試抓櫃買歷史")+'</p>'
     +'<div id="detailBody"><span class="spin"></span> 抓取近 13 個月日成交…</div>');
   loadHistory(code).then(function(bars){
     if(detail.code!==code)return;
@@ -1809,7 +1828,7 @@ function renderDetail(){
       return prev?(b.close-prev.close)/prev.close*100:NaN})};
   var last=bars[bars.length-1];
   var ma20=ma(bars,20)[bars.length-1],ma60=ma(bars,60)[bars.length-1];
-  var _intra=BACKEND.intraday[detail.code];if(_intra&&typeof _intra.price!=="number")_intra=null;
+  var _intra=intraOf(detail.code);
   var price=_intra?_intra.price:(s?s.close:last.close);
   var a=lv?adviceFor(price,lv):null;
   var riskPerShare=lv?Math.max(0.01,lv.buyHi-lv.stop):NaN;
@@ -1841,7 +1860,7 @@ function renderDetail(){
       +'<div class="row"><span class="sub">停損 / 目標 / 前10日高</span><b class="mono">'+fmt2(lv.stop)+" / "+fmt2(lv.target)+" / "+fmt2(lv.hi10)+"</b></div>"
       +'<div class="row"><span class="sub">MA20 / MA60（日K口徑）</span><b class="mono">'+fmt2(ma20)+" / "+fmt2(ma60)+"</b></div>"
       +'<div class="row"><span class="sub">部位試算（資金 '+fmt(state.settings.capital)+' · 1R '+state.settings.riskPct+'%）</span><b class="mono">約 '+fmt(lots)+' 張</b></div></div>':"")
-     +(_intra?'<p class="small"><span class="tag hold">盤中 '+esc(_intra.time||"")+'</span> 現價 <b class="mono">'+fmt2(_intra.price)+'</b>（'+signFmt(_intra.pct,2)+'%）· '+esc(_intra.price_source||"成交")+' · MIS 延遲數十秒至約 1 分鐘</p>':"")
+     +(_intra?'<p class="small"><span class="tag hold">'+esc(intraTag(_intra))+'</span> 現價 <b class="mono">'+fmt2(_intra.price)+'</b>（'+signFmt(intraPct(_intra,s?s.pct:0),2)+'%）· '+esc(_intra.price_source||"成交")+' · MIS 延遲數十秒至約 1 分鐘</p>':"")
     +(v?'<p class="small muted">估值：PE '+fmt(v.pe,1)+" · 殖利率 "+fmt(v.yield,2)+"% · PB "+fmt(v.pb,2)+"</p>":'<p class="small muted">估值：BWIBBU 查無此代號（可能上櫃）</p>')
     +((window.FIN&&FIN.loaded&&FIN.byCode[detail.code])?'<p class="small muted">基本面（'+esc(FIN.period)+'）：EPS '+(FIN.byCode[detail.code][0]!=null?fmt(FIN.byCode[detail.code][0],2):"—")+" · ROE "+(FIN.byCode[detail.code][1]!=null?fmt(FIN.byCode[detail.code][1],1)+"%":"—")+" · 累計營收 YoY "+(FIN.byCode[detail.code][2]!=null?signFmt(FIN.byCode[detail.code][2],1)+"%":"—")+" · 負債比 "+(FIN.byCode[detail.code][3]!=null?fmt(FIN.byCode[detail.code][3],1)+"%":"—")+"</p>":"")
     +'<h3 style="margin-top:14px">法人籌碼</h3><div>'+chipHtml+"</div>"
@@ -1914,14 +1933,16 @@ $("recordForm").addEventListener("submit",function(e){
 function renderPortfolio(){
   $("holdingList").innerHTML=state.holdings.length?state.holdings.map(function(h,i){
     var s=M.stocks[h.code];
-    return '<div class="row"><span><span class="name">'+esc(h.code)+" "+esc((s&&s.name)||h.name||"")+"</span>"+(h.sample?' <span class="tag sample">範例</span>':"")
-      +'<div class="sub">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):"")+(s?" · 現價 "+fmt2(s.close):"")+(h.note?" · "+esc(h.note):"")+'</div></span>'
+    var itH=intraOf(h.code);
+    return '<div class="row"><span><span class="name">'+esc(h.code)+" "+esc((s&&s.name)||h.name||"")+"</span>"+(h.sample?' <span class="tag sample">範例</span>':"")+(itH?' <span class="tag hold">'+esc(intraTag(itH))+"</span>":"")
+      +'<div class="sub">'+fmt(h.shares)+" 股"+(h.cost>0?" · 成本 "+fmt2(h.cost):"")+(itH?" · 現價 "+fmt2(itH.price):s?" · 現價 "+fmt2(s.close):"")+(h.note?" · "+esc(h.note):"")+'</div></span>'
       +'<span class="chips"><button type="button" data-stock="'+esc(h.code)+'">查看</button><button type="button" data-del-holding="'+i+'">刪除</button></span></div>';
   }).join(""):'<div class="muted small">尚無持股。</div>';
   $("watchList").innerHTML=state.watch.length?state.watch.map(function(w,i){
     var s=M.stocks[w.code];
-    return '<div class="row"><span><span class="name">'+esc(w.code)+" "+esc((s&&s.name)||w.name||"")+"</span>"+(w.sample?' <span class="tag sample">範例</span>':"")
-      +'<div class="sub">'+(s?"現價 "+fmt2(s.close)+" · "+signFmt(s.pct,2)+"%":"收盤檔查無")+(w.note?" · "+esc(w.note):"")+'</div></span>'
+    var itW=intraOf(w.code);
+    return '<div class="row"><span><span class="name">'+esc(w.code)+" "+esc((s&&s.name)||w.name||"")+"</span>"+(w.sample?' <span class="tag sample">範例</span>':"")+(itW?' <span class="tag hold">'+esc(intraTag(itW))+"</span>":"")
+      +'<div class="sub">'+(itW?"現價 "+fmt2(itW.price)+" · "+signFmt(intraPct(itW,s?s.pct:0),2)+"%":s?"現價 "+fmt2(s.close)+" · "+signFmt(s.pct,2)+"%":"收盤檔查無")+(w.note?" · "+esc(w.note):"")+'</div></span>'
       +'<span class="chips"><button type="button" data-stock="'+esc(w.code)+'">查看</button><button type="button" data-del-watch="'+i+'">刪除</button></span></div>';
   }).join(""):'<div class="muted small">尚無觀察股。</div>';
   var sf=$("settingsForm");
@@ -2065,21 +2086,52 @@ function renderBackendUI(msg){
     if(status)status.textContent="尚未設定後端網址：維持 GitHub Actions 排程快照＋證交所直抓＋本機紀錄。到「說明」頁填 API base URL 即可串聯。";
     return;
   }
-  if(pill)pill.textContent=BACKEND.online?"後端：已連線":"後端：連不上";
+  /* pill 由即時狀態（setIntraPill）擁有，health 不覆寫 */
   if(status&&msg)status.textContent=msg;
 }
 
-/* Always-visible intraday diagnostic: survives enhance.js failing to load,
-   so a stuck page shows WHERE it is stuck instead of silently showing close. */
-window.__intraDbg={ver:"20261222z15",enhance:false,last:"init",err:"",count:0,at:""};
+/* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
+   applied count) removed in z16 once live apply was verified; errors keep
+   only a short reason. MIS is delayed tens of seconds to ~1 minute. */
+window.__intraDbg={ver:"20261222z16",enhance:false,last:"init",err:"",count:0,at:""};
+function intraOf(code){
+  var it=BACKEND.intraday[code];
+  return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
+}
+function intraPct(it,fallback){
+  if(it&&typeof it.pct==="number"&&isFinite(it.pct))return it.pct;
+  if(it&&it.prev_close)return (it.price-it.prev_close)/it.prev_close*100;
+  return fallback;
+}
+function intraSession(){
+  var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
+  if(day===0||day===6)return "weekend";
+  if(mins<540)return "pre";
+  if(mins<810)return "open";
+  return "closed";
+}
+function intraHM(it){
+  var t=String((it&&it.time)||"");
+  var m=t.match(/(\d{1,2}):(\d{2})/);
+  return m?("0"+m[1]).slice(-2)+":"+m[2]:"";
+}
+/* Row label: 即時 HH:MM during session, 最後成交 HH:MM after 13:30. */
+function intraTag(it){
+  var hm=intraHM(it),ses=intraSession();
+  if(ses==="open")return "即時"+(hm?" "+hm:"");
+  if(ses==="closed")return "最後成交"+(hm?" "+hm:"");
+  return "今日"+(hm?" "+hm:"");
+}
+function intraPillText(){
+  var t00=intraOf("t00"),hm=t00?intraHM(t00):"",ses=intraSession();
+  if(ses==="open")return "即時 MIS"+(hm?" "+hm:"")+" 更新";
+  if(ses==="closed")return "今日最後成交"+(hm?" "+hm:"")+"（MIS）";
+  if(ses==="weekend")return "非交易日 · 收盤定版";
+  return "盤前 · 收盤定版";
+}
 function intraDebug(msg,err){
   var d=window.__intraDbg; if(msg)d.last=msg; if(err!=null)d.err=err;
   d.count=Object.keys(BACKEND.intraday||{}).length;
-  var el=document.getElementById("intraDebug"); if(!el)return;
-  var host=""; try{host=BACKEND.base?new URL(BACKEND.base).hostname:"(未設定)"}catch(_){host=BACKEND.base}
-  el.textContent="即時 "+d.ver+" · enhance "+(d.enhance?"✓":"✗未載入")
-    +" · 後端 "+host+" · 盤中 "+d.count+" 檔"
-    +(d.at?" · "+d.at:"")+" · "+d.last+(d.err?" · 錯誤:"+d.err:"");
 }
 window.__intraDebug=intraDebug;
 window.addEventListener("error",function(ev){
@@ -2116,10 +2168,15 @@ function inTradingWindow(){
   var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
   return day>=1&&day<=5&&mins>=510&&mins<=825; /* 08:30–13:45 */
 }
-var __intraExtra={};
+var __intraExtra={},__intraReqAt={};
 function requestIntraday(codes){
-  (codes||[]).forEach(function(c){if(c)__intraExtra[c]=1});
-  if(BACKEND.base&&BACKEND.online&&inTradingWindow())pollIntraday(true);
+  var want=[];
+  (codes||[]).forEach(function(c){
+    if(!c||intraOf(c))return;
+    if(Date.now()-(__intraReqAt[c]||0)<30000)return;
+    __intraReqAt[c]=Date.now();__intraExtra[c]=1;want.push(c);
+  });
+  if(want.length&&(BACKEND.base||DEFAULT_BACKEND))pollIntraday(true,want);
 }
 window.__requestIntraday=requestIntraday;
 function intradayCodes(){
@@ -2137,19 +2194,28 @@ function intradayCodes(){
   Object.keys(__intraExtra).forEach(add);
   return Object.values(codes).slice(0,118);
 }
-var __pollBusy=false,__pollQueued=false;
+var __pollBusy=false,__pollQueued=false,__pollQueuedOnly=null;
+window.__intraBulkDone=false;window.__intraOutsideDone=false;
 function setIntraPill(txt){var el=$("backendPill");if(el){el.hidden=false;el.textContent=txt;}}
-function pollIntraday(force){
-  if(!BACKEND.base&&!DEFAULT_BACKEND){setIntraPill("盤中：未連線");intraDebug("no-backend","");return}
-  if(!force&&!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
-  if(__pollBusy){__pollQueued=true;return}
+function pollIntraday(force,onlyCodes){
+  if(!BACKEND.base&&!DEFAULT_BACKEND){setIntraPill("即時：未連線");intraDebug("no-backend","");return}
+  /* Outside the polling window: one fetch on open (today's last trade),
+     then stop; explicit requests (search/detail/value/strategy) still
+     fetch their subset. In-session: 45s timer, unforced polls run. */
+  if(!force&&!inTradingWindow()&&window.__intraOutsideDone)return;
+  if(__pollBusy){__pollQueued=true;
+    if(onlyCodes)__pollQueuedOnly=(__pollQueuedOnly||[]).concat(onlyCodes);
+    return}
   __pollBusy=true;
-  if(inTradingWindow()&&!Object.keys(BACKEND.intraday).length)setIntraPill("盤中 MIS 連線中…");
+  if(!Object.keys(BACKEND.intraday).length)
+    setIntraPill(intraSession()==="closed"?"今日最後成交讀取中…":"即時 MIS 連線中…");
   /* MIS uncached can take 20-45s: split priority (index/watch/search)
      from bulk value codes, render after each, 60s timeout, and never
      mark backend offline just because MIS is slow. */
-  var all=[];try{all=intradayCodes();}catch(e){all=[];}
+  var all=[];try{all=onlyCodes?[]:intradayCodes();}catch(e){all=[];}
   var prio={};["tse:t00","otc:o00"].forEach(function(x){prio[x]=1});
+  if(onlyCodes)onlyCodes.forEach(function(c){
+    var st=M.stocks[c];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+c]=1;});
   if(detail&&detail.code){var ds=M.stocks[detail.code];
     prio[(ds&&ds.market==="上櫃"?"otc:":"tse:")+detail.code]=1;}
   Object.keys(__intraExtra).forEach(function(c){
@@ -2168,57 +2234,59 @@ function pollIntraday(force){
   batches=batches.filter(function(b){return b.length});
   var applied=0,batchDone=0,batchFailed=0,appliedSet={};
   function apply(d){
-    var got=0;
-    /* Robust parse + raw-shape diagnostic: applied 0 despite fetch done
-       means shape mismatch (items vs quotes, tse:t00 vs t00, price as
-       string/null). Accept every plausible shape and log what arrived. */
+    var got=0,stale=0,today=ymd(taipeiNow());
     var rawItems=Array.isArray(d)?d:(d&&(d.items||d.quotes||d.data||d.results))||[];
     if(!Array.isArray(rawItems))rawItems=Object.values(rawItems);
-    var f0=rawItems[0]||{};
-    var shape="resp keys="+(d&&typeof d==="object"?Object.keys(d).slice(0,6).join(","):"?")
-      +" items="+rawItems.length
-      +(rawItems.length?" first={"+Object.keys(f0).slice(0,8).join(",")
-        +" sym="+JSON.stringify(f0.symbol!=null?f0.symbol:(f0.code!=null?f0.code:f0.c))
-        +" price="+JSON.stringify(f0.price!=null?f0.price:(f0.z!=null?f0.z:f0.close))
-        +"("+typeof (f0.price!=null?f0.price:f0.z)+")}":"")
-      +" req="+(d&&d.requested)+" failChunks="+(d&&d.mis_failed_chunks);
-    window.__intraDbg.shape=shape;
     rawItems.forEach(function(it){
       if(!it||typeof it!=="object")return;
       var sym=String(it.symbol!=null?it.symbol:(it.code!=null?it.code:(it.c!=null?it.c:"")))
         .trim().replace(/^(tse|otc)[:_]/i,"").replace(/\.tw$/i,"");
       var px=it.price!=null?it.price:(it.z!=null?it.z:(it.close!=null?it.close:it.last));
       if(typeof px==="string")px=parseFloat(px.replace(/,/g,""));
+      /* Only today's quotes apply: after close this is today's last trade;
+         a stale (previous-day) quote must never pose as today's price.
+         Items without a date field (legacy shape) are accepted. */
+      var qd=String(it.date||"").replace(/\D/g,"").slice(0,8);
+      if(qd&&qd!==today){stale++;return;}
       if(sym&&typeof px==="number"&&isFinite(px)&&px>0){
         var norm=Object.assign({},it,{symbol:sym,price:px});
         if(typeof norm.pct==="string")norm.pct=parseFloat(norm.pct);
+        if(typeof norm.prev_close==="string")norm.prev_close=parseFloat(norm.prev_close);
+        if(typeof norm.change==="string")norm.change=parseFloat(norm.change);
         BACKEND.intraday[sym]=norm;got++;
         if(!appliedSet[sym]){appliedSet[sym]=1;applied++;}}});
-    BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
+    if(stale)window.__intraStale=stale;
+    BACKEND.intradayAt=(d&&d.fetched_at)||new Date().toISOString();
     var total=Object.keys(BACKEND.intraday).length;
-    BACKEND.intradayNote=total?"盤中 MIS "+total+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
-    if(got){BACKEND.online=true;var t00=BACKEND.intraday.t00;
-      setIntraPill("盤中 MIS "+(t00&&t00.time?t00.time:"")+" 更新");}
-    window.__intraDbg.at=new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
-    intraDebug("applied "+applied+" 檔（批次 "+batchDone+"/"+batches.length+"） "+(window.__intraDbg.shape||""),"");
+    BACKEND.intradayNote=total
+      ?(intraSession()==="open"
+        ?"即時 MIS "+(intraHM(intraOf("t00"))||"")+" 更新（延遲數十秒至約 1 分鐘）"
+        :intraSession()==="closed"
+          ?"今日最後成交 "+(intraHM(intraOf("t00"))||"")+"（MIS，延遲數十秒至約 1 分鐘）"
+          :"MIS 今日報價 "+(intraHM(intraOf("t00"))||""))
+      :(stale?"MIS 報價非今日，顯示收盤定版":"MIS 本次無成交價，顯示收盤定版");
+    if(got){BACKEND.online=true;setIntraPill(intraPillText());}
+    else if(stale&&!total)setIntraPill(intraSession()==="weekend"
+      ?"非交易日 · 收盤定版":"今日最後成交：無（收盤定版）");
+    intraDebug("applied "+applied,"");
     /* dispatch FIRST and isolate each render: one throwing renderer must
        never block the overview/value live update (previous failure mode) */
     try{document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}catch(e){}
-    if(M.date){[renderHoldings,renderWatch,renderPortfolio,renderCandidates].forEach(function(fn){try{fn();}catch(e){console.warn("intraday render",e);}});
+    if(M.date){try{renderAll();}catch(e){console.warn("intraday renderAll",e);}
+      [renderHoldings,renderWatch,renderPortfolio,renderCandidates].forEach(function(fn){try{fn();}catch(e){console.warn("intraday render",e);}});
+      try{if(typeof renderScreen==="function"&&CHIP.loaded)renderScreen(currentScreen);}catch(e){}
       try{if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();}catch(e){}}
     return got;
   }
   function fetchBatch(list,idx,retried){
     var path="/api/intraday?symbols="+encodeURIComponent(list.join(","));
-    var t0=Date.now(), tick=setInterval(function(){
-      intraDebug("fetching batch "+(idx+1)+"/"+batches.length+"（"+list.length+" 檔）已等 "
-        +Math.round((Date.now()-t0)/1000)+"s…","");},1000);
-    function doneTick(){clearInterval(tick)}
-    intraDebug("fetching batch "+(idx+1)+"/"+batches.length+"（"+list.length+" 檔）…","");
+    var t0=Date.now();
+    function doneTick(){}
+    intraDebug("fetching batch "+(idx+1)+"/"+batches.length,"");
     return apiFetch(path,null,idx===0?35000:40000).then(function(d){doneTick();
         var got=apply(d);
         if(!retried&&d.mis_failed_chunks&&got<list.length){
-          intraDebug("batch "+(idx+1)+" MIS 失敗，重試一次","");
+          intraDebug("batch "+(idx+1)+" retry","");
           return new Promise(function(r){setTimeout(r,1000)}).then(function(){return fetchBatch(list,idx,true)});
         }
         batchDone++;return got;}).catch(function(e){
@@ -2230,7 +2298,7 @@ function pollIntraday(force){
            SW/cache stall, or a stale saved apiBase host. */
         var altBase=DEFAULT_BACKEND||BACKEND.base;
         if(altBase){
-          intraDebug("batch "+(idx+1)+" 主路線失敗，改備援 /api/live 重試",
+          intraDebug("batch "+(idx+1)+" alt route",
             String(e&&e.message||e).slice(0,70));
           var altPath="/api/live?symbols="+encodeURIComponent(list.join(","))
             +"&_="+Date.now();
@@ -2253,8 +2321,9 @@ function pollIntraday(force){
       }).catch(function(e){
         doneTick();
         batchDone++;batchFailed++;
-        intraDebug("batch "+(idx+1)+" failed "+Math.round((Date.now()-t0)/1000)+"s（已套用 "+applied+" 檔）",String(e&&e.message||e).slice(0,110));
-        setIntraPill("盤中 MIS 失敗："+String(e&&e.message||e).slice(0,60));
+        intraDebug("batch "+(idx+1)+" failed",String(e&&e.message||e).slice(0,110));
+        if(!Object.keys(BACKEND.intraday).length)
+          setIntraPill("即時連線失敗，重試中");
         console.warn("intraday batch",idx,e);
         return 0;});
   }
@@ -2271,15 +2340,19 @@ function pollIntraday(force){
     return Promise.all([worker(),worker()]);
   }).then(function(){
     __pollBusy=false;
-    if(batchFailed&&!applied&&!Object.keys(BACKEND.intraday).length){
-      setIntraPill("盤中 MIS 重試中…");
+    if(!onlyCodes)window.__intraBulkDone=true;
+    if(!inTradingWindow())window.__intraOutsideDone=true;
+    if(batchFailed&&!applied&&!Object.keys(BACKEND.intraday).length
+       &&inTradingWindow()){
+      setIntraPill("即時連線失敗，重試中");
       setTimeout(function(){pollIntraday(true)},15000);
-    }else if(batchFailed){
-      intraDebug("done applied "+applied+" 檔，"+batchFailed+" 批次失敗下輪補","");
     }else{
-      intraDebug("done applied "+applied+" 檔","");
+      intraDebug("done applied "+applied,"");
+      if(Object.keys(BACKEND.intraday).length)setIntraPill(intraPillText());
     }
-    if(__pollQueued){__pollQueued=false;pollIntraday(true);}
+    if(__pollQueued){__pollQueued=false;
+      var q=__pollQueuedOnly;__pollQueuedOnly=null;
+      pollIntraday(true,q&&q.length?q:null);}
   }).catch(function(){__pollBusy=false;});
 }
 function ensureBackendTimer(){
@@ -2411,7 +2484,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z15",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z16",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2661,9 +2734,9 @@ $("refreshBtn").addEventListener("click",function(){
 $("marketState").textContent=marketStateText();
 renderPortfolio();renderRecords();renderIntl();
 probeBackend();
-if((BACKEND.base||DEFAULT_BACKEND)&&inTradingWindow())startIntradayPolling();
+if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z15"></script></body>
+<script src="enhance.js?v=20261222z16"></script></body>
 </html>
