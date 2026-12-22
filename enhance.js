@@ -585,7 +585,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22l。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22m。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -778,9 +778,10 @@ function renderValue(){
   mBtn.onclick=()=>{
     const open=multi.classList.toggle("open");mBtn.setAttribute("aria-expanded",open);
     if(open){const r=multi.getBoundingClientRect();
-      const w=Math.min(256,innerWidth-24);
-      panel.style.width=w+"px";
-      panel.style.left=Math.max(12-r.left,Math.min(0,innerWidth-12-w-r.left))+"px";}
+      const vw=document.documentElement.clientWidth;
+      const w=Math.min(256,Math.max(180,vw-24));
+      panel.style.width=w+"px";panel.style.right="auto";
+      panel.style.left=Math.max(12-r.left,Math.min(0,vw-12-w-r.left))+"px";}
   };
   if(!document.documentElement.dataset.vpOutside){document.documentElement.dataset.vpOutside="1";
     document.addEventListener("pointerdown",e=>{
@@ -1368,7 +1369,9 @@ function setHash(h){if(location.hash===h)return;hashGuard=true;
 function goTab(id){if(id==="about"){window.openSettings();setHash("#/settings");return;}
   const b=q(`nav.bottom button[data-tab="${id}"]`);if(b)b.click();}
 qa("nav.bottom button").forEach(b=>b.addEventListener("click",()=>setHash("#/"+b.dataset.tab)));
-document.addEventListener("click",e=>{const st=e.target.closest("[data-stock]");
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-compare],#compareBar"))return;
+  const st=e.target.closest("[data-stock]");
   if(st&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setHash("#/stock/"+st.dataset.stock);},true);
 function applyHash(){const h=location.hash.replace(/^#\/?/,"");
   if(!h)return;const[part,arg]=h.split("/");

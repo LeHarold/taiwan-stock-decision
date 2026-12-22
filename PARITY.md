@@ -137,3 +137,12 @@
 - P2：資料完整度指示＋新鮮度燈號（綠/黃/紅）；盤前/盤中結論文案；個股週K標籤（週）、MA 日K口徑、法人文案；距目標改「已高於目標 x%」＋-2.0% 封頂註明；計數口徑說明（通過＝隱藏＋候選池、成分顯示前30）；搜尋 Enter 開第一筆＋清除鈕＋涵蓋說明；設定返回鈕、token password 型別。
 - 新功能（公開版獨有，空間版尚無＝parity 差距）：到價/進買入區提醒（本機通知，頁面開啟時檢查）、價值比較表（2–3 檔）、個股詳情提醒捷徑（加入觀察鈕原有、狀態標示）、結論分享圖卡下載、新鮮度燈號、URL hash 深連結（#/tab、#/stock/代號、#/settings）、觀察股搜尋加入自動完成＋刪除復原 toast＋一鍵清除範例、回到頂部。
 - 仍差：提醒無推播伺服器（關瀏覽器不推）；潮汐小泡泡仍只標主要族群；地圖北部密集標籤仍部分略過；空間版未同步本輪功能。
+
+## 2026-12-22m 橫向溢出根因修正
+- 根因：.topin flex-wrap:nowrap＋標題/新鮮度 pill/主題/通知/立即更新全 nowrap，手機寬度超寬左右裁切；grid 1fr min-content 下限推擠；產業 panel left+right+width 過度約束；.bar-edge.bottom（z45）蓋住常駐底欄標籤與點擊。
+- 全域：box-sizing 全域、html/body overflow-x:clip、容器 width:100%/min-width:0、topin 改 wrap＋標題/新鮮度可縮 ellipsis、statusbar/search 全寬、grid 改 minmax(0,1fr)、toast/compare/backTop 視口夾擠。
+- 底欄：移除 bottom edge zone；nav 全寬＋safe-area 左右/下 padding、6 欄 minmax(0,1fr)、按鈕 flex column min-height 58、標籤完整在欄內不裁切不擋點擊。
+- 價值產業下拉：panel 單錨 left、寬 min(256px,100dvw-24px)、JS 清 right 並以 clientWidth 夾擠；全選/清除/完成三欄 minmax(0,1fr)、家數 flex:none 靠右，counts/clear/done 不再右溢出。
+- 潮汐控制列 wrap、重置視圖 min-width 84px nowrap 橫排，不再窄直字。
+- compare 點擊不再改 hash 到個股（hash 監聽先排除 [data-compare]/#compareBar；原 compare 的 stopPropagation 因註冊順序較晚擋不住先註冊的 hash 監聽）。
+- 資產版本 20261222m、SW cache v15。未 live 手機截圖複查（需瀏覽器實開）。
