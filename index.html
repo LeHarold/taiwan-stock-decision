@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z2"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2177,9 +2177,17 @@ function pwaHost(){
   return /(^|\.)github\.io$/.test(host)||host==="localhost"||host==="127.0.0.1";
 }
 var swRegistration=null;
+if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
+  var swReloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",function(){
+    if(swReloaded)return;swReloaded=true;
+    try{if(sessionStorage.getItem("tw-sw-reloaded"))return;
+      sessionStorage.setItem("tw-sw-reloaded","1");}catch(e){}
+    location.reload();});
+}
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z",{updateViaCache:"none"})
-    .then(function(reg){swRegistration=reg})
+  navigator.serviceWorker.register("sw.js?v=20261222z2",{updateViaCache:"none"})
+    .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
 var deferredInstall=window.__deferredInstall||null;
@@ -2362,6 +2370,7 @@ $("screenTabs").addEventListener("click",function(e){
   renderScreen(b.dataset.screen);
 });
 document.addEventListener("click",function(e){
+  if(e.target.closest&&e.target.closest("[data-barinfo]"))return; /* bar/score tap: sheet only, never open stock */
   var delH=e.target.closest("[data-del-holding]");
   if(delH){
     if(delH.dataset.confirm!=="1"){
@@ -2429,5 +2438,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z"></script></body>
+<script src="enhance.js?v=20261222z2"></script></body>
 </html>

@@ -967,3 +967,8 @@ body.barinfo-open{overflow:hidden}
 /* 2026-12-22z bar audit: breadth band ticks at 40/60, fill color = amt sign */
 #sectorRows .sr-bar{position:relative}
 #sectorRows .sr-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--panel);opacity:.9;z-index:2}
+
+/* 2026-12-22z2 score/bar tap targets: bigger hit area, above row content */
+.score-tap,.bar-tap{position:relative;z-index:2;touch-action:manipulation;pointer-events:auto}
+.score-tap{display:inline-block;padding:6px 8px;margin:-6px -8px;border-radius:8px}
+.cand-field b.score-tap{padding:8px;margin:-8px}

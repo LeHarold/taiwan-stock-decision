@@ -245,3 +245,4 @@
 - 族群廣度 bar：長度=廣度% 正確，但顏色編碼法人金額正負，說明區間色點卻用綠/黃/紅表廣度帶，兩套顏色打架（長綠 bar 對上高廣度紅點）。說明色點改中性灰並明示顏色=金額正負、長度=廣度，bar 加 40%/60% 白色邊界刻度。
 - 載入佔位 posbar 移除誤導漸層與 50% 假標記，改中性虛線軌。
 - 資產版本 20261222z、SW cache v28。JS 語法全過（enhance＋index 內嵌 5 段）；數值模擬驗證段寬合計 100%、標記落點與區間一致。live 瀏覽器驗證待父層實開（子代理無瀏覽器）。
+- 22z2 分數點按失效修正：live footer 仍 22x 證明瀏覽器拿到舊 enhance.js（分數點按是 22y 功能，舊版沒有），根因 Pages max-age=600＋SW/HTTP 快取。修：SW 對 navigate/js/css/html 改 cache:no-store 抓取、註冊後 reg.update()、新 SW 接管時一次性 reload（sessionStorage 防迴圈）。點按雙重防護：index 的 bubble click handler 與 hash capture handler 都先排除 [data-barinfo]，即使 enhance capture 失效也不會誤開個股；score-tap 加大命中區（padding 負 margin）、z-index/touch-action。資產 20261222z2、SW v29。

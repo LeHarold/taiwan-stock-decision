@@ -867,7 +867,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z2。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -1934,7 +1934,7 @@ function goTab(id){if(id==="about"){window.openSettings();setHash("#/settings");
   const b=q(`nav.bottom button[data-tab="${id}"]`);if(b)b.click();}
 qa("nav.bottom button").forEach(b=>b.addEventListener("click",()=>setHash("#/"+b.dataset.tab)));
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-compare],#compareBar"))return;
+  if(e.target.closest("[data-barinfo],[data-compare],#compareBar"))return;
   const st=e.target.closest("[data-stock]");
   if(st&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setHash("#/stock/"+st.dataset.stock);},true);
 function applyHash(){const h=location.hash.replace(/^#\/?/,"");

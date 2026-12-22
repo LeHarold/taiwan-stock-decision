@@ -5,7 +5,7 @@
    - 所有路徑相對 scope（GitHub Pages 子路徑 /taiwan-stock-decision/）。 */
 "use strict";
 
-var CACHE = "tw-decision-shell-v28-20261222z";
+var CACHE = "tw-decision-shell-v29-20261222z2";
 var SHELL = [
   "./",
   "./index.html",
@@ -55,7 +55,7 @@ self.addEventListener("fetch", function (event) {
   /* 頁面導覽：network-first（拿到最新版），離線時退回快取的 app shell */
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).then(function (resp) {
+      fetch(req,{cache:"no-store"}).then(function (resp) {
         var copy = resp.clone();
         caches.open(CACHE).then(function (cache) { cache.put("./index.html", copy); });
         return resp;
@@ -68,13 +68,13 @@ self.addEventListener("fetch", function (event) {
 
   /* 前端程式與頁面：network-first，避免舊版畫面被快取住 */
   if (/\.(js|css|html)$/.test(url.pathname)) {
-    event.respondWith(fetch(req).catch(function(){return caches.match(req,{ignoreSearch:true});}));
+    event.respondWith(fetch(req,{cache:"no-store"}).catch(function(){return caches.match(req,{ignoreSearch:true});}));
     return;
   }
   /* 其他同源靜態檔（icons / manifest）：cache-first，背景更新 */
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (cached) {
-      var network = fetch(req).then(function (resp) {
+      var network = fetch(req,{cache:"no-store"}).then(function (resp) {
         if (resp && resp.ok) {
           var copy = resp.clone();
           caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
