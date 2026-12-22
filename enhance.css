@@ -1196,3 +1196,28 @@ div.row[data-stock],div.row[data-sector]{cursor:pointer}
 .grade .grade-letter{display:inline-block;line-height:1;
   text-decoration:underline dotted;text-underline-offset:3px;
   text-decoration-thickness:1.5px}
+
+/* ===== z26 humanized UX: watch toggle, plan, reminders ===== */
+.watch-toggle{min-height:44px;font-weight:700}
+.watch-toggle.on{background:var(--accent,#b8860b);color:#fff;border-color:transparent}
+.watch-actions,.alert-presets,.alert-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.watch-actions .btn,.alert-presets .btn{min-height:44px;flex:1 1 auto}
+.watch-plan,.detail-plan,.alert-preview{display:block;margin-top:10px;padding:10px 12px;
+  border:1px solid var(--border,#ddd);border-radius:12px;background:var(--surface-muted,rgba(127,127,127,.06))}
+.plan-title{display:block;font-weight:800;margin-bottom:8px}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plan-cell{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px;border-radius:10px;
+  background:var(--surface,#fff);border:1px solid var(--border,#e5e5e5)}
+.plan-cell small{line-height:1.5;overflow-wrap:anywhere}
+.plan-cell b{font-size:1.15rem}
+.plan-cell.buy{border-top:4px solid #e05a6b}.plan-cell.sell{border-top:4px solid #2ebd85}
+.plan-cell.stop{border-top:4px solid #64748b}
+.plan-notes{display:block;margin-top:8px;line-height:1.6}
+.plan-notes ul{margin:2px 0 0;padding-left:18px}
+.alert-row{align-items:center;gap:8px;flex-wrap:wrap}
+.alert-actions{margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+@media(max-width:560px){.plan-grid{grid-template-columns:1fr}
+  .plan-cell{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+  .plan-cell small:last-child{flex:1 1 100%}}
