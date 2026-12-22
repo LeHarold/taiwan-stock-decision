@@ -4,7 +4,7 @@
    Watchlist/preferences stay in localStorage. Data gaps are labelled, never fabricated. */
 (function(){
 "use strict";
-window.__enhanceLoaded="20261222z20";
+window.__enhanceLoaded="20261222z21";
 if(window.__intraDbg){window.__intraDbg.enhance=true;if(window.__intraDebug)window.__intraDebug("enhance-loaded","");}
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
@@ -1003,7 +1003,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z20。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z21。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -2682,23 +2682,79 @@ scheduleGloss();
 })();
 
 
-/* --- z20: real price-rule backtest (strategy tab) + reminder re-arm --- */
+/* --- z21: backtest progress/parallel/timeout/partial (fixes >4min hang:
+   z20 fetched 10 stocks sequentially at 45s timeout each = up to 450s,
+   and used out-of-scope F/SF/esc2 helpers) + reminder re-arm --- */
 (function(){
+  const esc2=window.esc||(s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])));
+  const F=(n,d=0)=>(n!=null&&isFinite(Number(n)))?Number(n).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+  const SF=(n,d=2)=>{if(n==null||!isFinite(Number(n)))return"—";n=Number(n);
+    const v=Math.abs(n)<0.5*Math.pow(10,-d)?0:n;return(v>0?"+":"")+F(v,d);};
+  const CONC=3, PER_STOCK_MS=20000;
   function btCard(){return [...document.querySelectorAll("#tab-chip .card")].find(x=>/策略回測/.test(x.textContent));}
+  function statsHtml(st,partial){
+    const trades=[...st.trades].sort((a,b)=>a.exit<b.exit?-1:1);
+    let h="";
+    if(partial)h+=`<p class="small" style="margin:8px 0 4px"><b>部分結果</b>（已完成 ${st.done}/${st.total} 檔，其餘計算中，先看已完成部分）</p>`;
+    if(st.cancelled)h+=`<p class="small" style="margin:8px 0 4px"><b>已取消</b>，以下為取消前已完成 ${st.done}/${st.total} 檔的部分結果。</p>`;
+    if(trades.length){
+      const wins=trades.filter(t=>t.ret>0).length;
+      const avg=trades.reduce((a,t)=>a+t.ret,0)/trades.length;
+      let eq=1,peak=1,mdd=0;for(const t of trades){eq*=1+t.ret;peak=Math.max(peak,eq);mdd=Math.min(mdd,eq/peak-1);}
+      h+=`<div class="rows">
+        <div class="row"><span class="sub">樣本</span><b class="mono">${st.used} 檔 · ${trades.length} 筆 · ${st.from}～${st.to}</b></div>
+        <div class="row"><span class="sub">勝率 / 平均每筆（扣成本）</span><b class="mono">${F(wins/trades.length*100,1)}% / ${SF(avg*100,2)}%</b></div>
+        <div class="row"><span class="sub">累積（等權逐筆複利）/ 最大回撤</span><b class="mono">${SF((eq-1)*100,1)}% / ${F(mdd*100,1)}%</b></div></div>`;
+    }else if(!partial){
+      h+=`<p class="small muted">回測無交易樣本（已完成 ${st.done}/${st.total} 檔，成功 ${st.used} 檔），不造假。</p>`;
+    }else{
+      h+=`<p class="small muted">已完成部分尚無交易樣本，等待其餘股票…</p>`;
+    }
+    if(st.failures.length){
+      h+=`<p class="small" style="line-height:1.7;margin-top:8px"><b>未納入 ${st.failures.length} 檔</b>：`+
+        st.failures.map(f=>`${esc2(f.code)}（${esc2(f.err)}）`).join("、")+
+        `。其餘股票結果照常顯示；可再按一次執行重試（歷史有 30 分鐘快取，通常會變快）。</p>`;
+    }
+    if(!partial)h+=`<p class="small muted" style="line-height:1.7">規則：收盤進買入區（以當日前 60 日資料計算，無未來函數）當日收盤進場，跌破停損、達停利1或持有 20 日出場；成本含買賣手續費各 0.1425%＋證交稅 0.3%，未含滑價/漲跌停無法成交。限制：樣本是「今日」策略榜前 10 檔（存活者偏差）、法人歷史不足故未含法人條件、重疊持倉以逐筆複利近似。過去績效不代表未來，請勿據此下單。</p>`;
+    return h;
+  }
   async function runBacktest(btn,out){
-    btn.disabled=true;out.innerHTML='<p class="small muted">回測計算中：抓今日策略榜前 10 檔約 13 個月日K…</p>';
-    try{
-      let codes=[...document.querySelectorAll("#screenRows [data-stock]")].map(x=>x.dataset.stock).slice(0,10);
-      if(!codes.length)codes=["2330","2317","2454","2308","2412","2882","2891","2303","3711","2881"];
-      const trades=[];let from="",to="",used=0;
-      for(const code of codes){
-        const s=window.M&&M.stocks[code];
+    btn.disabled=true;
+    let codes=[...new Set([...document.querySelectorAll("#screenRows [data-stock]")].map(x=>x.dataset.stock))].slice(0,10);
+    if(!codes.length)codes=["2330","2317","2454","2308","2412","2882","2891","2303","3711","2881"];
+    const st={total:codes.length,done:0,used:0,trades:[],failures:[],from:"",to:"",cancelled:false};
+    const running=new Set(), t0=Date.now();
+    out.innerHTML=
+      `<div style="margin:4px 0 8px"><div style="height:10px;border-radius:6px;background:rgba(128,128,128,.25);overflow:hidden">`+
+      `<div id="btBar" style="height:100%;width:0%;background:#c98a1b;transition:width .3s"></div></div>`+
+      `<p class="small muted" id="btProg" style="margin:6px 0 0;line-height:1.6"></p>`+
+      `<button type="button" class="btn" id="btCancel" style="margin-top:6px">取消回測</button></div>`+
+      `<div id="btPartial"></div>`;
+    const bar=out.querySelector("#btBar"),prog=out.querySelector("#btProg"),
+          partialEl=out.querySelector("#btPartial"),cancelBtn=out.querySelector("#btCancel");
+    cancelBtn.onclick=()=>{st.cancelled=true;cancelBtn.disabled=true;cancelBtn.textContent="取消中（等進行中股票逾時/完成）…";draw();};
+    function draw(){
+      const sec=Math.round((Date.now()-t0)/1000);
+      if(bar)bar.style.width=Math.round(st.done/st.total*100)+"%";
+      if(prog)prog.textContent=
+        `回測進度 ${st.done}/${st.total} 檔（成功 ${st.used}、未納入 ${st.failures.length}）· 已等 ${sec} 秒`+
+        (running.size?` · 抓取中：${[...running].join("、")}（每檔逾時 ${PER_STOCK_MS/1000} 秒、${CONC} 檔平行）`:"")+
+        (st.cancelled?" · 已取消，不再抓新股票":"");
+      if(partialEl&&(st.done>0))partialEl.innerHTML=statsHtml(st,st.done<st.total&&!st.cancelled);
+    }
+    draw();
+    const timer=setInterval(draw,500);
+    async function one(code){
+      running.add(code);draw();
+      try{
+        const s=window.M&&M.stocks&&M.stocks[code];
         const market=s&&s.market==="上櫃"?"otc":"auto";
-        const d=await apiFetch("/api/history?code="+encodeURIComponent(code)+"&market="+market,null,45000).catch(()=>null);
+        const d=await apiFetch("/api/history?code="+encodeURIComponent(code)+"&market="+market,null,PER_STOCK_MS);
         const bars=d&&d.bars?d.bars.filter(b=>isFinite(b.close)):[];
-        if(bars.length<90)continue;used++;
-        from=!from||bars[0].date<from?bars[0].date:from;
-        to=bars[bars.length-1].date>to?bars[bars.length-1].date:to;
+        if(bars.length<90)throw new Error("歷史不足（"+bars.length+" 根）");
+        st.used++;
+        st.from=!st.from||bars[0].date<st.from?bars[0].date:st.from;
+        st.to=bars[bars.length-1].date>st.to?bars[bars.length-1].date:st.to;
         let pos=null;
         for(let i=60;i<bars.length;i++){
           const b=bars[i];
@@ -2706,7 +2762,7 @@ scheduleGloss();
             const held=i-pos.i;
             if(b.close<=pos.stop||b.close>=pos.tp||held>=20){
               const ret=(b.close*(1-0.001425-0.003))/(pos.entry*(1+0.001425))-1;
-              trades.push({code,date:pos.date,exit:b.date,ret,held});pos=null;
+              st.trades.push({code,date:pos.date,exit:b.date,ret,held});pos=null;
             }
           }else{
             const lv=levels(bars.slice(i-59,i+1));
@@ -2714,30 +2770,44 @@ scheduleGloss();
               pos={i,entry:b.close,date:b.date,stop:lv.stop,tp:lv.buyHi+(lv.buyHi-lv.stop)*1.5};
           }
         }
+      }catch(err){
+        st.failures.push({code,err:String(err&&err.message||err)});
+      }finally{
+        running.delete(code);st.done++;draw();
       }
-      if(!trades.length){out.innerHTML='<p class="small muted">回測無交易樣本（資料不足），不造假。</p>';return;}
-      trades.sort((a,b)=>a.exit<b.exit?-1:1);
-      const wins=trades.filter(t=>t.ret>0).length;
-      const avg=trades.reduce((a,t)=>a+t.ret,0)/trades.length;
-      let eq=1,peak=1,mdd=0;for(const t of trades){eq*=1+t.ret;peak=Math.max(peak,eq);mdd=Math.min(mdd,eq/peak-1);}
-      out.innerHTML=`<div class="rows">
-        <div class="row"><span class="sub">樣本</span><b class="mono">${used} 檔 · ${trades.length} 筆 · ${from}～${to}</b></div>
-        <div class="row"><span class="sub">勝率 / 平均每筆（扣成本）</span><b class="mono">${F(wins/trades.length*100,1)}% / ${SF(avg*100,2)}%</b></div>
-        <div class="row"><span class="sub">累積（等權逐筆複利）/ 最大回撤</span><b class="mono">${SF((eq-1)*100,1)}% / ${F(mdd*100,1)}%</b></div></div>
-        <p class="small muted" style="line-height:1.7">規則：收盤進買入區（以當日前 60 日資料計算，無未來函數）當日收盤進場，跌破停損、達停利1或持有 20 日出場；成本含買賣手續費各 0.1425%＋證交稅 0.3%，未含滑價/漲跌停無法成交。限制：樣本是「今日」策略榜前 10 檔（存活者偏差）、法人歷史不足故未含法人條件、重疊持倉以逐筆複利近似。過去績效不代表未來，請勿據此下單。</p>`;
-    }catch(err){out.innerHTML='<p class="small muted">回測失敗：'+esc2(String(err&&err.message||err))+'，請稍後重試。</p>';}
-    finally{btn.disabled=false;}
+    }
+    try{
+      let idx=0;
+      async function worker(){
+        while(idx<codes.length&&!st.cancelled){
+          const code=codes[idx++];await one(code);
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(CONC,codes.length)},worker));
+      clearInterval(timer);
+      const sec=Math.round((Date.now()-t0)/1000);
+      out.innerHTML=
+        `<p class="small muted" style="margin:4px 0 8px">回測${st.cancelled?"已取消":"完成"}：${st.done}/${st.total} 檔（成功 ${st.used}、未納入 ${st.failures.length}），耗時 ${sec} 秒。</p>`+
+        statsHtml(st,false);
+    }catch(err){
+      clearInterval(timer);
+      out.innerHTML='<p class="small muted">回測失敗：'+esc2(String(err&&err.message||err))+'，請稍後重試。</p>'+
+        (st.done?statsHtml(st,false):"");
+    }finally{btn.disabled=false;}
   }
   function inject(){
     const card=btCard();if(!card||card.querySelector("#btRun"))return;
-    const p=card.querySelector("p");if(p)p.innerHTML="以真實日K回測價格規則（買入區進場／停損／停利1／20 日出場，含手續費與證交稅）。法人條件因歷史明細不足未納入，樣本為今日策略榜（存活者偏差），結果僅供方法驗證、非績效保證。";
+    const p=card.querySelector("p");if(p)p.innerHTML="以真實日K回測價格規則（買入區進場／停損／停利1／20 日出場，含手續費與證交稅）。法人條件因歷史明細不足未納入，樣本為今日策略榜（存活者偏差），結果僅供方法驗證、非績效保證。執行時 3 檔平行抓取、每檔 20 秒逾時，有進度與部分結果，失敗股票會逐檔列明。";
     const btn=document.createElement("button");btn.type="button";btn.className="btn primary";btn.id="btRun";btn.textContent="執行回測（今日策略榜前 10 檔）";
     const out=document.createElement("div");out.id="btOut";out.style.marginTop="10px";
     btn.onclick=()=>runBacktest(btn,out);
     card.appendChild(btn);card.appendChild(out);
   }
   setInterval(inject,2000);inject();
-  /* reminders: re-arm triggered + check on visibility/intraday update */
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkAlerts();});
-  document.addEventListener("intraday",()=>checkAlerts());
+  /* reminders: re-arm triggered + check on visibility/intraday update.
+     checkAlerts lives in the main IIFE scope; guard so this block never
+     throws ReferenceError if it is not exposed globally. */
+  const recheck=()=>{if(typeof checkAlerts==="function")checkAlerts();};
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheck();});
+  document.addEventListener("intraday",recheck);
 })();
