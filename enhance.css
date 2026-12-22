@@ -733,3 +733,37 @@ html[data-theme=dark] .fresh-text .provisional{color:#e8b33c}
 
 #parityOverview .notice{background:var(--panel);border:1px solid var(--line)}
 #parityOverview .act{margin-top:28px}
+
+/* ===== 2026-12-22p sector labels/breadth/map/watch-sign/kicker ===== */
+/* tide axis ticks: halo so they stay readable on top of bubbles */
+text.axis-tick{paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:3.5px;
+  stroke-linejoin:round;pointer-events:none}
+html[data-theme=dark] text.axis-tick{stroke:rgba(10,13,19,.85)}
+line.axis-grid{stroke:#8b94a7;stroke-width:.6;opacity:.28;pointer-events:none}
+text.b-label{pointer-events:none}
+/* sector breadth rows: full-width grid, no dead middle */
+#sectorRows .sector-row{display:grid;align-items:center;gap:8px 18px;width:100%;
+  grid-template-columns:minmax(120px,1.1fr) minmax(140px,1.6fr) minmax(180px,1.8fr) minmax(96px,.8fr)}
+#sectorRows .sr-main{min-width:0}
+#sectorRows .sr-barwrap{display:flex;align-items:center;gap:8px;min-width:0}
+#sectorRows .sr-bar{flex:1 1 auto;height:10px;border-radius:999px;overflow:hidden;
+  background:rgba(139,148,167,.22);min-width:60px}
+#sectorRows .sr-bar i{display:block;height:100%;border-radius:999px}
+#sectorRows .sr-bar i.sr-pos{background:#f6465d}
+#sectorRows .sr-bar i.sr-neg{background:#2ebd85}
+#sectorRows .sr-barwrap small{flex:none;white-space:nowrap}
+#sectorRows .sr-meta{min-width:0}
+#sectorRows .sr-meta .sub{white-space:normal;overflow-wrap:anywhere}
+#sectorRows .sr-k{color:var(--muted);font-size:.78rem}
+#sectorRows .sr-amt{text-align:right;white-space:nowrap}
+@media(max-width:640px){
+  #sectorRows .sector-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+  #sectorRows .sr-main{grid-column:1}
+  #sectorRows .sr-amt{grid-column:2;grid-row:1}
+  #sectorRows .sr-barwrap{grid-column:1/-1}
+  #sectorRows .sr-meta{grid-column:1/-1}
+}
+/* map: taller frame so Taiwan fills it; labels above circles */
+.leaflet-map{height:min(72vh,640px);min-height:420px}
+@media(max-width:640px){.leaflet-map{height:62vh;min-height:380px}}
+.leaflet-marker-icon.map-label{z-index:1000!important}

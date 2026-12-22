@@ -11,6 +11,15 @@ const SF=(n,d=2)=>{if(n==null||!isFinite(Number(n)))return"—";n=Number(n);cons
 const YI=n=>(n!=null&&isFinite(Number(n)))?(n>0?"+":"")+F(n/1e8,Math.abs(n/1e8)>=100?0:1)+" 億":"—";
 const CL=n=>n>0?"up":n<0?"down":"muted";
 const hl=(t,k)=>`<mark class="hl-${k}">${t}</mark>`;
+/* Session wording decided once, at render time, from Taipei hour.
+   Static HTML ships a neutral kicker so no wrong-session text flashes. */
+function taipeiMinutes(){try{const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+  const g=t=>+(p.find(x=>x.type===t)||{}).value;return (g("hour")%24)*60+g("minute");}
+  catch(e){const d=new Date();return d.getHours()*60+d.getMinutes();}}
+function sessionKicker(){const m=taipeiMinutes();
+  return m<540?"盤前速覽 · 上一交易日結構結論"
+    :m<810?"盤中速覽 · 上一交易日定版結論"
+    :"收盤後 30 秒 · 今日結構結論";}
 
 /* theme + auto-hide bars */
 document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
@@ -457,7 +466,7 @@ function renderParity(){
   const watchAlerts=state.watch.filter(w=>CHIP.loaded&&Math.abs(streak(w.code))>=2).length;
   parity.innerHTML=`
   <section style="margin-top:6px"><div class="card conclusion-card">
-    <div class="kicker">收盤後 30 秒 · 今日結構結論 · ${dateLabel(M.date)} 收盤資料${temp.missing&&temp.missing.length?" · 溫度暫定（缺 "+temp.missing.length+" 項）":""}</div>
+    <div class="kicker">${sessionKicker()} · ${dateLabel(M.date)} 收盤資料${temp.missing&&temp.missing.length?" · 溫度暫定（缺 "+temp.missing.length+" 項）":""}</div>
     <p class="small muted">約 5 分鐘看完</p>
     <h2 class="conclusion">${temp.missing&&temp.missing.length?"暫定":""}${hl(verdict,vk)}（溫度 ${hl(temp.score+"/100",vk)}，${esc2(temp.label)}）：指數 <b class="${CL(idx.pct)}">${F(idx.value,0)}（${SF(idx.pct)}%）</b>，上漲 ${M.breadth?M.breadth.up+" 家":"—"}、下跌 ${M.breadth?M.breadth.down+" 家":"—"}；法人資金集中在<b>${esc2(topNames)}</b>；觀察名單有 ${hl(CHIP.loaded?watchAlerts+" 則提醒":"提醒計算中","warn")}（法人連買/連賣達 2 日）。</h2>
     <p class="discipline">紀律：<b>${temp.score>=80?"過熱不追高":temp.score<=35?"冰點分批觀察":"順勢但不追高"}</b>——只在買入區分批，超過追價上限就等；停損先寫好再進場。外資現貨買賣超 <b class="${CL(M.foreignNet)}">${YI(M.foreignNet)}</b>；外資台指期淨部位 ${window.TAIFEX&&isFinite(TAIFEX.futNet)?F(TAIFEX.futNet)+" 口":"缺口"}${window.TAIFEX&&TAIFEX.futDate?"（"+dateLabel(String(TAIFEX.futDate).replace(/-/g,""))+"）":""}；融資變化 ${isFinite(M.marginChg)?YI(M.marginChg):"尚未公布"}。</p>
@@ -590,7 +599,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22o。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22p。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -899,7 +908,7 @@ async function renderWatchParity(){
     <span class="cand-main"><span class="cand-head"><span class="cand-title"><span class="name">${x.w.code} ${esc2(x.s.name)}</span>
     ${x.w.sample?'<span class="tag sample">範例</span>':""}
     ${x.streak>=2?`<span class="tag buy">連買 ${x.streak} 日</span>`:x.streak<=-2?`<span class="tag sell">連賣 ${-x.streak} 日</span>`:""}
-    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl(x.lv&&x.s.close<x.lv.buyLo?"低於買入區":"在買入區內","bull"):"距買入區上緣 "+F(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
+    <div class="sub">${isFinite(x.dist)?(x.dist<=0?hl(x.lv&&x.s.close<x.lv.buyLo?"低於買入區":"在買入區內","bull"):"距買入區上緣 "+SF(x.dist,1)+"%"):"買入區計算中"}${(()=>{const v=M.valuation[x.w.code],f=finOf(x.w.code),mc=mcapOf(x.w.code,x.s.close);
       const bits=[];if(v&&v.pe>0)bits.push("PE "+F(v.pe,1));if(v)bits.push("殖利率 "+F(v.yield,1)+"%");
       if(f&&f.roe!=null)bits.push("ROE "+F(f.roe,1)+"%");if(mc)bits.push("市值 "+F(mc/1e8,0)+" 億");
       return bits.length?" · "+bits.join(" · "):"";})()}</div></span>
@@ -962,7 +971,9 @@ const CURATED=[
 const CITY={台北:[468,92],新北:[452,108],基隆:[492,78],桃園:[430,128],新竹:[408,168],苗栗:[392,205],
  台中:[372,258],雲林:[348,345],台南:[338,428],高雄:[352,478],其他:[400,300]};
 const IND_COLOR={"半導體":"#f6465d","電腦週邊":"#4c8dff","電子零組件":"#f0b90b","金融保險":"#2ebd85",
- "通信網路":"#b388ff","光電":"#ff8a5c","航運":"#38bdf8","塑膠":"#a3e635"};
+ "通信網路":"#b388ff","光電":"#ff8a5c","航運":"#38bdf8","塑膠":"#a3e635","其他電子":"#f472b6",
+ "運動休閒":"#34d399","鋼鐵":"#94a3b8","食品":"#fbbf24","貿易百貨":"#a78bfa","汽車":"#60a5fa",
+ "紡織":"#e879f9","油電燃氣":"#fb923c","水泥":"#a8a29e"};
 let mapSel=null,mapZoom=1;
 function mapCompanies(){
   const cur=CURATED.map(c=>({code:c[0],name:c[1],industry:c[2],city:c[3],sup:c[4],cus:c[5],curated:true,
@@ -983,7 +994,7 @@ function renderMapSvg(){
     (!kw||c.code.includes(kw)||c.name.toLowerCase().includes(kw)||
      c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw))));
   const jitter={};
-  const dots=list.map((c,i)=>{
+  const dots=list.filter(c=>c.curated).map((c,i)=>{
     const base=CITY[c.city]||CITY["其他"];const n=jitter[c.city]=(jitter[c.city]||0)+1;
     const x=base[0]+((n*37)%70)-35,y=base[1]+((n*53)%60)-30;
     const r=c.curated?13:8;
@@ -1004,7 +1015,7 @@ function renderMapSvg(){
   }
   box.innerHTML=`<div class="zoomctl"><button type="button" class="btn" id="mapZoomOut">－</button>
     <b>${Math.round(mapZoom*100)}%</b><button type="button" class="btn" id="mapZoomIn">＋</button>
-    <span class="small muted">藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈為 ${CURATED.length} 家手工整理，其餘標資料不足</span></div>
+    <span class="small muted">藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈為 ${CURATED.length} 家手工整理（總部城市已知，畫在圖上）；補齊名單總部未建檔，只列下方清單、不畫假位置</span></div>
   <div class="mapwrap"><svg viewBox="0 0 820 560" style="transform:scale(${mapZoom});transform-origin:top left">
     <defs><marker id="ahB" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#38bdf8"/></marker>
     <marker id="ahO" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#fb923c"/></marker></defs>
@@ -1013,7 +1024,7 @@ function renderMapSvg(){
   q("#mapZoomIn").onclick=()=>{mapZoom=Math.min(2.5,mapZoom+0.25);renderMap();};
   q("#mapZoomOut").onclick=()=>{mapZoom=Math.max(0.6,mapZoom-0.25);renderMap();};
   box.querySelectorAll("[data-map]").forEach(d=>d.onclick=()=>selectMap(d.dataset.map,all));
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋補齊至 100；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
+  q("#mapListNote").textContent=`顯示 ${list.length} 家（圖上 ${list.filter(c=>c.curated).length} 家手工供應鏈、總部城市已知；補齊至 100 家總部未建檔只列清單；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
     <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
@@ -1094,7 +1105,7 @@ function jitterLL(c,i){const b=CITY_LL[c.city]||CITY_LL["其他"];
   if(citySeq[c.code]==null)citySeq[c.code]={city:c.city,n:Object.values(citySeq).filter(v=>v.city===c.city).length};
   const n=citySeq[c.code].n,a=n*2.399963,r=Math.min(0.03,0.008+0.006*Math.sqrt(n));
   return [b[0]+Math.sin(a)*r,b[1]+Math.cos(a)*r*1.25];}
-async function renderMap(){
+async function renderMap(opts){
   const box=q("#mapBox");if(!box||!window.M||!M.date)return;
   const all=mapCompanies();ensureMapMulti(all);
   const kw=q("#mapSearch").value.trim().toLowerCase();
@@ -1104,13 +1115,18 @@ async function renderMap(){
   const ok=await loadLeaflet();
   if(!ok){renderMapSvg();return;}
   if(!q("#leafletMap")){
-    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理，其餘標資料不足；大圓＝手工、小圓＝補齊（總部未知不標籤）</span><div class="map-legend">${Object.entries(IND_COLOR).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i style="background:#94a3b8"></i>其他</span></div></div>
+    box.innerHTML=`<div class="zoomctl"><span class="small muted">開源地圖 Leaflet＋OpenStreetMap · 藍箭頭＝供應商→公司，橘箭頭＝公司→客戶；供應鏈 ${CURATED.length} 家手工整理（總部城市已知，畫在圖上，放大顯示更多標籤）；補齊至 100 家總部未建檔，只列下方清單、不畫假位置</span><div class="map-legend">${Object.entries(IND_COLOR).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i style="background:#94a3b8"></i>其他</span></div></div>
       <div id="leafletMap" class="leaflet-map" role="application" aria-label="產業地圖"></div>`;
     leafletMap=null;
   }
   const dark=document.documentElement.dataset.theme==="dark";
   if(!leafletMap){
-    leafletMap=L.map("leafletMap",{scrollWheelZoom:true,minZoom:6,maxBounds:[[20.5,118.5],[26.5,123.5]]}).setView([23.8,120.9],7);
+    leafletMap=L.map("leafletMap",{scrollWheelZoom:true,minZoom:7,maxBounds:[[20.8,118.8],[26.2,123.2]]});
+    /* initial view: Taiwan is the subject, not 1/10 of the frame */
+    leafletMap.fitBounds([[21.85,119.95],[25.35,122.1]],{padding:[8,8]});
+    let zoomT=null;
+    leafletMap.on("zoomend moveend",()=>{clearTimeout(zoomT);
+      zoomT=setTimeout(()=>renderMap({keepView:true}),200);});
     const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19,noWrap:true});
     document.getElementById("leafletMap").classList.toggle("tiles-dark",dark);
@@ -1132,46 +1148,65 @@ async function renderMap(){
     L.marker(from,{interactive:false,icon:L.divIcon({className:"map-region",
       html:esc2(label),iconSize:null})}).addTo(leafletLayer);
   };
-  if(sel&&selLL){
+  if(sel&&sel.curated&&selLL){
     const edge=ll=>[Math.max(21.8,Math.min(25.4,ll[0])),Math.max(119.8,Math.min(122.2,ll[1]))];
     sel.sup.forEach(x=>arrow(edge(REGION_LL[x[1]]||REGION_LL["台灣"]),selLL,"#0284c7",x[0]+"（"+x[1]+"）"));
     sel.cus.forEach(x=>arrow(selLL,edge(REGION_LL[x[1]]||REGION_LL["台灣"]),"#ea580c",x[0]+"（"+x[1]+"）"));
   }
-  const placedLabels=[];
-  const labelOrder=list.slice().sort((a,b)=>
-    ((mapSel===b.code)-(mapSel===a.code))||((b.curated?1:0)-(a.curated?1:0))||
+  /* Only companies with a known HQ city are plotted. The 52 fill-in
+     companies have no HQ data; drawing them jittered around a fake
+     "其他" point put meaningless grey circles on the map. They stay in
+     the list below (search/filter still find them). */
+  const plotted=list.filter(c=>c.curated);
+  const labelOrder=plotted.slice().sort((a,b)=>
+    ((mapSel===b.code)-(mapSel===a.code))||
     (((b.s&&b.s.amount)||0)-((a.s&&a.s.amount)||0)));
-  const labelOk=new Set();
+  /* Pixel-space label collision: try right, left, above, below the dot;
+     more labels appear as you zoom in. Selected always labelled. */
+  const placedBoxes=[];const labelAt=new Map();
   labelOrder.forEach(c=>{
-    if(!(c.curated||mapSel===c.code))return;
     const ll=jitterLL(c,all.indexOf(c));
-    const clash=placedLabels.some(p=>Math.abs(p[0]-ll[0])<0.20&&Math.abs(p[1]-ll[1])<0.30);
-    if(!clash||mapSel===c.code){placedLabels.push(ll);labelOk.add(c.code);}
+    let pt;try{pt=leafletMap.latLngToContainerPoint(ll);}catch(e){pt={x:0,y:0};}
+    const w=c.name.length*11+14,h=18;
+    const cands=[{x:pt.x+11,y:pt.y-h/2,ax:-11,ay:9},
+      {x:pt.x-11-w,y:pt.y-h/2,ax:w+11,ay:9},
+      {x:pt.x-w/2,y:pt.y-11-h,ax:w/2,ay:h+11},
+      {x:pt.x-w/2,y:pt.y+11,ax:w/2,ay:-11}];
+    const size=leafletMap.getSize();
+    const pick=cands.find(cd=>cd.x>=0&&cd.y>=0&&cd.x+w<=size.x&&cd.y+h<=size.y
+      &&!placedBoxes.some(p=>cd.x<p.x+p.w&&cd.x+w>p.x&&cd.y<p.y+p.h&&cd.y+h>p.y));
+    if(pick||mapSel===c.code){
+      const cd=pick||cands[0];
+      placedBoxes.push({x:cd.x,y:cd.y,w,h});
+      labelAt.set(c.code,cd);
+    }
   });
-  list.forEach((c,i)=>{
+  plotted.forEach(c=>{
     const ll=jitterLL(c,all.indexOf(c));
-    const r=c.curated?8:5;
-    const m=L.circleMarker(ll,{radius:r,color:"#fff",weight:1.5,
+    const m=L.circleMarker(ll,{radius:8,color:"#fff",weight:1.5,
       fillColor:IND_COLOR[c.industry]||"#94a3b8",
-      fillOpacity:mapSel===c.code?1:.78}).addTo(leafletLayer);
-    m.bindTooltip(`${c.code} ${c.name} · ${c.industry}`,{direction:"top"});
+      fillOpacity:mapSel===c.code?1:.82}).addTo(leafletLayer);
+    m.bindTooltip(`${c.code} ${c.name} · ${c.industry} · 總部${c.city}`,{direction:"top"});
     m.on("click",()=>{selectMap(c.code,all);});
     L.circleMarker(ll,{radius:16,opacity:0,fillOpacity:0}).addTo(leafletLayer)
       .on("click",()=>selectMap(c.code,all));
-    if(labelOk.has(c.code)){
-      L.marker(ll,{interactive:false,icon:L.divIcon({className:"map-label",
-        html:esc2(c.name),iconSize:null,iconAnchor:[-8,7]})}).addTo(leafletLayer);
+    const cd=labelAt.get(c.code);
+    if(cd&&mapSel!==c.code){
+      L.marker(ll,{interactive:false,zIndexOffset:1000,
+        icon:L.divIcon({className:"map-label",
+        html:esc2(c.name),iconSize:null,iconAnchor:[cd.ax,cd.ay]})}).addTo(leafletLayer);
     }
   });
   setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
-  q("#mapListNote").textContent=`顯示 ${list.length} 家（手工供應鏈 ${CURATED.length} 家＋補齊至 100；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
+  q("#mapListNote").textContent=`顯示 ${list.length} 家（圖上 ${list.filter(c=>c.curated).length} 家手工供應鏈、總部城市已知；補齊至 100 家總部未建檔只列清單；${window.FIN.loaded?"名單依市值（收盤×已發行股數）補齊":"財報載入前以成交金額補齊"}）`;
   q("#mapRows").innerHTML=list.map(c=>`<button type="button" class="row" data-maprow="${c.code}">
     <span><span class="name">${c.code} ${esc2(c.name)}</span> <span class="tag">${esc2(c.industry)}</span>
     <div class="sub">總部 ${c.city}${c.curated?"":" · 供應鏈資料不足"}</div></span>
     <span style="text-align:right">${c.s?`<b class="mono">${F(c.s.close,2)}</b><div class="mono small ${CL(c.s.pct)}">${SF(c.s.pct)}%</div>`:"—"}</span></button>`).join("");
   q("#mapRows").querySelectorAll("[data-maprow]").forEach(b=>b.onclick=()=>selectMap(b.dataset.maprow,all));
   if(sel){showMapInfo(sel);
-leafletMap.flyTo(selLL,8); /* overseas = edge labels, never fitBounds world */
+    if(sel.curated&&!(opts&&opts.keepView))
+      leafletMap.flyTo(selLL,Math.max(leafletMap.getZoom(),8)); /* overseas = edge labels, never fitBounds world */
     L.marker(selLL,{interactive:false,icon:L.divIcon({className:"map-selected",
       html:esc2(sel.code+" "+sel.name),iconSize:null})}).addTo(leafletLayer);
   }
@@ -1187,27 +1222,41 @@ function enhanceTide(){
     const ctl=document.createElement("div");ctl.id="tideZoomCtl";ctl.className="zoomctl";
     ctl.innerHTML=`<button type="button" class="btn" id="tideOut">－</button><b id="tidePct">100%</b>
       <button type="button" class="btn" id="tideIn">＋</button>
-      <span class="small muted">圖上只標主要族群（名＋法人金額＋漲跌%）；全部族群看下方排序清單</span>`;
+      <span class="small muted">圖上標主要族群（名＋法人金額＋漲跌%；寬螢幕前 10 大、手機前 8 大）；全部族群看下方排序清單</span>`;
     card.parentNode.insertBefore(ctl,card);
-    q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();};
-    q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();};
+    q("#tideIn").onclick=()=>{tideZoom=Math.min(4,tideZoom+0.5);applyTideZoom();enhanceTide();};
+    q("#tideOut").onclick=()=>{tideZoom=Math.max(1,tideZoom-0.5);applyTideZoom();enhanceTide();};
   }
   applyTideZoom();
   const secs=(window.CHIP&&CHIP.sectors)||[];
+  if(!secs.length)return;
   tideBusy=true;
-  /* Collision spread: bubbles sharing the centre are pushed apart with
-     a spring back to their data position, so labels have room. Base
-     positions come from the draw step; dataset.wx/wy remember what we
-     last wrote so a redraw/replay (new base) is not mistaken for drift. */
   const vb=(svg.getAttribute("viewBox")||"0 0 560 520").split(/\s+/).map(Number);
   const VW=vb[2]||560,VH=vb[3]||520;
+  /* Font sizes in SVG units, scaled so the rendered label stays readable
+     on a phone (svg ~350px wide) without ballooning on desktop. */
+  const renderW=svg.clientWidth||Math.min(card.clientWidth||560,760);
+  const scale=Math.max(0.4,renderW/VW);
+  const nameFs=Math.min(17,Math.max(13,11/scale));
+  const subFs=nameFs*0.84;
   const bubbles=[...svg.querySelectorAll("circle.bub")].map(c=>{
     let cx=+c.getAttribute("cx"),cy=+c.getAttribute("cy");
     if(c.dataset.wx===undefined||Math.abs(cx-+c.dataset.wx)>0.6
         ||Math.abs(cy-+c.dataset.wy)>0.6){c.dataset.ox=cx;c.dataset.oy=cy;}
-    return{c,name:c.getAttribute("data-sector"),r:+c.getAttribute("r"),
+    const name=c.getAttribute("data-sector");
+    const g=secs.find(x=>x.name===name);
+    return{c,name,g,r:+c.getAttribute("r"),
       x:+c.dataset.ox,y:+c.dataset.oy,ox:+c.dataset.ox,oy:+c.dataset.oy};
-  });
+  }).filter(b=>b.g);
+  /* Major sectors = top 10 by bubble size (成交金額), top 8 on narrow
+     screens where 10 full labels cannot fit without overlap. Every major
+     bubble carries name + 法人金額 (signed 億) + 漲跌%; the rest get a
+     name-only label only where it fits without clashing. */
+  const majorN=renderW<480?8:10;
+  const major=new Set(bubbles.slice().sort((a,b)=>b.r-a.r).slice(0,majorN).map(b=>b.name));
+  bubbles.forEach(b=>{b.major=major.has(b.name);});
+  /* Bubbles: mild circle collision spread, spring to data position,
+     centres stay in their data quadrant. */
   for(let it=0;it<90;it++){
     for(let i=0;i<bubbles.length;i++)for(let j=i+1;j<bubbles.length;j++){
       const a=bubbles[i],b=bubbles[j];
@@ -1226,42 +1275,65 @@ function enhanceTide(){
   bubbles.forEach(b=>{b.c.setAttribute("cx",b.x.toFixed(1));
     b.c.setAttribute("cy",b.y.toFixed(1));
     b.c.dataset.wx=b.x.toFixed(1);b.c.dataset.wy=b.y.toFixed(1);});
-  const posByName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
-  /* Label only the top sectors (by bubble size); the sorted list below
-     is the primary read for the rest. Greedy collision skip, leader
-     line for name-only labels offset above the bubble. */
-  const items=[...svg.querySelectorAll("text.b-label")].map(t=>{
-    const name=t.getAttribute("data-sector-label");
-    const g=secs.find(x=>x.name===name);
-    const b=posByName[name];
-    return {t,name,g,r:b?b.r:0,cx:b?b.x:+t.getAttribute("x"),
-      cy:b?b.y:+t.getAttribute("y")};
-  }).filter(x=>x.g).sort((a,b)=>b.r-a.r);
-  const placed=[];const leaders=[];let labelled=0;
-  items.forEach(({t,name,g,r,cx,cy})=>{
-    const tier=r>=32?3:r>=24?2:r>=17?1:0;
-    const w=Math.max(name.length*17,80),h=tier===3?50:tier===2?36:20;
-    const ly=tier===1?cy-r-10:cy;
-    const box={x1:cx-w/2,x2:cx+w/2,y1:ly-h/2,y2:ly+h/2};
-    const clash=tier===0||labelled>=10
-      ||placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
-    const sig=[name,g.amt,g.pct,g.buy,cx.toFixed(0),cy.toFixed(0),tier,clash?0:1].join("|");
-    if(t.dataset.sig!==sig){
-      t.dataset.sig=sig;
-      t.style.display=clash?"none":"";
-      if(!clash){
-        t.setAttribute("x",cx);t.setAttribute("y",ly);
-        t.innerHTML=tier===1?`<tspan x="${cx}" dy="4">${esc2(name)}</tspan>`
-          :tier===2?`<tspan x="${cx}" dy="-5">${esc2(name)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="15">${YI(g.amt)}</tspan>`
-          :`<tspan x="${cx}" dy="-14">${esc2(name)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="16">${YI(g.amt)}</tspan>
-            <tspan class="b-sub" x="${cx}" dy="14">${SF(g.pct,1)}% · ${g.buy}/${g.total} 買</tspan>`;
+  /* Major labels: force layout on label boxes, spring to the bubble
+     centre, offset capped so the text stays on/over its bubble. */
+  const labels=bubbles.filter(b=>b.major).map(b=>{
+    const w=Math.max(b.name.length*nameFs*1.04,
+      YI(b.g.amt).length*subFs*0.60,(SF(b.g.pct,1)+"%").length*subFs*0.60)+10;
+    return{b,x:b.x,y:b.y,hw:w/2+3,hh:(nameFs+2*subFs+12)/2};});
+  for(let it=0;it<500;it++){
+    for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){
+      const a=labels[i],b=labels[j];
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const ox=a.hw+b.hw+4-Math.abs(dx),oy=a.hh+b.hh+4-Math.abs(dy);
+      if(ox>0&&oy>0){
+        if(ox<oy){const p=ox/2*(dx<0?-1:1);a.x-=p;b.x+=p;}
+        else{const p=oy/2*(dy<0?-1:1);a.y-=p;b.y+=p;}
       }
     }
-    if(!clash){labelled++;placed.push(box);
-      if(tier===1)leaders.push(`<line class="b-leader" x1="${cx}" y1="${ly+6}" x2="${cx}" y2="${cy-r+2}"/>`);}
+    labels.forEach(l=>{l.x+=(l.b.x-l.x)*0.02;l.y+=(l.b.y-l.y)*0.02;
+      const dx=l.x-l.b.x,dy=l.y-l.b.y,d=Math.hypot(dx,dy);
+      const mx=Math.max(14,l.b.r*1.5);
+      if(d>mx){l.x=l.b.x+dx/d*mx;l.y=l.b.y+dy/d*mx;}
+      l.x=Math.max(l.hw,Math.min(VW-l.hw,l.x));
+      l.y=Math.max(l.hh,Math.min(VH-l.hh,l.y));});
+  }
+  const labelPos=Object.fromEntries(labels.map(l=>[l.b.name,l]));
+  const byName=Object.fromEntries(bubbles.map(b=>[b.name,b]));
+  const placed=labels.map(l=>({x1:l.x-l.hw,x2:l.x+l.hw,y1:l.y-l.hh,y2:l.y+l.hh}));
+  const leaders=[];
+  [...svg.querySelectorAll("text.b-label")].forEach(t=>{
+    const name=t.getAttribute("data-sector-label");
+    const b=byName[name];if(!b)return;
+    const g=b.g;let show=true,html="",lx=b.x,ly=b.y;
+    if(b.major){
+      const l=labelPos[name];lx=l.x;ly=l.y;
+      html=`<tspan x="${lx.toFixed(1)}" dy="${(-subFs*0.95).toFixed(1)}" style="font-size:${nameFs.toFixed(1)}px">${esc2(name)}</tspan>`
+        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${YI(g.amt)}</tspan>`
+        +`<tspan class="b-sub" x="${lx.toFixed(1)}" dy="${(subFs*1.18).toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${SF(g.pct,1)}%</tspan>`;
+      if(Math.hypot(lx-b.x,ly-b.y)>b.r)
+        leaders.push(`<line class="b-leader" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`);
+    }else{
+      const w=name.length*subFs*1.04+6,h=subFs+6;
+      ly=b.r>=16?b.y+subFs*0.35:b.y-b.r-7;
+      const box={x1:b.x-w/2,x2:b.x+w/2,y1:ly-h/2,y2:ly+h/2};
+      show=box.x1>2&&box.x2<VW-2&&box.y1>2&&box.y2<VH-2
+        &&!placed.some(p=>box.x1<p.x2&&box.x2>p.x1&&box.y1<p.y2&&box.y2>p.y1);
+      if(show){placed.push(box);
+        html=`<tspan x="${b.x.toFixed(1)}" style="font-size:${subFs.toFixed(1)}px">${esc2(name)}</tspan>`;
+        if(b.r<16)leaders.push(`<line class="b-leader" x1="${b.x.toFixed(1)}" y1="${(ly+4).toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${(b.y-b.r+2).toFixed(1)}"/>`);}
+    }
+    const sig=[name,g.amt,g.pct,lx.toFixed(0),ly.toFixed(0),
+      nameFs.toFixed(1),b.major?1:0,show?1:0].join("|");
+    if(t.dataset.sig!==sig){
+      t.dataset.sig=sig;
+      t.style.display=show?"":"none";
+      if(show){t.setAttribute("x",lx.toFixed(1));t.setAttribute("y",ly.toFixed(1));
+        t.innerHTML=html;}
+    }
   });
+  /* axis ticks on top of bubbles (halo in CSS), never buried */
+  svg.querySelectorAll("text.axis-tick").forEach(t=>svg.appendChild(t));
   let lg=svg.querySelector("g.b-leaders");
   const leaderHtml=leaders.join("");
   if(!lg){lg=document.createElementNS("http://www.w3.org/2000/svg","g");
@@ -1278,6 +1350,8 @@ function applyTideZoom(){
 }
 new MutationObserver(()=>{clearTimeout(window._tideT);window._tideT=setTimeout(enhanceTide,350);})
   .observe(q("#bubbleCard"),{childList:true,subtree:true,attributes:true,attributeFilter:["x","y"]});
+addEventListener("resize",()=>{clearTimeout(window._tideR);
+  window._tideR=setTimeout(enhanceTide,250);});
 
 /* ---------- Detail: price bar + forecast/backtest ---------- */
 let detailBusy=false;
@@ -1418,7 +1492,6 @@ setTimeout(applyHash,800);
 /* --- data freshness traffic light + completeness (header) --- */
 const freshEl=document.createElement("span");freshEl.id="freshLight";freshEl.className="pill";
 freshEl.title="資料完整度";const topin=q(".topin");if(topin)topin.appendChild(freshEl);
-function taipeiHour(){try{return +new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei",hour:"numeric",hour12:false});}catch(e){return new Date().getHours();}}
 function updateFresh(){if(!window.M||!M.date){freshEl.textContent="● 載入中";freshEl.dataset.lv="warn";return;}
   const parts=[["行情",!!M.date],["法人",!!(window.CHIP&&CHIP.loaded)],
     ["財報",!!(window.FIN&&FIN.loaded)],["族群歷史",!!(window.SECTOR_HIST&&SECTOR_HIST.loaded)]];
@@ -1427,13 +1500,11 @@ function updateFresh(){if(!window.M||!M.date){freshEl.textContent="● 載入中
   freshEl.textContent=`● 資料 ${ok}/${parts.length}`;
   freshEl.title="資料完整度："+parts.map(p=>p[0]+(p[1]?"✓":"載入中/缺口")).join("、")
     +"。結論在資料未齊時標示暫定，請以完整度為準。";
-  /* pre-market wording fix */
-  const k=q("#parityOverview .kicker");
-  if(k&&/收盤後 30 秒/.test(k.textContent)){
-    const h=taipeiHour();
-    if(h<9)k.textContent=k.textContent.replace("收盤後 30 秒 · 今日結構結論","盤前速覽 · 上一交易日結構結論");
-    else if(h<13)k.textContent=k.textContent.replace("收盤後 30 秒 · 今日結構結論","盤中速覽 · 上一交易日定版結論");
-  }
+  /* keep kicker prefix in sync if the session rolls over while open;
+     render already writes the right wording, this only fixes the prefix */
+  const k=q("#parityOverview .kicker"),want=sessionKicker();
+  if(k&&!k.textContent.startsWith(want))
+    k.textContent=k.textContent.replace(/^[^·]+· [^·]+(?= · |$)/,want);
 }
 setInterval(updateFresh,1500);updateFresh();
 
@@ -1654,7 +1725,7 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
     const all=mapCompanies();
     const hit=all.find(c=>c.code.includes(kw)||c.name.toLowerCase().includes(kw)
       ||c.sup.concat(c.cus).some(x=>x[0].toLowerCase().includes(kw)));
-    if(hit&&window.L){const ll=jitterLL(hit,all.indexOf(hit));
+    if(hit&&hit.curated&&window.L){const ll=jitterLL(hit,all.indexOf(hit));
       leafletMap.flyTo(ll,Math.max(leafletMap.getZoom(),8));}
   },700);});
 })();
