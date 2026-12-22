@@ -103,8 +103,13 @@ SPACE_TABS.forEach(([id,icon,label])=>{
   if(!t){box.hidden=true;box.innerHTML="";return;}
   if(!window.M||!M.list.length){box.hidden=false;box.innerHTML='<div class="muted small" style="padding:10px">行情載入中…</div>';return;}
   const hits=M.list.filter(x=>x.code.includes(t)||x.name.toLowerCase().includes(t)||sectorOf(x.code).toLowerCase().includes(t)).slice(0,12);
+  const missing=hits.filter(x=>!(window.BACKEND&&BACKEND.intraday[x.code])).map(x=>x.code);
+  if(missing.length&&window.__requestIntraday)window.__requestIntraday(missing);
   box.hidden=false;
-  box.innerHTML=hits.length?hits.map(x=>`<button type="button" class="row" data-stock="${x.code}"><span><b>${x.code} ${esc2(x.name)}</b><div class="sub">${esc2(sectorOf(x.code))} · ${x.market||"上市"}${x.market==="上櫃"&&x.tpexDate?" · 收盤 "+x.tpexDate.slice(4,6)+"/"+x.tpexDate.slice(6,8):""}</div></span><b class="mono ${CL(x.pct)}">${F(x.close,2)}（${SF(x.pct)}%）</b></button>`).join("")
+  box.innerHTML=hits.length?hits.map(x=>{const it=window.BACKEND?BACKEND.intraday[x.code]:null;
+    const px=it&&typeof it.price==="number"?it.price:x.close;
+    const pc=it&&typeof it.pct==="number"?it.pct:x.pct;
+    return `<button type="button" class="row" data-stock="${x.code}"><span><b>${x.code} ${esc2(x.name)}</b><div class="sub">${esc2(sectorOf(x.code))} · ${x.market||"上市"}${it?" · 盤中 "+esc2(it.time||""):(x.market==="上櫃"&&x.tpexDate?" · 收盤 "+x.tpexDate.slice(4,6)+"/"+x.tpexDate.slice(6,8):"")}</div></span><b class="mono ${CL(pc)}">${F(px,2)}（${SF(pc)}%）</b></button>`;}).join("")
    :'<div class="muted small" style="padding:10px">查無符合股票（上市＋上櫃收盤檔）。</div>';});
  document.addEventListener("click",e=>{if(!e.target.closest(".searchwrap"))box.hidden=true;});
 })();
@@ -724,7 +729,7 @@ function renderParity(){
     ${idxBar}
     <div class="kpi4">
       <div class="kpi"><div class="small muted">市場溫度</div><div class="v mono score-tap"${scoreAttr(tempScoreInfo(temp))} aria-label="市場溫度 ${temp.score}，點看怎麼算">${temp.score} <span class="small">${esc2(temp.label)}</span></div><div class="small muted">計入 ${temp.counted||"—"}/5 分項</div></div>
-      <div class="kpi"><div class="small muted">加權指數</div><div class="v mono ${CL(idx.pct)}">${F(idx.value,0)}</div><div class="small mono ${CL(idx.pct)}">${SF(idx.pct)}%</div></div>
+      <div class="kpi"><div class="small muted">加權指數${idx.intraTime?" · 盤中 "+esc2(idx.intraTime):""}</div><div class="v mono ${CL(idx.pct)}">${F(idx.value,0)}</div><div class="small mono ${CL(idx.pct)}">${SF(idx.pct)}%</div></div>
       <div class="kpi"><div class="small muted">成交金額</div><div class="v mono">${F(M.turnover/1e8,0)} 億</div><div class="small">上漲 ${F(breadthPct,0)}%（${M.breadth?M.breadth.up+"/"+(M.breadth.up+M.breadth.down):"—"}）</div></div>
       <div class="kpi"><div class="small muted">外資現貨</div><div class="v mono ${CL(M.foreignNet)}">${YI(M.foreignNet)}</div><div class="small">融資 ${isFinite(M.marginChg)?YI(M.marginChg):"未公布"}</div></div>
     </div>
@@ -872,7 +877,7 @@ function renderParity(){
       <div class="rows" id="valueTop3" style="margin-top:10px"><div class="muted small">價值候選前三名載入中…</div></div>
     </div>
   </div>
-  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z9。</p></footer>`;
+  <footer class="card" style="margin-top:18px"><p class="small muted" style="line-height:1.75">教育／研究用途，非投資建議。資料來源：TWSE、TPEx、TAIFEX、TDCC 公開資料與排程快照；缺口明示暫定／資料不足。公開版觀察名單與偏好只存本機瀏覽器；空間版存伺服器。版本標記：公開版 parity 2026-12-22z10。</p></footer>`;
   ensureValuePool();renderValueTop3();
   const gv=q("#goValue");if(gv)gv.onclick=()=>{const b=q('nav.bottom button[data-tab="value"]');if(b)b.click();};
   hydratePriceBars(parity);
@@ -986,6 +991,7 @@ async function ensureValuePool(){
   try{
     const raw=valuePoolRaw();
     window.__valuePoolCodes=raw.slice(0,40).map(x=>x.s.code);
+    if(window.__requestIntraday)window.__requestIntraday(window.__valuePoolCodes);
     const capped=raw.slice(0,80);
     for(let i=0;i<capped.length;i+=8){
       await Promise.all(capped.slice(i,i+8).map(async(x,j)=>{
@@ -2314,10 +2320,9 @@ new MutationObserver(()=>{const btn=q("#addWatchBtn");if(!btn||btn.dataset.enh)r
   },700);});
 })();
 
-scheduleGloss();
-})();
-
-/* Intraday refresh: index polls dispatch "intraday" every 45s in session. */
+/* Intraday refresh (inside IIFE: valueState/renderers are in scope here;
+   previously outside, ReferenceError was swallowed and value rows never
+   updated). Also re-render open search results with live prices. */
 document.addEventListener("intraday",()=>{
   try{
     if(valueState.pool){valueState.pool.forEach(x=>{
@@ -2326,7 +2331,13 @@ document.addEventListener("intraday",()=>{
         if(x.levels){x.dist=(x.px-x.levels.buyHi)/x.levels.buyHi*100;
           x.inZone=x.px>=x.levels.buyLo&&x.px<=x.levels.buyHi;}}});
       renderValueRows();renderValueTop3();}
-    renderParity();
+    parityKey="";renderParity();
     if(q("#tab-watch")?.classList.contains("on"))renderWatchParity();
-  }catch(e){}
+    const inp=q("#globalSearch"),box=q("#searchResults");
+    if(inp&&box&&inp.value.trim()&&!box.hidden)
+      inp.dispatchEvent(new Event("input",{bubbles:true}));
+  }catch(e){console.warn("intraday render",e);}
 });
+scheduleGloss();
+})();
+

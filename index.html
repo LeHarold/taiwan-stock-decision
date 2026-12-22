@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z9"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z10"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -2073,6 +2073,12 @@ function inTradingWindow(){
   var n=taipeiNow(),day=n.getDay(),mins=n.getHours()*60+n.getMinutes();
   return day>=1&&day<=5&&mins>=510&&mins<=825; /* 08:30–13:45 */
 }
+var __intraExtra={};
+function requestIntraday(codes){
+  (codes||[]).forEach(function(c){if(c)__intraExtra[c]=1});
+  if(BACKEND.base&&BACKEND.online&&inTradingWindow())pollIntraday(true);
+}
+window.__requestIntraday=requestIntraday;
 function intradayCodes(){
   var codes={};
   function add(code){if(!code)return;var st=M.stocks[code];
@@ -2085,27 +2091,48 @@ function intradayCodes(){
     .sort(function(a,b){return (b.amount||0)-(a.amount||0)}).slice(0,20)
     .forEach(function(x){add(x.code)});
   if(detail&&detail.code)add(detail.code);
+  Object.keys(__intraExtra).forEach(add);
   return Object.values(codes).slice(0,118);
 }
-function pollIntraday(){
+var __pollBusy=false,__pollQueued=false;
+function pollIntraday(force){
   if(!BACKEND.base)return;
   if(!BACKEND.online){probeBackend();return}
-  if(!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
-  var list=intradayCodes().concat(["tse:t00","otc:o00"]);
-  apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,20000).then(function(d){
+  if(!force&&!inTradingWindow()&&Object.keys(BACKEND.intraday).length)return;
+  if(__pollBusy){__pollQueued=true;return}
+  __pollBusy=true;
+  /* MIS uncached can take 20-45s: split priority (index/watch/search)
+     from bulk value codes, render after each, 60s timeout, and never
+     mark backend offline just because MIS is slow. */
+  var all=intradayCodes();
+  var prio={};["tse:t00","otc:o00"].forEach(function(x){prio[x]=1});
+  state.holdings.concat(state.watch).forEach(function(w){
+    var st=M.stocks[w.code];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+w.code]=1;});
+  Object.keys(__intraExtra).forEach(function(c){
+    var st=M.stocks[c];prio[(st&&st.market==="上櫃"?"otc:":"tse:")+c]=1;});
+  if(detail&&detail.code){var ds=M.stocks[detail.code];
+    prio[(ds&&ds.market==="上櫃"?"otc:":"tse:")+detail.code]=1;}
+  var first=Object.keys(prio),rest=all.filter(function(x){return!prio[x]});
+  function apply(d){
     var got=0;
     (d.items||[]).forEach(function(it){
       if(it&&it.symbol&&typeof it.price==="number"&&isFinite(it.price)){
-        BACKEND.intraday[it.symbol]=it;got++;}
-    });
+        BACKEND.intraday[it.symbol]=it;got++;}});
     BACKEND.intradayAt=d.fetched_at||new Date().toISOString();
     BACKEND.intradayNote=got?"盤中 MIS "+got+" 檔 · "+new Date(BACKEND.intradayAt).toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"})+" 更新（延遲數十秒至約 1 分鐘）":"盤中 MIS 本次無成交價，顯示收盤定版";
     if(M.date){renderHoldings();renderWatch();renderPortfolio();renderCandidates();
       if(typeof renderDetail==="function"&&detail&&detail.code&&$("detailSheet")&&$("detailSheet").classList.contains("on"))renderDetail();
       document.dispatchEvent(new CustomEvent("intraday",{detail:d}));}
-  }).catch(function(){
-    BACKEND.online=false;
-    renderBackendUI("後端連線中斷（盤中行情抓取失敗）：退回收盤定版顯示，45 秒後自動重試。");
+    return got;
+  }
+  function fetchSet(list){
+    if(!list.length)return Promise.resolve(0);
+    return apiFetch("/api/intraday?symbols="+encodeURIComponent(list.join(",")),null,60000)
+      .then(apply).catch(function(){return 0});
+  }
+  fetchSet(first).then(function(){return fetchSet(rest)}).then(function(){
+    __pollBusy=false;
+    if(__pollQueued){__pollQueued=false;pollIntraday(true);}
   });
 }
 function ensureBackendTimer(){
@@ -2237,7 +2264,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z9",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z10",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2489,5 +2516,5 @@ renderPortfolio();renderRecords();renderIntl();
 probeBackend();
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z9"></script></body>
+<script src="enhance.js?v=20261222z10"></script></body>
 </html>
