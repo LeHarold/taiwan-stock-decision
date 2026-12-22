@@ -436,3 +436,11 @@
 - 一併上線 z28 附帶修正：刪提醒群組/單一觸發後設定面板預覽同步重繪，不殘留舊觸發數文案。
 - 資產 20261222z29、SW v56。JS 語法全過（enhance＋index 內嵌 5 段＋sw）；未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：設定頁無後端串聯區、入口文案、即時價仍套用、頁尾 z29）。
 - 仍差：紀錄不再跨裝置同步（只存本機，靠匯出/匯入搬移）；關閉瀏覽器推播未做；空間版依指示未同步。
+
+## 2026-12-22z30 個股詳情 IndexedDB 快取＋增量補抓（公開版 only）
+- 使用者：「目前無法看個股詳細資訊，請將查詢過的個股資訊記錄到資料庫內，下一次就不用再重新抓取只要補充新的資訊上去就好不用從頭開始抓」。
+- 根因方向：上市詳情舊路徑由瀏覽器平行打 13 個 TWSE STOCK_DAY 月份請求，易被限流/卡住；改 Worker /api/history 一請求優先（上市 TWSE STOCK_DAY／上櫃 Yahoo .TWO，Worker 端快取 30 分鐘），瀏覽器直抓僅作備援。
+- 本機資料庫：IndexedDB `tw-stock-cache` / store `history`（key=代號，存 bars≤320 根、source、lastDate、updatedAt）。首次查詢全量抓取後寫入；下次開啟先以快取立即渲染（標「本機快取（IndexedDB）· N 根 · 至日期 · 背景補新資料中」），背景只抓 lastDate 之後的新 bars（Worker 新增 `since=YYYY-MM-DD` 參數，只回增量），合併去重後寫回 IndexedDB；詳情開著時自動重繪為「本機快取＋增量補抓」。增量失敗不影響快取顯示。
+- Worker 已部署 since 支援（保留 KV RECORDS 綁定與 API_TOKEN secret）：實測 `history?code=2330&market=tse&since=2026-12-20` 回 2 根（12/21、12/22）、total 257、last_date 2026-12-22；health 200、records 無 token 401。
+- 資產 20261222z30、SW v57。JS 語法全過（enhance＋index 內嵌 5 段＋sw＋worker）。未 live 瀏覽器驗證（子代理無瀏覽器，需父層實開手機寬度：首次開 2330/3680 詳情、重開看快取標籤與增量、頁尾 z30）。
+- 仍差：快取在各裝置本機 IndexedDB，不跨裝置；清除網站資料會清掉快取（下次重新全量抓）；空間版依指示未同步。

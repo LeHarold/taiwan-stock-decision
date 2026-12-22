@@ -115,7 +115,7 @@ text.b-label{transition:x .5s ease,y .5s ease}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}html{scroll-behavior:auto}}
 </style>
-<link rel="stylesheet" href="enhance.css?v=20261222z29"></head>
+<link rel="stylesheet" href="enhance.css?v=20261222z30"></head>
 <body>
 <header class="top">
   <div class="topin space-top">
@@ -989,55 +989,128 @@ function adviceFor(price,lv){
   return{kind:"hold",text:"區間中段 · 續抱觀察"};
 }
 
-/* ---------- 歷史 K 線 ---------- */
+/* ---------- 歷史 K 線（IndexedDB 快取 + 增量補抓） ---------- */
 var histCache={};
-function loadWorkerHistory(code,market){
-  /* Worker /api/history: TPEx tradingStock server-side (browser CORS
-     proxies failed for OTC, e.g. 3680), Yahoo .TWO/.TW fallback inside
-     the Worker. Returns bars[] or [] — never throws. */
+/* Queried stock history is stored in IndexedDB (tw-stock-cache/history).
+   Next open renders from cache immediately, then only fetches bars
+   since the last cached date and merges — never refetches 13 months. */
+var _idbP=null;
+function histDB(){
+  if(_idbP)return _idbP;
+  _idbP=new Promise(function(res){
+    try{
+      var rq=indexedDB.open("tw-stock-cache",1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore("history",{keyPath:"code"})};
+      rq.onsuccess=function(){res(rq.result)};
+      rq.onerror=function(){res(null)};
+    }catch(e){res(null)}
+  });
+  return _idbP;
+}
+function histDBGet(code){
+  return histDB().then(function(db){
+    if(!db)return null;
+    return new Promise(function(res){
+      try{
+        var rq=db.transaction("history","readonly").objectStore("history").get(code);
+        rq.onsuccess=function(){res(rq.result||null)};
+        rq.onerror=function(){res(null)};
+      }catch(e){res(null)}
+    });
+  }).catch(function(){return null});
+}
+function histDBPut(code,bars,source){
+  if(!bars||bars.length<20)return;
+  histDB().then(function(db){
+    if(!db)return;
+    try{db.transaction("history","readwrite").objectStore("history").put(
+      {code:code,bars:bars.slice(-320),source:source||"",lastDate:bars[bars.length-1].date,
+       updatedAt:new Date().toISOString()});}catch(e){}
+  });
+}
+function mergeBars(a,b){
+  var seen={};
+  (a||[]).concat(b||[]).forEach(function(x){if(x&&x.date&&isFinite(x.close))seen[x.date]=x});
+  return Object.keys(seen).sort().map(function(d){return seen[d]}).slice(-320);
+}
+function loadWorkerHistory(code,market,since){
   if(typeof apiFetch!=="function")return Promise.resolve([]);
-  return apiFetch("/api/history?code="+encodeURIComponent(code)+"&market="+(market||"auto"),null,45000)
+  var url="/api/history?code="+encodeURIComponent(code)+"&market="+(market||"auto")
+    +(since?"&since="+encodeURIComponent(since):"");
+  return apiFetch(url,null,45000)
     .then(function(d){
       var bars=(d&&d.bars)||[];
       bars=bars.filter(function(b){return b&&isFinite(b.close)})
         .sort(function(a,b){return a.date<b.date?-1:1});
-      if(bars.length>=20)detail.histSource=(d.source||"Worker")+" · "+bars.length+" 根 · 至 "+bars[bars.length-1].date;
+      if(!since&&bars.length>=20)detail.histSource=(d.source||"Worker")+" · "+bars.length+" 根 · 至 "+bars[bars.length-1].date;
       return bars;
     }).catch(function(){return[]});
 }
-function loadHistory(code){
-  if(histCache[code])return histCache[code];
+function fetchFullHistory(code){
   var months=[];var now=taipeiNow();
   for(var i=12;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(ymd(d))}
   var known=M.stocks[code];
-  var p;
-  if(known&&known.market==="上櫃"){
-    /* Known OTC: Worker TPEx history first (one request, cached),
-       legacy public-proxy TPEx only as last resort. */
-    p=loadWorkerHistory(code,"otc").then(function(bars){
-      return bars.length>=20?bars:loadTpexHistory(code,months);
-    });
-  }else{
-    p=Promise.all(months.map(function(m){
+  var market=known&&known.market==="上櫃"?"otc":known?"tse":"auto";
+  /* Worker first for both markets: one cached request. The old path
+     fired 13 parallel TWSE STOCK_DAY requests from the browser, which
+     rate-limits/stalls and left detail unviewable. */
+  return loadWorkerHistory(code,market).then(function(bars){
+    if(bars.length>=20)return bars;
+    if(market==="otc")return loadTpexHistory(code,months);
+    return Promise.all(months.map(function(m){
       return twse("/rwd/zh/afterTrading/STOCK_DAY?date="+m+"&stockNo="+code+"&response=json").catch(function(){return null});
     })).then(function(results){
-      var bars=[];
+      var out=[];
       results.forEach(function(d){
         if(!d||d.stat!=="OK")return;
         (d.data||[]).forEach(function(r){
           var parts=String(r[0]).split("/");
-          var date=(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2];
-          bars.push({date:date,vol:num(r[1])/1000,open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
+          out.push({date:(+parts[0]+1911)+"-"+parts[1]+"-"+parts[2],
+            vol:num(r[1])/1000,open:num(r[3]),high:num(r[4]),low:num(r[5]),close:num(r[6])});
         });
       });
-      bars=bars.filter(function(b){return isFinite(b.close)}).sort(function(a,b){return a.date<b.date?-1:1});
-      if(bars.length>=20){detail.histSource="TWSE 證交所 STOCK_DAY · "+bars.length+" 根 · 至 "+bars[bars.length-1].date;return bars;}
-      return loadWorkerHistory(code,"auto").then(function(wb){
-        return wb.length>=20?wb:loadTpexHistory(code,months);
-      });
+      out=mergeBars(out,[]);
+      if(out.length>=20)detail.histSource="TWSE 證交所 STOCK_DAY · "+out.length+" 根 · 至 "+out[out.length-1].date;
+      return out.length>=20?out:loadTpexHistory(code,months);
     });
-  }
-  /* Do not cache failures forever: a short/empty result can retry. */
+  });
+}
+function fetchIncremental(code,sinceDate){
+  var known=M.stocks[code];
+  var market=known&&known.market==="上櫃"?"otc":known?"tse":"auto";
+  return loadWorkerHistory(code,market,sinceDate);
+}
+function loadHistory(code){
+  if(histCache[code])return histCache[code];
+  var p=histDBGet(code).then(function(rec){
+    var cached=rec&&rec.bars&&rec.bars.length>=20?rec.bars:null;
+    if(cached){
+      detail.histSource="本機快取（IndexedDB）· "+cached.length+" 根 · 至 "
+        +cached[cached.length-1].date+" · 背景補新資料中";
+      /* Incremental only: bars since last cached date, merged + saved.
+         If detail is open on this stock, re-render with merged bars. */
+      fetchIncremental(code,cached[cached.length-1].date).then(function(fresh){
+        if(!fresh||!fresh.length)return;
+        var merged=mergeBars(cached,fresh);
+        if(merged.length===cached.length
+           &&merged[merged.length-1].date===cached[cached.length-1].date
+           &&merged[merged.length-1].close===cached[cached.length-1].close)return;
+        histDBPut(code,merged,rec.source);
+        histCache[code]=Promise.resolve(merged);
+        if(detail.code===code&&document.getElementById("detailBody")){
+          detail.bars=merged;
+          detail.histSource="本機快取＋增量補抓 · "+merged.length+" 根 · 至 "
+            +merged[merged.length-1].date;
+          renderDetail();
+        }
+      }).catch(function(){});
+      return cached;
+    }
+    return fetchFullHistory(code).then(function(bars){
+      if(bars&&bars.length>=20)histDBPut(code,bars,detail.histSource);
+      return bars;
+    });
+  });
   p=p.then(function(bars){if(!bars||bars.length<20)delete histCache[code];return bars;},
            function(e){delete histCache[code];throw e;});
   histCache[code]=p;return p;
@@ -2160,7 +2233,7 @@ function backendSectorHistory(){
 /* Intraday helpers + one-line status pill. Diagnostic pill (host/shape/
    applied count) removed in z16 once live apply was verified; errors keep
    only a short reason. MIS is delayed tens of seconds to ~1 minute. */
-window.__intraDbg={ver:"20261222z29",enhance:false,last:"init",err:"",count:0,at:""};
+window.__intraDbg={ver:"20261222z30",enhance:false,last:"init",err:"",count:0,at:""};
 function intraOf(code){
   var it=BACKEND.intraday[code];
   return (it&&typeof it.price==="number"&&isFinite(it.price))?it:null;
@@ -2429,7 +2502,7 @@ if("serviceWorker" in navigator&&navigator.serviceWorker.controller){
     location.reload();});
 }
 if(pwaHost()&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js?v=20261222z29",{updateViaCache:"none"})
+  navigator.serviceWorker.register("sw.js?v=20261222z30",{updateViaCache:"none"})
     .then(function(reg){swRegistration=reg;if(reg.update)reg.update().catch(function(){});})
     .catch(function(){/* 註冊失敗不影響一般使用 */});
 }
@@ -2684,5 +2757,5 @@ if(BACKEND.base||DEFAULT_BACKEND)startIntradayPolling();
 intraDebug("boot","");
 loadMarket();
 </script>
-<script src="enhance.js?v=20261222z29"></script></body>
+<script src="enhance.js?v=20261222z30"></script></body>
 </html>

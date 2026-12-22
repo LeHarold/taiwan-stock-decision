@@ -295,6 +295,13 @@ export default {
         if(!/^[0-9A-Za-z]{4,6}$/.test(code)||!["otc","tse","auto"].includes(market))
           return json(req,{error:"code and market=otc|tse|auto required, e.g. ?code=3680&market=otc"},400);
         const data=await stockHistory(code,market,ctx);
+        const since=(u.searchParams.get("since")||"").trim();
+        if(/^\d{4}-\d{2}-\d{2}$/.test(since)&&data.bars){
+          const bars=data.bars.filter(b=>b.date>=since);
+          return json(req,{...data,since,bars,count:bars.length,
+            total:data.count,last_date:data.bars[data.bars.length-1]?.date||null},
+            data.count>=20?200:404);
+        }
         return json(req,data,data.count>=20?200:404);
       }
       if (u.pathname === "/api/records" && req.method === "GET") {
